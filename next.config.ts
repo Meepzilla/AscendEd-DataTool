@@ -1,4 +1,5 @@
 import type {NextConfig} from 'next';
+import { readFileSync } from 'node:fs';
 
 // `BUILD_TARGET=static` builds a static export (into out/) with no server, used for the Android app
 // and the installable web app (see `npm run build:static`).
@@ -24,11 +25,13 @@ const withBundleAnalyzer: (config: NextConfig) => NextConfig = (() => {
   }
 })();
 
-// Shown in Settings so it is easy to tell which version a device is running. Cloudflare sets
-// WORKERS_CI_COMMIT_SHA (CF_PAGES_COMMIT_SHA for Pages), Netlify sets COMMIT_REF and GitHub Actions sets
-// GITHUB_SHA; local builds show "dev".
+// Shown in Settings and What's New so it is easy to tell which version a device is running. The version is
+// package.json's (the newest release in What's New, src/data/changelog.ts, which a test keeps in step). The
+// build ID is the commit: Cloudflare sets WORKERS_CI_COMMIT_SHA (CF_PAGES_COMMIT_SHA for Pages), Netlify sets
+// COMMIT_REF and GitHub Actions sets GITHUB_SHA; local builds show "dev".
 const appVersionEnv = {
-  NEXT_PUBLIC_APP_VERSION: (process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.COMMIT_REF || process.env.GITHUB_SHA || 'dev').slice(0, 7),
+  NEXT_PUBLIC_APP_VERSION: (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version,
+  NEXT_PUBLIC_BUILD_ID: (process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.COMMIT_REF || process.env.GITHUB_SHA || 'dev').slice(0, 7),
   NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
 };
 
