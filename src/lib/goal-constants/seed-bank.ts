@@ -18,6 +18,7 @@ import { BEHAVIOR_TEMPLATES } from './behavior';
 import { TASK_ANALYSIS_TEMPLATES } from './task-analysis';
 import { GAS_TEMPLATES } from './gas';
 import { LANGUAGE_SAMPLE_TEMPLATES } from './language-sample';
+import { VOCABULARY_GROWTH_TEMPLATES } from './vocabulary-growth';
 // The SLP goal bank, generated from the goal bank CSV by scripts/import-goal-bank.py.
 import goalBank from './goal-bank.json';
 // Goal bank templates whose type changed since an earlier import (written by the importer).
@@ -65,6 +66,7 @@ export const DEFAULT_GOAL_TEMPLATES: Omit<GoalTemplate, 'id' | 'createdAt' | 'us
   ...TASK_ANALYSIS_TEMPLATES,
   ...GAS_TEMPLATES,
   ...LANGUAGE_SAMPLE_TEMPLATES,
+  ...VOCABULARY_GROWTH_TEMPLATES,
   ...(goalBank as Omit<GoalTemplate, 'id' | 'createdAt' | 'userId'>[]),
 ]
   .filter(template => !RETIRED_NAMES.has(template.name))

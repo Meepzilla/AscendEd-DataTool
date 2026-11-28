@@ -3,6 +3,7 @@ import { fillBlanks, matchTextToTarget, percentAsFraction } from './goal-blanks'
 import { replacePlaceholders, type PlaceholderKey } from './goal-placeholders';
 import { makeCustomDef } from './goal-types/custom';
 import { formatSampleLength, sampleUnit } from './language-sample';
+import { goalWordCategory, isVocabWordCategory, vocabUnitWord, VOCAB_CATEGORY_META } from './vocabulary-growth';
 
 /**
  * Minutes between a session's start and end time ("HH:MM"); null when either is missing or invalid, or the
@@ -89,7 +90,7 @@ export function checkImportFileSize(bytes: number): void {
  * behavior goals a count, minutes, % or seconds with "≤" (decrease goals, the default) or "≥" (increase goals).
  */
 export function formatGoalTarget(
-  typeOrGoal: string | { type: string; dataCaptureType?: string; targetDirection?: 'increase' | 'decrease'; sessionTargetUses?: number; commMeasure?: 'functions' | 'uses'; customType?: CustomGoalType; sampleUnit?: 'words' | 'morphemes' },
+  typeOrGoal: string | { type: string; dataCaptureType?: string; targetDirection?: 'increase' | 'decrease'; sessionTargetUses?: number; commMeasure?: 'functions' | 'uses'; customType?: CustomGoalType; sampleUnit?: 'words' | 'morphemes'; wordCategory?: Goal['wordCategory'] },
   target: number,
   direction?: 'increase' | 'decrease',
   usesTarget?: number,
@@ -113,6 +114,10 @@ export function formatGoalTarget(
   if (type === 'COMMUNICATION_OPPORTUNITIES') return `${target}% of opportunities`;
   if (type === 'LANGUAGE_SAMPLE') return `MLU ≥ ${formatSampleLength(target, sampleUnit(typeof typeOrGoal === 'object' ? typeOrGoal : null))}`;
   if (type === 'ITEM_MASTERY') return `${target}% of items correct`;
+  if (type === 'VOCABULARY_GROWTH') {
+    const cat = goalWordCategory(typeof typeOrGoal === 'object' ? typeOrGoal : null);
+    return `≥ ${target} new ${vocabUnitWord(cat, target)}`;
+  }
   if (type.startsWith('BEHAVIOR_')) {
     const sign = (dir ?? 'decrease') === 'decrease' ? '≤' : '≥';
     if (type === 'BEHAVIOR_FREQUENCY') return `${sign} ${target} per session`;
@@ -162,6 +167,13 @@ export function formatDataValue(value: unknown): string {
         const i = item as { time?: string; antecedent?: string; behavior?: string; consequence?: string; note?: string };
         const time = i.time ? new Date(i.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ': ' : '';
         return `${time}${[i.antecedent || '?', i.behavior, i.consequence || '?'].join(' → ')}${i.note ? ` (${i.note})` : ''}`;
+      }
+      if (item && typeof item === 'object' && 'word' in item) {
+        const w = item as { word?: unknown; category?: unknown; prompted?: unknown };
+        const word = String(w.word ?? '').trim();
+        const cat = isVocabWordCategory(w.category) ? VOCAB_CATEGORY_META[w.category].shortLabel.toLowerCase() : '';
+        const suffix = [cat, w.prompted ? 'prompted' : ''].filter(Boolean).join(', ');
+        return suffix ? `${word} (${suffix})` : word;
       }
       return formatDataValue(item);
     }).join('; ');

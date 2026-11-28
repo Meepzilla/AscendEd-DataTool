@@ -222,6 +222,8 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                                         onChange={(fieldName,newData) => handleGoalDataChange(sessionGoal.goalId, fieldName,newData)}
                                         isArchived={originalGoal.isArchived}
                                         studentName={currentSession.studentName}
+                                        studentId={currentSession.studentId}
+                                        excludeSessionId={currentSession.sessionId}
                                         studentIep={students.find(s => s.id === currentSession.studentId)?.iep}
                                         />
                                     );

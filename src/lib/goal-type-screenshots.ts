@@ -41,4 +41,5 @@ export const GOAL_TYPE_SCREENSHOTS: Record<BuiltInGoalType, GoalTypeScreenshot> 
   SEQUENCED_TRIALS: { src: '/help/goal-types/sequenced-trials.webp', width: 330, height: 334 },
   STORY_ELEMENTS: { src: '/help/goal-types/story-elements.webp', width: 330, height: 582 },
   TASK_ANALYSIS: { src: '/help/goal-types/task-analysis.webp', width: 330, height: 504 },
+  VOCABULARY_GROWTH: { src: '/help/goal-types/vocabulary-growth.webp', width: 330, height: 472 },
 };

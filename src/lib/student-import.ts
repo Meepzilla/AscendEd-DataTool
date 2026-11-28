@@ -14,6 +14,7 @@ export interface ImportGoal {
   type: GoalType;
   target: number;
   direction?: TargetDirection;
+  wordCategory?: Goal['wordCategory'];
   /** YYYY-MM-DD: the month in "by Oct 2026" (its last day). Without one, the goal gets the annual review date. */
   targetDate?: string;
   /** The student already has this goal (the same or nearly the same wording), so it isn't added unless chosen. */
@@ -218,8 +219,23 @@ const timesCount = (t: string) => {
   return m && (perPeriod || /at least \d+\s*times/.test(t)) ? Number(m[1]) : null;
 };
 
+/** Infers the target word type for a VOCABULARY_GROWTH goal from its wording. */
+export function vocabCategoryFor(text: string): Goal['wordCategory'] {
+  const t = forMatching(text);
+  const cats: NonNullable<Goal['wordCategory']>[] = [];
+  if (/\b(verbs?|action words?)\b/.test(t)) cats.push('verb');
+  if (/\bnouns?\b/.test(t)) cats.push('noun');
+  if (/\b(descriptive words?|adjectives?|adverbs?|modifiers?)\b/.test(t)) cats.push('descriptive');
+  if (/\b(prepositions?|location words?|spatial concepts?)\b/.test(t)) cats.push('preposition');
+  if (/\bpronouns?\b/.test(t)) cats.push('pronoun');
+  if (/\bcore (?:vocabulary )?words?\b/.test(t)) cats.push('core');
+  return cats.length === 1 ? cats[0] : 'all';
+}
+
+const VOCAB_GROWTH_RE = /\b(add|acquire|learn|expand|build|grow|increase|use)\b[^.]{0,40}\b(?:at least\s+)?(\d{1,3})\s+(?:new|different|novel|unique|additional)\s+(?:expressive\s+|receptive\s+|functional\s+|core\s+)?(?:vocabulary\s+)?(words?|verbs?|action words?|nouns?|descriptive words?|adjectives?|adverbs?|prepositions?|location words?|pronouns?)\b/;
+
 /** The goal type that fits what a goal measures, from its wording (and its label, such as "Speech"). */
-export function classifyGoal(text: string, area = ''): { type: GoalType } {
+export function classifyGoal(text: string, area = ''): { type: GoalType; wordCategory?: Goal['wordCategory'] } {
   const t = forMatching(text);
   const a = area.toLowerCase();
   const opportunities = has(t, /\d+\s+(?:out\s+)?of\s+\d+/, /\d+\s*\/\s*\d+\s+(?:opportunit|trials|attempts)/, /\d+\s*%/, /accuracy/);
@@ -250,6 +266,8 @@ export function classifyGoal(text: string, area = ''): { type: GoalType } {
   }
   // Mean length of utterance is measured from a language sample.
   if (has(t, /\bmlu\b|mean length of utterance/)) return { type: 'LANGUAGE_SAMPLE' };
+  // Adding X new verbs / nouns / descriptive words / vocabulary words over time.
+  if (VOCAB_GROWTH_RE.test(t) && !opportunities) return { type: 'VOCABULARY_GROWTH', wordCategory: vocabCategoryFor(text) };
   if (has(t, /\bstory\b|narrative|retell|literary elements|story grammar|story elements/)) return { type: 'STORY_ELEMENTS' };
 
   // Communication counted by function: a number of functions ("at least 3 functions", "3 different purposes"), wording
@@ -341,6 +359,12 @@ export function goalTarget(type: GoalType, text: string): number {
       const m = /(?:\bmlu\b|mean length of utterance)[^0-9.]{0,40}(\d+(?:\.\d+)?)/.exec(t);
       return m ? Math.min(50, Number(m[1])) : 3;
     }
+    case 'VOCABULARY_GROWTH': {
+      const m = VOCAB_GROWTH_RE.exec(t)
+        ?? /(\d{1,3})\s+(?:new|different|novel|unique|additional)?\s*(?:expressive\s+|receptive\s+|core\s+)?(?:vocabulary\s+)?(?:words?|verbs?|action words?|nouns?|descriptive words?|adjectives?|adverbs?|prepositions?|location words?|pronouns?)\b/.exec(t);
+      const num = m ? Number(m[2] ?? m[1]) : 15;
+      return Number.isFinite(num) && num > 0 ? Math.min(1000, num) : 15;
+    }
     default: {
       const percent = lastMatch(/(\d{1,3})\s*%/g, t);
       if (percent) return Math.min(100, Number(percent[1]));
@@ -422,7 +446,7 @@ export function readStudentRows(rows: CellValue[][]): ImportPreview {
     const goalTexts = (columns.get('goals') ?? []).flatMap(index => splitGoals(row[index] ?? null));
     const names = new Map<string, number>();
     const goals = goalTexts.map(({ area, text }): ImportGoal => {
-      const { type } = classifyGoal(text, area);
+      const { type, wordCategory } = classifyGoal(text, area);
       const direction = goalDirectionFor(type, text);
       let goalNameText = goalName(text);
       const seen = names.get(goalNameText) ?? 0;
@@ -431,6 +455,7 @@ export function readStudentRows(rows: CellValue[][]): ImportPreview {
       return {
         name: goalNameText, smartGoal: text, type, target: goalTarget(type, text),
         ...(direction ? { direction } : {}),
+        ...(wordCategory ? { wordCategory } : {}),
         // A goal without "by <month>" gets the annual review date when saved, from the IEP dates actually used.
         ...(goalTargetDate(text) ? { targetDate: goalTargetDate(text) } : {}),
       };
@@ -593,6 +618,7 @@ const toGoal = (g: ImportGoal, iep: StudentIep): Goal => {
     smartGoal: g.smartGoal,
     sessionTargetValue: g.target,
     ...(g.direction ? { targetDirection: g.direction } : {}),
+    ...(g.wordCategory ? { wordCategory: g.wordCategory } : {}),
     ...(targetDate ? { targetDate } : {}),
   };
 };

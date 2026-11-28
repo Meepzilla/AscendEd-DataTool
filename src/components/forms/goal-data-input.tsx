@@ -17,6 +17,8 @@ import { TrendingUp, ArrowUp, ArrowDown, ArchiveIcon, Pin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useConfetti } from '@/hooks/use-confetti';
+import { useStudentData } from '@/hooks/use-student-data';
+import { priorVocabularyWords } from '@/lib/vocabulary-growth';
 import { toolTypeOf } from '@/lib/goal-constants';
 import { usesPromptCounters } from '@/lib/goal-measures';
 import { applyFieldChange, clearTrials, cycleTrial, goalAccuracyText, scoreNextTrial, undoLastTrial } from '@/lib/goal-input-logic';
@@ -33,6 +35,7 @@ import { CommunicationFunctionsInputs, StoryElementsInputs } from './goal-inputs
 const TaskAnalysisInput = retryableLazy(() => import('./goal-inputs/TaskAnalysisInput'));
 const LanguageSampleInput = retryableLazy(() => import('./goal-inputs/LanguageSampleInput'));
 const ItemMasteryInput = retryableLazy(() => import('./goal-inputs/ItemMasteryInput'));
+const VocabularyGrowthInput = retryableLazy(() => import('./goal-inputs/VocabularyGrowthInput'));
 const GasInputs = retryableLazy(() => import('./goal-inputs/gas').then(m => ({ default: m.GasInputs })));
 const CustomGoalInputs = retryableLazy(() => import('./goal-inputs/custom').then(m => ({ default: m.CustomGoalInputs })));
 const FrequencyInput = retryableLazy(() => import('./goal-inputs/behavior-inputs').then(m => ({ default: m.FrequencyInput })));
@@ -59,6 +62,9 @@ interface GoalDataInputComponentProps {
   isLocked?: boolean;
   /** Fills in "STUDENT" / "the student" and placeholders such as [student] in the goal text. */
   studentName?: string;
+  /** Optional student ID (and session ID when editing) for cumulative vocabulary word-bank awareness. */
+  studentId?: string;
+  excludeSessionId?: string;
   /** The student's IEP dates and minutes, for placeholders such as [annual review]. */
   studentIep?: StudentIep;
 }
@@ -77,10 +83,13 @@ export default function GoalDataInputComponent({
   isArchived,
   isLocked = false,
   studentName,
+  studentId,
+  excludeSessionId,
   studentIep,
 }: GoalDataInputComponentProps) {
   const { toast } = useToast();
   const { fire } = useConfetti();
+  const { sessions } = useStudentData();
 
   const handleInteraction = (e: React.SyntheticEvent<HTMLButtonElement>, callback: () => void) => {
     if (isArchived) return;
@@ -212,6 +221,19 @@ export default function GoalDataInputComponent({
             data={data}
             update={next => onChange('items', next)}
             interact={handleInteraction}
+            disabled={isArchived}
+            isLocked={isLocked}
+            goalId={goal.id}
+          />
+        );
+      case 'VOCABULARY_GROWTH':
+        return (
+          <VocabularyGrowthInput
+            goal={goal}
+            data={data}
+            update={next => onChange('words', next)}
+            interact={handleInteraction}
+            priorWords={studentId ? priorVocabularyWords(goal, sessions, studentId, excludeSessionId) : []}
             disabled={isArchived}
             isLocked={isLocked}
             goalId={goal.id}

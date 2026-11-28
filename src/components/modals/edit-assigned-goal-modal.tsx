@@ -28,6 +28,7 @@ import { goalStatement, goalTypeLabel } from '@/lib/helpers';
 import { toSafeErrorMessage } from '@/lib/error-message';
 import { automaticBlankValues, findBlanks } from '@/lib/goal-blanks';
 import { goalMeasureInfo } from '@/lib/goal-measures';
+import { GOAL_WORD_CATEGORIES, VOCAB_CATEGORY_META } from '@/lib/vocabulary-growth';
 import { tidiedUpdate } from '@/lib/goal-type-fields';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -86,6 +87,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
         taskSteps: (goalToEdit.taskSteps ?? []).join('\n') as unknown as string[],
         listItems: (goalToEdit.listItems ?? []).join('\n') as unknown as string[],
         sampleUnit: goalToEdit.sampleUnit ?? 'words',
+        wordCategory: goalToEdit.wordCategory ?? 'all',
         baseline: goalToEdit.baseline ?? ('' as unknown as number),
         baselineDate: goalToEdit.baselineDate ?? '',
         gasLevelDescriptions: Array.from({ length: 5 }, (_, i) => goalToEdit.gasLevelDescriptions?.[i] ?? ''),
@@ -103,12 +105,12 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
 
   // What changed, old to new, so the editor says plainly what saving will change. Compared against
   // the goal as it was, not against the form's dirty flags, so only real differences are listed.
-  const watched = form.watch(['name', 'smartGoal', 'sessionTargetValue', 'targetDate', 'taskSteps', 'baseline', 'baselineDate', 'gasLevelDescriptions', 'masterySessions', 'blankFills', 'targetDirection', 'isArchived', 'dataCaptureType', 'sessionTargetUses', 'listItems', 'sampleUnit', 'customType', 'commMeasure']);
+  const watched = form.watch(['name', 'smartGoal', 'sessionTargetValue', 'targetDate', 'taskSteps', 'baseline', 'baselineDate', 'gasLevelDescriptions', 'masterySessions', 'blankFills', 'targetDirection', 'isArchived', 'dataCaptureType', 'sessionTargetUses', 'listItems', 'sampleUnit', 'customType', 'commMeasure', 'wordCategory']);
   const changes = React.useMemo(() => assignedGoalChanges(goalToEdit, {
     name: watched[0], smartGoal: watched[1], sessionTargetValue: watched[2], targetDate: watched[3],
     taskSteps: watched[4], baseline: watched[5], baselineDate: watched[6], gasLevelDescriptions: watched[7],
     masterySessions: watched[8], blankFills: watched[9], targetDirection: watched[10], isArchived: watched[11],
-    dataCaptureType: watched[12], sessionTargetUses: watched[13], listItems: watched[14], sampleUnit: watched[15], customType: watched[16], commMeasure: watched[17],
+    dataCaptureType: watched[12], sessionTargetUses: watched[13], listItems: watched[14], sampleUnit: watched[15], customType: watched[16], commMeasure: watched[17], wordCategory: watched[18],
   }), [goalToEdit, watched]);
 
   const captureBefore = goalToEdit?.dataCaptureType || goalToEdit?.type;
@@ -313,6 +315,32 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
             />
           )}
 
+          {(form.watch('dataCaptureType') || goalToEdit?.type) === 'VOCABULARY_GROWTH' && (
+            <FormField
+              control={form.control}
+              name="wordCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Target word type</FormLabel>
+                  <Select value={field.value ?? 'all'} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-72"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {GOAL_WORD_CATEGORIES.map(cat => (
+                        <SelectItem key={cat} value={cat}>{VOCAB_CATEGORY_META[cat].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    In Data Entry you log words the student produces; unique unprompted words of this type accumulate toward the target count across sessions.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+
           {(form.watch('dataCaptureType') || goalToEdit?.type) === 'GOAL_ATTAINMENT_SCALE' && (
             <GasLevelDescriptionsField
               values={form.watch('gasLevelDescriptions') ?? []}
@@ -327,6 +355,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
               type: form.watch('dataCaptureType') || goalToEdit?.type,
               targetDirection: form.watch('targetDirection'),
               customType: form.watch('customType'),
+              wordCategory: form.watch('wordCategory'),
               commMeasure: form.watch('commMeasure'),
             });
             return (

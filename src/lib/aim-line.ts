@@ -1,5 +1,5 @@
 import type { Goal } from './types';
-import { goalDirection } from './goal-constants';
+import { captureTypeOf, goalDirection } from './goal-constants';
 import { parseDateOnly } from './helpers';
 
 // Baseline, aim line and mastery criteria for a goal (set in Edit Goal).
@@ -7,14 +7,16 @@ import { parseDateOnly } from './helpers';
 //   target date: where the student would need to be on each day to meet the goal on time.
 // - Data-based decision rule: when the last 3 sessions are all on the wrong side of the aim line the student is
 //   "Behind" (time to look at the instruction); otherwise "On track".
-// - Mastery: the target met in this many sessions in a row (3 unless the goal says otherwise).
+// - Mastery: the target met in this many sessions in a row (3 unless the goal says otherwise, or 1 for cumulative
+//   vocabulary growth goals where reaching X unique words meets the goal).
 
 export const DEFAULT_MASTERY_SESSIONS = 3;
 export const AIM_RULE_SESSIONS = 3;
 
 export function masterySessions(goal: Goal): number {
   const n = Math.round(Number(goal.masterySessions));
-  return n >= 1 && n <= 20 ? n : DEFAULT_MASTERY_SESSIONS;
+  if (n >= 1 && n <= 20) return n;
+  return captureTypeOf(goal) === 'VOCABULARY_GROWTH' ? 1 : DEFAULT_MASTERY_SESSIONS;
 }
 
 /** A date-only value (YYYY-MM-DD) or an ISO date as a time in ms, read in local time for date-only values. */

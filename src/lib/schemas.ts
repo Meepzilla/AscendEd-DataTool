@@ -113,6 +113,7 @@ export const GoalTemplateSchema = z.object({
   smartGoalPrompt: z.string().min(10, "SMART goal prompt is required."),
   generatedSmartGoal: z.string().optional(),
   gasLevelDescriptions: z.array(z.string()).max(5, 'At most 5 level descriptions.').optional(),
+  wordCategory: z.enum(['all', 'verb', 'noun', 'descriptive', 'preposition', 'pronoun', 'core', 'other']).optional(),
   sessionTargetValue: z.preprocess(
     emptyToUndefinedNumber,
     z.number().min(-2, "Target must be -2 or greater.").max(1000, "Target cannot exceed 1000.").optional()
@@ -173,6 +174,7 @@ export const AssignedGoalEditSchema = z.object({
     z.array(z.string().max(100, 'Keep each item under 100 characters.')).max(100, 'At most 100 items.').optional()
   ),
   sampleUnit: z.enum(['words', 'morphemes']).optional(),
+  wordCategory: z.enum(['all', 'verb', 'noun', 'descriptive', 'preposition', 'pronoun', 'core', 'other']).optional(),
   masterySessions: z.preprocess(
     emptyToUndefinedNumber,
     z.number().int('Use a whole number.').min(1, 'At least 1 session.').max(20, 'At most 20 sessions.').optional()

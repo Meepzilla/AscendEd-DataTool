@@ -119,7 +119,7 @@ export function applyGoalHotkey(
     if (key === 'N') return scoreNextItem(data, steps, 'incorrect');
     return null;
   }
-  if (type === 'LANGUAGE_SAMPLE') return null;
+  if (type === 'LANGUAGE_SAMPLE' || type === 'VOCABULARY_GROWTH') return null;
   if (key === 'C') return addCorrect(type, data);
 
   if (key === 'N') {

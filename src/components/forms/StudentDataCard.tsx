@@ -195,6 +195,7 @@ const StudentDataCard: React.FC<StudentDataCardProps> = ({
                       isArchived={goal.isArchived}
                       isLocked={isStudentAccessLocked}
                       studentName={student.name}
+                      studentId={student.id}
                       studentIep={student.iep}
                     />
                   );
