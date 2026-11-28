@@ -7,6 +7,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "1.33.0",
+    date: "2026-11-28",
+    title: "Vocabulary Growth Goal Type and Word Bank Charts",
+    summary: "A new Vocabulary Growth goal type tracks cumulative new words by word type (verbs, descriptive words, nouns, prepositions, pronouns, core words, or all word types) with Data Entry word chips, growth charts, a cumulative Word Bank, and six starter templates.",
+    changes: [
+      { category: "added", summary: "New Vocabulary Growth Goal Type", detail: "Vocabulary Growth goals track cumulative new, unique words a student produces across sessions — such as adding 15 new verbs, 15 descriptive words, 20 nouns, or 25 new words across word types. Choose Target Word Type when setting up the goal or template (All word types, Verbs, Nouns, Descriptive words, Prepositions, Pronouns, Core words, or Other). In Data Entry, type or paste words (comma-separated or one at a time) with a one-tap Prompted toggle; each word automatically shows whether it is a new word or one seen in an earlier session, while the card tracks the running cumulative total toward the target. Six starter templates are included in the built-in goal library, IEP goals that mention adding new verbs, nouns, or descriptive words import as Vocabulary Growth goals, and Help includes a preview and guide." },
+      { category: "added", summary: "Vocabulary Growth Charts, Cumulative Word Bank & Narratives", detail: "Reports show a cumulative vocabulary growth curve over time alongside the target and aim line (and by week or month using end-of-period cumulative totals), plus three dedicated views: New vs. Repeated words per session (separating new spontaneous, repeated spontaneous, and prompted-only words), Unique Words by Word Type, and a Cumulative Word Bank table listing every word produced, its word type, first date used, how many sessions it appeared in, and a Generalized badge once used across 3 or more sessions. Progress narratives and the Progress Report summarize cumulative unique words, target progress, word-type breakdown, and recent new words." },
+    ],
+  },
+  {
     version: "1.32.0",
     date: "2026-11-28",
     title: "Total-Use Function Goals and a Hideable Data Entry Bar",
