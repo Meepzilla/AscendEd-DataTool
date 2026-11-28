@@ -21,7 +21,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
     addErrorLog?.({ message: 'Page error.', source: 'AppError', details: error.message || String(error), type: 'error' });
   }, [error, addErrorLog]);
 
-  const version = process.env.NEXT_PUBLIC_APP_VERSION;
+  const version = [process.env.NEXT_PUBLIC_APP_VERSION, process.env.NEXT_PUBLIC_BUILD_ID && `(build ${process.env.NEXT_PUBLIC_BUILD_ID})`].filter(Boolean).join(' ');
   return (
     <Card className="max-w-2xl mx-auto mt-8">
       <CardHeader>

@@ -102,7 +102,10 @@ To try the production build locally: `npm run build:static && npx serve out`.
 
 Every pull request runs the type check, lint, the unit tests and the static build (`.github/workflows/checks.yml`). Add or update tests in `src/lib/__tests__/` when you change logic in `src/lib/`.
 
-When you change features, add an entry at the top of `src/app/(app)/changelog/page.tsx`, and update the Help page if the change affects how the app is used.
+When you change features, add them to What's New and update the Help page if the change affects how the app is used. What's New is a list of versioned releases in `src/data/changelog.ts`, newest first. Each release has a version, a date, a short title, a one-sentence summary and its changes, each marked `added`, `improved` or `fixed` with a one-line summary and an optional detail. To release:
+
+1. Add the changes to today's release at the top, or start a new release above it with the next version: bump the minor version (1.4.0 → 1.5.0) when anything is added, or the patch version (1.4.0 → 1.4.1) for improvements and fixes only.
+2. Set the same version in `package.json` (and `package-lock.json`). The build shows it in Settings and What's New, and `npm test` fails if the newest release and `package.json` disagree.
 
 ## Hosting
 

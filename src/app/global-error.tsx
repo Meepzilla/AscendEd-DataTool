@@ -8,7 +8,7 @@ import { GENERIC_ERROR_MESSAGE } from '@/lib/error-message';
 // error log is not reachable from this screen (it lives in the layout that failed), so the raw
 // error is not recorded anywhere from here either.
 export default function GlobalError({ error: _error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const version = process.env.NEXT_PUBLIC_APP_VERSION;
+  const version = [process.env.NEXT_PUBLIC_APP_VERSION, process.env.NEXT_PUBLIC_BUILD_ID && `(build ${process.env.NEXT_PUBLIC_BUILD_ID})`].filter(Boolean).join(' ');
   return (
     <html lang="en">
       <body style={{ fontFamily: 'system-ui, sans-serif', padding: 24, background: '#0b1220', color: '#e5e7eb' }}>
