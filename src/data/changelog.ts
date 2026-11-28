@@ -7,7 +7,7 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
-    version: "1.26.0",
+    version: "1.32.0",
     date: "2026-11-28",
     title: "Total-Use Function Goals and a Hideable Data Entry Bar",
     summary: "Communication Functions goals can now count total uses, the Data Entry bar can be hidden, and many fixes correct mastery, service minutes, attendance, custom goal scoring, archiving and the backup warning.",
@@ -25,7 +25,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.25.0",
+    version: "1.31.0",
     date: "2026-11-27",
     title: "Scripted-Utterance Goals and Reports Accuracy Fixes",
     summary: "Three new built-in goals cover using familiar scripts and phrases, custom Communication Functions now show on every page, and reports, narratives and Android Data Entry scrolling are more accurate.",
@@ -36,7 +36,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.24.3",
+    version: "1.30.3",
     date: "2026-11-26",
     title: "Reports Footer, Storage and Dialog Fixes",
     summary: "The Reports footer sits back below the screen, the storage readout in Settings is labeled more accurately, and a dialog that fails to load no longer takes the whole page down.",
@@ -47,7 +47,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.24.2",
+    version: "1.30.2",
     date: "2026-11-25",
     title: "Faster Page Loads and More Trustworthy Report Figures",
     summary: "Every page loads faster, language sample charts no longer mix word and morpheme counts, Android student cards keep their size, and locking and app updates are more reliable.",
@@ -60,7 +60,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.24.1",
+    version: "1.30.1",
     date: "2026-11-24",
     title: "Reports Organized into Tabs by Clinical Question",
     summary: "Reports now groups its charts into Goal Progress, Prompting & Support, Trials & Outcomes and Attendance tabs, and you can view data per session, by week or by month.",
@@ -69,7 +69,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.24.0",
+    version: "1.30.0",
     date: "2026-11-23",
     title: "Communication Functions by Session Table",
     summary: "Reports has a new table for Communication Functions goals showing which functions the student used on each session date, and whether each use was spontaneous, emerging or prompted.",
@@ -78,7 +78,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.23.0",
+    version: "1.29.0",
     date: "2026-11-22",
     title: "Editable Communication Functions List",
     summary: "You can add, reorder or remove the functions tallied by Communication Functions goals in Settings, and a new app version no longer reloads a tab you are working in.",
@@ -88,7 +88,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.22.0",
+    version: "1.28.0",
     date: "2026-11-21",
     title: "Language Sample (MLU) and Item Mastery Goal Types",
     summary: "Two new goal types measure mean length of utterance and item mastery, the custom goal type builder gains four measures, and backup and storage now share one Settings card.",
@@ -100,7 +100,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.21.1",
+    version: "1.27.1",
     date: "2026-11-20",
     title: "App Updates Arrive Again",
     summary: "New versions of the app reach your devices again, switching tabs after an update no longer asks you to unlock twice, and the Sessions list has stopped flickering.",
@@ -111,7 +111,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.21.0",
+    version: "1.27.0",
     date: "2026-11-19",
     title: "Build Your Own Goal Types; Emerging Communication Functions",
     summary: "You can build custom goal types in Settings, Communication Functions goals now tally emerging uses, Sessions shows a Minutes column, and rapid taps and merges are more reliable.",
@@ -126,7 +126,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.20.3",
+    version: "1.26.3",
     date: "2026-11-18",
     title: "Safer Saving and Edit Screen Fixes",
     summary: "Nothing is lost when a save fails, taps made during a save are kept, edit screens keep what you typed, and damaged data is handled safely instead of breaking the app.",
@@ -141,7 +141,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.20.2",
+    version: "1.26.2",
     date: "2026-11-17",
     title: "Faster with a Large Caseload",
     summary: "With many students and a year or more of sessions, saving is much quicker and Manage Sessions shows the newest 100 sessions with a Show more button.",
@@ -150,7 +150,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.20.1",
+    version: "1.26.1",
     date: "2026-11-16",
     title: "iPad Lock Screen Fix and Tighter Security",
     summary: "The lock screen stays in view while you type your passcode on an iPad, and four security settings are tightened so each page loads only the app's own files.",
@@ -160,7 +160,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.20.0",
+    version: "1.26.0",
     date: "2026-11-15",
     title: "Attendance on Reports and Communication Function Targets",
     summary: "Reports is reorganized with an At a glance table and a new Attendance chart and calendar with minutes, and Communication Functions goals can require a number of uses.",
@@ -171,10 +171,11 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
       { category: "improved", summary: "Function Targets Show Both Halves on the Profile and Templates", detail: "The target text for a Communication Functions goal now names both halves everywhere it appears. The progress summary in the student sidebar, the target badge on the goal card in a student profile, and the Session Target line in the goal template library all read \"2 functions and at least 5 uses\" when the goal carries a minimum number of uses, matching Reports, Data Entry, and the progress report. Goals without a minimum read as before." },
       { category: "improved", summary: "Reports Page Reorganized", detail: "Reports now reads from what matters most. An At a glance table at the top lists every goal with its progress status, latest value, average, target, how often the target was met, trend and aim line; tap a goal's name to jump to its chart. Goal by Goal comes next, then Goal Attainment Scaling. The charts that pool all goals together (totals, accuracy over time, responses, prompts and session flow) are in an All Goals Combined section that stays closed until you open it, and remembers whether you left it open. Response Counts and Total Opportunities, which showed the same numbers, are now one Responses per Session chart: stacked bars of correct, approximate and incorrect, where the height is the opportunities. Quick date buttons (Last 30 days, Last 9 weeks, School year, All) sit under the date picker. The date range and the goal chosen for each student are remembered on this device, like the student." },
       { category: "improved", summary: "Reports Remembers the Student You Chose", detail: "Reports and the Progress Report now open on the student you looked at last, instead of going back to the first student on the list. The choice is kept on this device, so it is still there after switching to Data Entry or another page, closing the app, or reloading. If that student has since been archived or deleted, the page opens on the first student as before." },
+      { category: "fixed", summary: "Attendance Calendar Day Numbers Easier to Read", detail: "On the Attendance calendar in Reports, the white day numbers on green (held) and amber (student unavailable) days were too faint against their color. Those two colors are now darker so the numbers stand out." },
     ],
   },
   {
-    version: "1.19.0",
+    version: "1.25.0",
     date: "2026-11-14",
     title: "Four Communication Goal Types for Counts, Minutes and Opportunities",
     summary: "Counted or timed communication goals now have their own goal types, Communication Count, Communication Duration, Response Time and Communication Opportunities, instead of being recorded as behavior goals.",
@@ -183,7 +184,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.18.1",
+    version: "1.24.1",
     date: "2026-11-13",
     title: "Data Entry Fits Better on Phones",
     summary: "On phones, the Reset Time to Now and Reset Time to Before buttons on Data Entry now sit side by side so the page fits better.",
@@ -192,7 +193,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.18.0",
+    version: "1.24.0",
     date: "2026-11-12",
     title: "Reset Time to Before and App Review Fixes",
     summary: "Data Entry gains a Reset Time to Before button, and fixes from an app-wide review make backups about half the size and correct service minutes, story goals and group links.",
@@ -204,7 +205,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.17.2",
+    version: "1.23.2",
     date: "2026-11-10",
     title: "Swipe Between Student Cards; Fairer Accuracy Trends",
     summary: "Student cards in Data Entry now scroll sideways with a swipe, short sessions count for less in accuracy trends, and imported sessions land on the right day in date ranges.",
@@ -216,7 +217,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.17.1",
+    version: "1.23.1",
     date: "2026-11-09",
     title: "Imported Session Dates and Import Safety Fixes",
     summary: "Imported sessions now show on the right day in charts and timing, oversized spreadsheet imports stop with a clear message, and recovery, goal edits and delete confirmations are fixed.",
@@ -227,7 +228,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.17.0",
+    version: "1.23.0",
     date: "2026-11-08",
     title: "Service Minutes by Service Type",
     summary: "Required service minutes in Edit IEP Details can now be set per service type, and session dates no longer show a day early in lists, viewers and chart notes.",
@@ -237,7 +238,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.16.1",
+    version: "1.22.1",
     date: "2026-11-07",
     title: "Security, Library Updates and Encryption Fixes",
     summary: "Library security findings are fixed, new installs ask for a passcode again, turning on a passcode encrypts all saved data, and CSV exports, merged sessions and GAS charts are corrected.",
@@ -256,7 +257,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.16.0",
+    version: "1.22.0",
     date: "2026-11-06",
     title: "Goal Attainment Scale Goals and T-Score Reports",
     summary: "Goal Attainment Scale is a new goal type with eight built-in written scales and T-score reports, and new installs ask for a passcode, with a recovery key and safer saving.",
@@ -272,7 +273,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.15.0",
+    version: "1.21.0",
     date: "2026-11-02",
     title: "New Color Themes, Goal Placeholders and Getting Started Checklist",
     summary: "Light, High Contrast and Pastel themes join Dark, goal text can hold placeholders, a Getting Started checklist helps new users, and Reports shows how each figure is worked out.",
@@ -292,7 +293,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.14.0",
+    version: "1.20.0",
     date: "2026-11-01",
     title: "Import Students from IEP at a Glance; New Dashboard",
     summary: "Students can be imported from an IEP at a Glance PDF or a spreadsheet, the Dashboard shows today's work, due soon reviews and service minutes, and goals can be edited from Data Entry.",
@@ -312,6 +313,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
       { category: "improved", summary: "Custom Goal Text Follows the Target Too", detail: "Goal text now follows the target in more of the ways goals are typed by hand, so custom goals keep up as well: \"80 percent\" as well as \"80%\", \"4/5 trials\" as well as \"4 out of 5\", and \"8 of 10 times\", \"questions\", \"responses\" or \"turns\" as well as opportunities and trials. A date such as \"6/15\" is never mistaken for a fraction. The Edit Student window shows each goal with the current target, name and date too, and the \"Create & Assign Custom Goal\" button no longer shows \"&amp;\" in its name." },
       { category: "improved", summary: "Goal Text Follows the Target", detail: "Goal text that states its target, such as \"with 80% accuracy\", \"in 4 out of 5 opportunities\" or \"across 3 consecutive sessions\", now shows the goal's current target and mastery. Change the target to 60% and \"with 80% accuracy\" reads \"with 60% accuracy\" on the profile, in Data Entry and on reports. The number of opportunities is separate from the accuracy: in \"with 80% accuracy in 4 out of 5 opportunities\" only the percentage changes, and \"4 out of 5\" changes only in goals that state no percentage (60% reads \"3 out of 5\"); set mastery to 4 and it reads \"4 consecutive sessions\". This applies to goals already assigned too. The original text is kept, and text that states two different percentages, or goals whose target is a count or rating, is left as written. Edit Goal shows the goal as it will appear while you change it." },
       { category: "improved", summary: "Edit Goal Button on the Student Profile", detail: "Each goal on a student's profile now has labelled Edit Goal, Archive and Remove buttons in a row under the goal, in place of the small unlabelled icons. Edit Goal opens the goal editor: name, goal text, fill in the blanks, data capture method, target, target date, baseline and mastery." },
+      { category: "improved", summary: "Quick Actions Moved Above Due Soon on the Dashboard", detail: "The Dashboard now shows Today's Work first, then Quick Actions, then Due Soon and Service Minutes, followed by Overview and Recent Activity." },
       { category: "fixed", summary: "Imported IEP Dates Move to the Current IEP Year", detail: "An IEP at a Glance (PDF or spreadsheet) can hold last year's IEP, so students came in with an annual review that had already passed. Now, when a student's IEP in the file has ended, the import gives them the next IEP: it starts the day after the old one ended, and the annual review is due a year less a day later (an IEP from Oct 29, 2025 to Oct 28, 2026 becomes Oct 29, 2026 to Oct 28, 2027). The review says which students were moved and from which dates, and a box at the top keeps the file's dates instead (for a review that really is overdue). A file with only an IEP start date gets the annual review a year less a day later. To fix students already imported, import the file again: the same students are updated and no goals are added twice." },
       { category: "fixed", summary: "ABC Narrative Names Every Tied Choice", detail: "The progress narrative for an ABC goal named only one antecedent, problem behavior and function, even when an incident had several with the same count. It now names every one tied for the most, such as: The most common antecedents were \"Unstructured time\" and \"Noise or sensory input\" (1 each). Data Entry's ABC summary does the same, and \"1 incident were recorded\" now reads \"1 incident was recorded\"." },
       { category: "fixed", summary: "Data Entry Save Bar Fits on a Sideways Phone", detail: "With a phone turned sideways, Data Entry's bar at the bottom (Student, Goal, Load Group, Add, Reset, Save and Save All) took three lines and much of the short screen. On a short screen it now fits on one line, with smaller buttons and shorter labels (\"Add\", \"Reset\", \"Save\"), leaving more room for the student cards. Portrait phones, tablets and computers look as before." },
@@ -323,7 +325,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.13.0",
+    version: "1.19.0",
     date: "2026-10-31",
     title: "Printable Progress Report, Passcode Protection and Task Analysis",
     summary: "This release adds a printable IEP progress report, encrypted passcode protection and password-protected backups, a Task Analysis goal type, student groups, attendance tracking, baselines and mastery criteria, and removes the AI features.",
@@ -359,7 +361,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.12.0",
+    version: "1.18.0",
     date: "2026-10-30",
     title: "Behavior Timing, Better Narratives and Data Safety Fixes",
     summary: "Data Entry records the time of each behavior occurrence, progress narratives start with an overview of every goal, Save All saves every student, and the Student Access Lock needs a PIN.",
@@ -367,14 +369,16 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
       { category: "added", summary: "Behavior Reports: When It Happens", detail: "Data Entry now records the time of each behavior occurrence (each Count tap, each duration episode start, each latency trial, and when interval recording starts; ABC incidents already had times). Each behavior goal on the Reports page has a new \"When it happens\" section: time of day, day of week (average per session), and minutes into the session, with the peak time; a per-session trend that fits the goal (rate per hour, average episode length, or trials with no response); and an occurrence log with the date and time of everything recorded. Sessions saved before times were recorded use the session's start time (marked ~). The written narrative also says when the behavior happens most." },
       { category: "improved", summary: "Student Access Lock Needs a PIN", detail: "Turning off the Student Access Lock on Data Entry now asks for a PIN, chosen the first time you turn the lock on (4 to 8 digits, kept only on this device). The L hotkey works the same way. If the PIN is forgotten, Forgot PIN? unlocks only by discarding the unsaved entries on Data Entry, and you choose a new PIN next time." },
       { category: "improved", summary: "Better Progress Narratives", detail: "Write Narrative now starts with an overview of where every goal stands (target met several sessions in a row, improving, steady, moving away from the target, too few sessions, no data). Trends use every session (a line fitted through all of them) instead of comparing the first and second half, and it says when the target was met in the last sessions in a row. Duration, interval and latency goals get their own details (episodes and longest episode, intervals scored, median time to respond and no-response trials). Choose Detailed (a paragraph per goal) or Brief (one line per goal), and turn on Suggested next steps for a data-based suggestion per goal, such as raising a target that was met 3 sessions in a row." },
+      { category: "improved", summary: "The Browser Tab Shows the AscendEd Check Mark", detail: "The icon in the browser tab is now the AscendEd check-mark logo instead of an old placeholder icon." },
       { category: "fixed", summary: "Fixed: Third App Review", detail: "Data Entry: the session date and times now follow the current time unless you set them. When you start entering a new session, the date moves to today and the start time to now, so a page left open all day no longer saves every session at 8:00, and saving unsaved work restored from an earlier day no longer files the rest of the day under that day. A time you pick is kept until that session is saved; a past date you pick is kept until you change it or tap Reset Time to Now. Switching a student slot or removing it now asks before discarding that student's unsaved entries (they used to stay hidden and come back later). The Student Access Lock also covers Edit Student, the slot's student picker and Add Student Slot. In Edit Session, the trial buttons (Correct, Approx., Incorrect, Undo, Reset) no longer save and close the window after one tap, and a save that fails keeps your edits open. Independent on a full trial grid does nothing (it used to make removing it erase a real correct trial). CSV import keeps each session's ID (so a later backup merge doesn't add it twice), keeps two sessions at the same time as two sessions, adds goals the student doesn't have instead of hiding their data, and keeps text fields as text. Reports: latency sessions where the student never responded are included (they used to be left out); percentages in the narrative are shown to one decimal, matching the target check; Overall Accuracy shows — for goals that aren't trial-based, and accuracy charts only appear for trial goals; charts skip days the selected goals weren't worked on; sessions saved with the same date and time are in saved order everywhere; the profile shows targets in the right unit; no \"lower the target\" advice when it is already 0. Menus and pop-ups open next to their buttons in Chrome and the Android app. On iPhone, the menu, notifications and header stay clear of the status bar and notch." },
       { category: "fixed", summary: "Fixed: Second App Review", detail: "Data Entry: unsaved work restored from another day keeps its date (it no longer moves to today); Save All and Save Focused skip students with nothing entered, so no empty sessions; tapping a goal no longer scrolls the card away; the Student Access Lock also locks the date, times, Reset Focused and removing students. On phones, the Save buttons fit on screen and the menu closes after choosing a page and scrolls to Settings and Help in landscape. The student sidebar fills the height below the header on tablets. Restoring a backup (Replace) now works when saved data was damaged. CSV import matches students and goals by name when the file came from another device, and skips sessions for students not on this device; the student profile export includes every column; imported sessions can be edited. Built-in goals you renamed no longer come back as duplicates. Reports: sessions on the same day are ordered by start time everywhere; \"met target\" is the same on the goal card and in the narrative; suggested next steps for decrease goals say \"lowering\" and \"above\"; cognitive targets show \"4 out of 5\"; observation goals with a target show their progress in the sidebar; switching students resets the goal filter; a timer left running in Edit Session no longer keeps counting; removed goals no longer count in overall accuracy; a tie no longer names a busiest day. Also: removing an Independent prompt takes back its correct response; taking back a dysfluency lowers total syllables; Edit Student asks before removing a goal; pinch-zoom works on Android tablets; old app files are cleared after updates; the Android app can be built as a release build." },
       { category: "fixed", summary: "Fixed: Data Safety and Report Accuracy", detail: "Save All now saves every student's session (some could be lost when saving several at once). If the device's storage is full, saving says so instead of failing silently, and restoring a backup changes nothing unless all of it fits. Editing a session no longer moves its date back a day. Data Entry moves to today's date when the app is reopened on a later day with nothing entered (a past date you chose is kept), and keeps up with goals edited while it is open. Sequenced Trials are scored from the trial boxes, and their C/N/B hotkeys fill the next box. Behavior goals not worked on in a session are no longer charted as 0. Fluency % counts blocks, repetitions and interjections, the same as Data Entry. Report dates stay in order across years, and days with no trial data are gaps instead of 0%. CSV export includes every goal type's columns, and importing it keeps prompt levels and skips sessions already on the device. Merging a backup adds goals that only the backup has to students already on the device. Built-in goals you renamed stay renamed after updates. Also: the Independent button records a correct response (like the I hotkey); clearing Number of Trials no longer erases trials; student edit buttons show on touch screens; the narrative window scrolls on small screens; the Android app no longer copies student data to cloud backups; and the web app can't be shown inside another site." },
       { category: "fixed", summary: "Fixed: Time Picker on Phones in Landscape", detail: "Start and End Time (Data Entry and Edit Session) now use the app's own time picker instead of the phone's clock pop-up, which on Android in landscape was cut off below its Set button. Tap the time, choose the hour, the minute (in 5-minute steps, or −/+ for a single minute) and AM/PM, then Done; Now sets the current time." },
+      { category: "fixed", summary: "Session Target Can Be Cleared, and Goal Edits Say Who They Change", detail: "Clearing the Session Target Value box in Edit Goal or a goal template no longer puts the old number back; an empty box means no target. Edit Goal now says the changes apply only to that student, and Edit Template says goals already given to students won't change. A goal renamed for one student is still recognized as coming from its template, so the goal pickers no longer offer that template to the student again." },
     ],
   },
   {
-    version: "1.11.0",
+    version: "1.17.0",
     date: "2026-10-29",
     title: "Goal Library Cleanup and IPA Articulation Goals",
     summary: "The Goals page can find duplicate goals, repeated built-in goals were removed, full goal names can be read with a tap, and articulation goals now use IPA symbols.",
@@ -387,7 +391,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.10.0",
+    version: "1.16.0",
     date: "2026-10-28",
     title: "Behavior Goal Types, Goal-by-Goal Reports and 903 New Goals",
     summary: "This release adds behavior data goal types, Story Elements and Communication Functions goals, 903 SLP goal bank templates, goal-by-goal report cards, Write Narrative, and backup and restore.",
@@ -413,39 +417,71 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.9.1",
+    version: "1.15.0",
     date: "2026-10-27",
-    title: "Data Stored on Your Device; Sign-In Removed",
-    summary: "All data is now stored in your browser on this device, and email sign-in, sign-up and the Firebase setting have been removed.",
+    title: "Installable App with Data Kept on Your Device",
+    summary: "AscendEd installs on an iPad Home Screen and works offline, an Android app is available, all data stays on the device instead of an online account, and press and hold removes a prompt on iPad.",
     changes: [
+      { category: "added", summary: "Android App, and an iPad Home Screen App That Works Offline", detail: "AscendEd can be added to an iPad's Home Screen, where it opens full screen and keeps working without an internet connection after the first visit. There is also an Android app. Each keeps its data on that device." },
       { category: "improved", summary: "Firebase Removed", detail: "Firebase has been removed from the application. All data is now stored in your browser on this device. Email sign-in and sign-up, and the Firebase setting on the Settings page, have been removed." },
+      { category: "improved", summary: "Student Pictures Are Drawn by the App", detail: "Students' initials in the header, on student cards and on the profile are now drawn by the app. Before, these pictures were fetched from an outside website using the student's initials, which sent student information elsewhere and could be blocked by school web filters." },
+      { category: "fixed", summary: "Press and Hold Removes a Prompt on iPad", detail: "On Data Entry, pressing and holding a prompt-level button now takes one away on an iPad, as it already did on Android. Before, holding the button on an iPad only selected its text. Right-click still removes one with a mouse." },
     ],
   },
   {
-    version: "1.9.0",
+    version: "1.14.0",
+    date: "2025-10-20",
+    title: "Choose How Each Goal Records Its Data",
+    summary: "Goals and goal templates now have a Data Capture Method, chosen separately from the goal category, so each goal is recorded the way you measure it.",
+    changes: [
+      { category: "added", summary: "Choose How a Goal's Data Is Recorded", detail: "When adding or editing a goal or a goal template, you now pick its clinical goal category and, separately, its Data Capture Method, so a goal can be recorded with whichever kind of data entry fits how you measure it." },
+    ],
+  },
+  {
+    version: "1.13.0",
     date: "2025-10-18",
     title: "Student Deletion and Student Search and Filters",
-    summary: "Students can now be permanently deleted with their session data, the Students page can search, sort and filter, and a Settings switch turns the student sidebar on or off.",
+    summary: "Students can be permanently deleted, searched and filtered, Data Entry shows accuracy with the counts behind it, and Reports adds a Data Summary card.",
     changes: [
       { category: "added", summary: "Student Deletion", detail: "You can now permanently delete a student and all their associated session data. A confirmation dialog has been added to prevent accidental deletion. This feature is accessible from the Student Profile page." },
       { category: "added", summary: "Sidebar Display Setting", detail: "Added a new toggle on the Settings page to enable or disable the student sidebar. This allows users to maximize their screen space when desired." },
+      { category: "added", summary: "Data Entry Shows Accuracy With the Numbers Behind It", detail: "Each goal card on Data Entry now shows the session's accuracy as you enter data, with the counts it comes from, for example 80.0% (4/5), for goal types measured by accuracy." },
+      { category: "added", summary: "Data Summary on Reports, Worked Out From Your Data", detail: "Reports has a Data Summary card listing total sessions, average accuracy, total opportunities, and total correct, incorrect and approximate responses for the student, goal and dates you chose. The figures come straight from your data, without AI." },
+      { category: "added", summary: "Alt+Q Removes the Focused Student Slot", detail: "On Data Entry, Alt+Q removes the focused student's slot." },
       { category: "improved", summary: "Enhanced Student Filtering & Sorting", detail: "The Students page now includes powerful search, sort, and filter capabilities, similar to the Goal Templates page. You can now search by name and sort by name, date joined, or last updated." },
       { category: "improved", summary: "Back Button on Student Profile", detail: "Added a back arrow button to the Student Profile page header, allowing for easy navigation back to the main student selection grid." },
     ],
   },
   {
-    version: "1.8.0",
+    version: "1.12.0",
     date: "2025-10-17",
-    title: "Cognitive Goal Type and Save All in Data Entry",
-    summary: "A Cognitive goal type with default templates is added, Data Entry has a Save All button, default templates can be archived, and goal template search works properly again.",
+    title: "Goal Tracker Becomes AscendEd; Student Access Lock",
+    summary: "The app is renamed AscendEd with a navy and gold look, and gains a Student Access Lock, AAC and Cognitive goal types, dysfluency counters, Save All and new Data Entry shortcuts.",
     changes: [
       { category: "added", summary: "Enhanced Goal & Session Management", detail: "Improved workflow with several new features. Added a 'Cognitive' goal type for tracking skills like attention and memory, complete with default templates. The Goal Templates page now allows deleting custom templates and archiving/unarchiving default templates. The Data Entry page now includes a 'Save All' button to save data for all active students at once. The 'Edit Student' modal has also been widened for better usability." },
+      { category: "added", summary: "Student Access Lock for Data Entry", detail: "A Student Access Lock switch on Data Entry stops a student from changing the data on the cards and turns off the Data Entry hotkeys while it is on, so a student can use the device during a session. Taps on a locked card set off confetti instead of changing anything. Alt+L turns the lock on or off." },
+      { category: "added", summary: "Fluency Goals Count Each Type of Dysfluency", detail: "Fluency goals on Data Entry now count blocks, repetitions, prolongations and interjections (hotkeys B, R, H and J), with a box for secondary behaviors, and each one also adds to the total syllables. Five built-in fluency goals were added, and Reports gained charts of total versus stuttered syllables and of each dysfluency type per session." },
+      { category: "added", summary: "AAC Goal Type and Built-in AAC Goals", detail: "AAC is now a goal type, recorded as correct, approximate and incorrect responses with prompt levels. Built-in AAC goals cover each area of AAC competence (language, device operation, social use and strategies), from first symbol combinations to multimodal communication." },
+      { category: "added", summary: "Alt+W Adds a Student Slot", detail: "On Data Entry, Alt+W adds a slot for the next student who isn't already in one." },
       { category: "improved", summary: "Goal Template Search Refactor", detail: "Refactored the goal template search and filter functionality for improved performance and maintainability. Encapsulated the logic into a new reusable hook (`useGoalTemplateSearch`). This change also resolves a bug where the standard search filter was not working as expected." },
       { category: "improved", summary: "Data Entry UI & Controls Refinement", detail: "Improved the layout and user experience on the Data Entry page. The 'Select Student' and 'Select Goal' buttons are now integrated into the bottom action bar on mobile devices for easier access, while remaining as a floating control on desktop for a cleaner workspace. Also adjusted student card height for better visibility." },
+      { category: "improved", summary: "Goal Tracker Is Now AscendEd, With a Navy and Gold Look", detail: "The app is now called AscendEd. Icons, links and accents are gold, and the background is a deeper navy blue." },
+      { category: "improved", summary: "Menu Reordered: Sessions and Reports Come Before Students and Goals", detail: "The menu now reads Dashboard, Data Entry, Sessions, Reports, Students, Goals, and the shortcuts follow it: Alt+2 Sessions, Alt+3 Reports, Alt+4 Students and Alt+5 Goals. The Templates page is now called Goals." },
+      { category: "improved", summary: "Collapse and Expand Buttons for the Student Sidebar", detail: "The student sidebar has its own Collapse and Expand buttons, and the AscendEd logo at the top left also shows or hides it. The sidebar is also a little narrower." },
+      { category: "improved", summary: "Buttons for Scoring Discrete Trials", detail: "Discrete Trials goals on Data Entry have Correct, Approx. and Incorrect buttons that fill in the next empty trial, plus Undo Last and Clear All. The number of trials can be set for each session." },
     ],
   },
   {
-    version: "1.7.0",
+    version: "1.11.0",
+    date: "2025-10-16",
+    title: "Trial Sequence Chart on Reports",
+    summary: "Reports shows each trial of a trial-based goal in the order it was scored.",
+    changes: [
+      { category: "added", summary: "Trial Sequence Chart on Reports", detail: "Reports has a Trial Sequence chart for trial-based goals, showing how each trial was marked (correct, approximate or incorrect) in the order it was scored." },
+    ],
+  },
+  {
+    version: "1.10.0",
     date: "2025-10-15",
     title: "CSV Import and Export and Student Archiving",
     summary: "Session data can be exported and imported as a CSV file, students can be archived instead of deleted, and Data Entry now sits right after Dashboard in the navigation.",
@@ -457,17 +493,37 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.6.4",
+    version: "1.9.0",
     date: "2025-10-14",
     title: "Resizable Sidebar and Student Selection Grid",
     summary: "The student sidebar can be resized, the main navigation is centered, and the Student Profile page opens on a grid for choosing a student.",
     changes: [
+      { category: "added", summary: "Shortcuts for the Sidebar and for Choosing a Student or Goal", detail: "Alt+K shows or hides the student sidebar. On Data Entry, Alt+U opens the list of students to choose from and Alt+T opens the list of goals." },
       { category: "improved", summary: "UI and Layout Enhancements", detail: "Improved the main application layout by making the student sidebar resizable. Enhanced the top header by centering the main navigation for a more balanced look. Fixed several text overflow and wrapping issues in the sidebar to ensure content remains visible. Adjusted component alignment and spacing for a more polished UI." },
       { category: "improved", summary: "Improved Student Selection & UI Refactor", detail: "Replaced the automatic redirect on the Student Profile page with a dedicated student selection grid for a more intuitive user experience. Refactored the Data Entry header card to use cleaner, more modular components." },
+      { category: "improved", summary: "Goal Performance Flow Shows Prompt Levels", detail: "The Goal Performance Flow chart on Reports, now marked Beta, has an extra step showing the prompt levels used on the way to correct, approximate and incorrect responses, and its paths are easier to tell apart than the old dark grey." },
     ],
   },
   {
-    version: "1.6.3",
+    version: "1.8.0",
+    date: "2025-09-28",
+    title: "Discrete Trials Goal Type",
+    summary: "A Discrete Trials goal type records a set number of trials, each marked correct, approximate or incorrect, with a built-in five-trial goal.",
+    changes: [
+      { category: "added", summary: "Discrete Trials Goal Type", detail: "A new Discrete Trials goal type records a set number of trials as a row of boxes on Data Entry, each marked correct, approximate or incorrect, with a built-in five-trial goal to start from." },
+    ],
+  },
+  {
+    version: "1.7.3",
+    date: "2025-08-12",
+    title: "Approximate Responses on Reports",
+    summary: "Reports counts approximate responses alongside correct and incorrect ones.",
+    changes: [
+      { category: "improved", summary: "Approximate Responses Shown on Reports", detail: "Approximate responses now appear on Reports alongside correct and incorrect ones, in the response counts and in the Goal Performance Flow chart." },
+    ],
+  },
+  {
+    version: "1.7.2",
     date: "2025-08-10",
     title: "Resizable Sidebar and Layout Fixes",
     summary: "The student sidebar can be resized, the main navigation is centered, and text in the sidebar no longer overflows or gets cut off.",
@@ -476,7 +532,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.6.2",
+    version: "1.7.1",
     date: "2025-08-09",
     title: "Edit Session Scrolling and Trials Input Fixes",
     summary: "The Edit Session window scrolls fully on smaller screens, and the Number of Trials field in Data Entry can now be cleared before typing a new value.",
@@ -485,11 +541,12 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "1.6.1",
+    version: "1.7.0",
     date: "2025-08-08",
     title: "Session End Time and Approximate Response Counter",
     summary: "Sessions can now record an End Time, Data Entry has an Approximate response counter, and side menus scroll on smaller screens.",
     changes: [
+      { category: "added", summary: "Built-in Goals for Syllable Shapes", detail: "Seven built-in articulation goals target syllable shapes: CV, VC, CVC, CVCV, VCV, CCVC and CVCC." },
       { category: "improved", summary: "UI & Data Entry Enhancements", detail: "Improved the user interface by making the side navigation menus scrollable on smaller screens, preventing layout issues. Enhanced data entry by adding an 'End Time' for sessions and including an 'Approximate' response counter." },
     ],
   },
@@ -500,6 +557,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     summary: "The default goal template library grows to 75 templates, the Full Physical prompt is renamed Imitation, and several build and stability errors are fixed.",
     changes: [
       { category: "added", summary: "Expanded Goal Template Library to 75", detail: "The default goal template library has been significantly expanded to 75 unique templates. This includes a much wider range of articulation goals covering initial, medial, and final word positions for key phonemes." },
+      { category: "added", summary: "Set Focus Button on Each Data Entry Goal", detail: "Each goal on a Data Entry card that isn't the focused goal has a Set Focus button, so you can make it the goal the hotkeys score with one tap." },
       { category: "improved", summary: "Robust Data Seeding for Goal Templates", detail: "Corrected the data seeding logic to ensure the full set of 75 default goal templates are always available upon first use or after an update. This resolves issues where the goal template count appeared incorrect." },
       { category: "improved", summary: "Updated Prompting Terminology to \"Imitation\"", detail: "Based on clinical feedback, the \"Full Physical\" prompt type has been updated to \"Imitation\" throughout the application for better clarity and alignment with standard practices." },
       { category: "fixed", summary: "Build & Runtime Stability Fixes", detail: "Addressed multiple build-time and runtime errors to improve application stability. This includes fixing syntax errors, resolving date formatting issues on the dashboard and goal templates pages, and updating the student profile page to prevent Next.js parameter handling warnings." },
@@ -561,6 +619,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     summary: "The Analysis Report adds a goal performance flow diagram and an improved scatter plot, the Independent prompt counts automatically, and graph and date picker problems are fixed.",
     changes: [
       { category: "added", summary: "Analysis Report: Goal Performance Flow (Sankey Diagram)", detail: "Added a new Sankey diagram to the Analysis Report page. This chart visualizes the flow of opportunities from Goal Type to Specific Goal, and then to Correct/Incorrect outcomes, offering a new perspective on performance distribution." },
+      { category: "added", summary: "Archive a Student's Goals", detail: "A goal a student is no longer working on can be archived from Edit Assigned Goal. Archived goals are hidden from Data Entry and Reports, and the Show Archived Goals switch brings them back into view." },
       { category: "improved", summary: "Analysis Report: Enhanced Scatter Plot", detail: "The scatter plot on the Analysis Report page now visualizes the relationship between 'Total Correct Responses' and 'Total Prompts Used (excluding Independent)' per session, providing insights into prompting effectiveness." },
       { category: "improved", summary: "Data Entry: Streamlined 'Independent' Prompt", detail: "The 'Independent' prompt counter on the Data Entry page now automatically increments (and decrements) the main 'Correct' count for the relevant goal type. This simplifies logging of unprompted correct responses." },
       { category: "improved", summary: "Data Entry: Simplified Language Comprehension Input", detail: "Removed the 'Questions Attempted' field for Language Comprehension goals on the Data Entry page to streamline input. Accuracy is now calculated based on Correct and Incorrect responses." },
@@ -583,6 +642,8 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
       { category: "added", summary: "Ctrl+Enter Confirmation Hotkey", detail: "Implemented Ctrl+Enter as a confirmation hotkey for saving sessions, submitting forms in modals, and confirming actions in dialogs." },
       { category: "added", summary: "Student Cycling Hotkey (A/Alt+A) in Data Entry", detail: "Added \"A\" and \"Alt+A\" hotkeys to cycle to the next/previous student slot on the Data Entry page." },
       { category: "added", summary: "Help Page Added", detail: "Introduced a comprehensive Help page with application guidance and a list of hotkeys. Accessible via header icon and Alt+H." },
+      { category: "added", summary: "Reset a Session Without Saving", detail: "Data Entry has a Reset button that clears the session's unsaved data without saving it, after asking you to confirm." },
+      { category: "added", summary: "Alt+E Edits the Focused Student", detail: "On Data Entry, Alt+E opens Edit Student for the focused student, to manage their goals and details." },
       { category: "improved", summary: "Data Entry Page Layout Enhancement", detail: "Student cards on the Data Entry page now dynamically resize based on focus. The focused student's card widens to provide more space, while non-focused cards become narrower but remain visible." },
       { category: "improved", summary: "Assign Goal Modal UI Update", detail: "The \"Create & Assign Custom Goal\" button in the Assign Goal modal has been repositioned to appear directly after the custom goal input fields, aligned to the right for a more intuitive workflow." },
       { category: "improved", summary: "Analysis Report CSV Export Improvement", detail: "The CSV data export feature on the Analysis Report page now includes a \"Goal\" column, indicating whether the data pertains to a specific goal or all goals." },
