@@ -187,6 +187,25 @@ export function mergeGoalData(parts: Record<string, any>[]): Record<string, any>
           if (!prev || result) merged.set(k, { label: entry.label, result: result || prev?.result || '' });
         }
         result.items = [...merged.values()];
+      } else if (key === 'words' && Array.isArray(current) && Array.isArray(value)) {
+        // Vocabulary growth: deduplicate words case-insensitively across merged session parts;
+        // unprompted use supersedes prompted use in the same session.
+        const merged = new Map<string, { word: string; category: string; prompted?: boolean }>();
+        for (const entry of [...current, ...value] as { word?: unknown; category?: unknown; prompted?: unknown }[]) {
+          if (!entry || typeof entry.word !== 'string') continue;
+          const clean = entry.word.trim().replace(/\s+/g, ' ');
+          if (!clean) continue;
+          const k = clean.toLowerCase();
+          const category = typeof entry.category === 'string' && entry.category ? entry.category : 'other';
+          const prompted = Boolean(entry.prompted);
+          const prev = merged.get(k);
+          if (!prev) {
+            merged.set(k, prompted ? { word: clean, category, prompted: true } : { word: clean, category });
+          } else if (prev.prompted && !prompted) {
+            merged.set(k, { word: prev.word, category: category !== 'other' ? category : prev.category });
+          }
+        }
+        result.words = [...merged.values()];
       } else if (key === 'trials' && Array.isArray(current) && Array.isArray(value)) {
         // Trial grids: every scored trial (unscored ones don't count toward anything). The same grid saved
         // in two parts counts once.

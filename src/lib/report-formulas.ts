@@ -1,6 +1,6 @@
 import type { Goal, TargetDirection } from './types';
 import { captureTypeOf, goalDirection } from './goal-constants';
-import { goalMeasureInfo, goalResponses, sessionMeetsTarget } from './goal-measures';
+import { goalMeasureInfo, goalResponses, meetsTarget, sessionMeetsTarget } from './goal-measures';
 import { getGoalTypeDef } from './goal-types';
 import { AIM_RULE_SESSIONS, aimValueAt, type AimLine } from './aim-line';
 import { formatDate, formatDateOnly, formatGoalTarget } from './helpers';
@@ -64,7 +64,10 @@ export function goalStatExplanations(
   const lastResponses = last ? goalResponses(goal, last.data) : null;
   const working = lastResponses ? responsesWorking(lastResponses, type === 'FEEDING_SWALLOWING') : null;
   const average = averageWorking(values, info.unit);
-  const met = target === undefined ? 0 : recorded.filter(r => sessionMeetsTarget(goal, r.data, target)).length;
+  const isVocabGrowth = type === 'VOCABULARY_GROWTH';
+  const met = target === undefined
+    ? 0
+    : recorded.filter(r => (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))).length;
   const targetText = target === undefined ? '' : formatGoalTarget(goal, target, goal.targetDirection, goal.sessionTargetUses);
 
   let aimText = '';
@@ -83,13 +86,19 @@ export function goalStatExplanations(
   return {
     sessions: 'Sessions in the date range where something was recorded for this goal. Missed sessions, and sessions where the goal wasn\'t worked on, aren\'t counted.',
     latest: last
-      ? `The ${label} in the most recent session (${formatDateOnly(last.date)}). ${measureFormula(goal)}${working ? ` That session: ${working}.` : ''}`
+      ? `The ${label} as of the most recent session (${formatDateOnly(last.date)}). ${measureFormula(goal)}${working ? ` That session: ${working}.` : ''}`
       : `The ${label} in the most recent session. ${measureFormula(goal)}`,
-    average: average
-      ? `The average of each session's ${label}: ${average}. Each session counts the same, however many trials it had.`
-      : `The average of each session's ${label}.`,
-    metTarget: target === undefined ? '' : `Sessions where the ${label} was ${comparison(direction)} the target (${targetText}): ${met} of ${totalSessions}. `
-      + `Mastery is the target met in ${mastery} session${mastery === 1 ? '' : 's'} in a row.`,
+    average: isVocabGrowth
+      ? (last && recorded.length > 0
+          ? `Average new unique words added per session: ${last.value} ÷ ${recorded.length} = ${round(last.value / recorded.length)}.`
+          : 'Average new unique words added per session.')
+      : average
+        ? `The average of each session's ${label}: ${average}. Each session counts the same, however many trials it had.`
+        : `The average of each session's ${label}.`,
+    metTarget: target === undefined ? '' : isVocabGrowth
+      ? `Cumulative unique words compared with the goal target (${targetText}): ${last ? last.value : 0} of ${target}.`
+      : `Sessions where the ${label} was ${comparison(direction)} the target (${targetText}): ${met} of ${totalSessions}. `
+        + `Mastery is the target met in ${mastery} session${mastery === 1 ? '' : 's'} in a row.`,
     aimLine: aimText,
   };
 }

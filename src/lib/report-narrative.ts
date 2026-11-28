@@ -4,13 +4,14 @@ import {
   median, summarizeDuration, summarizeFrequency, summarizeIntervals, summarizeLatency,
   commFunctionsFor, STORY_PARTS, averageStoryPart, STORY_LINKING_WORDS, linkingWordField, topTied, joinWithAnd, type AbcIncident,
 } from './goal-constants';
-import { goalMeasure, goalMeasureInfo, goalNotes, goalResponses, isLatencyGoal, sessionMeetsTarget, promptTotals, usesPromptCounters, withoutRunningTimers } from './goal-measures';
+import { goalMeasure, goalMeasureInfo, goalNotes, goalResponses, isLatencyGoal, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters, withoutRunningTimers } from './goal-measures';
 import { getGoalTypeDef } from './goal-types';
 import { compareSessionsOldestFirst, formatDate, formatDateOnly, formatGoalTarget, goalTypeLabel, parseDateOnly, plural } from './helpers';
 import { timePatterns, TIMING_MEASURE_LABELS, WEEKDAY_NAMES } from './behavior-timing';
 import { formatGasLevel } from './gas';
 import { formatSampleLength, goalSampleUnit, isSampleGoal, sessionMatchesGoalUnit, sessionSampleUnit, summarizeSample, utteranceLengths } from './language-sample';
 import { ITEM_MASTERY_RUN, itemHistory, listItems } from './item-mastery';
+import { VOCAB_GENERALIZED_SESSIONS, goalWordCategory, vocabUnitWord, vocabularyGrowthHistory } from './vocabulary-growth';
 import type { TaskStepScore } from './task-analysis';
 import { trendWeight } from './trial-weights';
 import { AIM_RULE_SESSIONS, aimLine, aimStatus, aimValueAt, masterySessions, type AimLine, type AimStatus } from './aim-line';
@@ -170,6 +171,16 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[]): GoalA
     // Oldest first, whatever order the caller passed the sessions in, so the latest session, the
     // target streak and the trend all read the sessions in date order.
     .sort((x, y) => compareSessionsOldestFirst(x.session, y.session));
+  const isVocabGrowth = captureTypeOf(goal) === 'VOCABULARY_GROWTH';
+  if (isVocabGrowth && recorded.length > 0) {
+    const history = vocabularyGrowthHistory(
+      goal,
+      recorded.map(r => ({ date: r.session.date, data: r.data })),
+    );
+    history.perSession.forEach((pt, i) => {
+      recorded[i].value = pt.cumulativeTotal;
+    });
+  }
   // Latency sessions where the student never responded have no time to average, but they are data (and a
   // target can't have been met in them).
   const unmeasuredRows = isLatencyGoal(goal)
@@ -180,7 +191,9 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[]): GoalA
   const latestUnanswered = !!lastRow && lastRow.value === null;
   const values = recorded.map(r => r.value);
   const target = goal.sessionTargetValue;
-  const met = recorded.map(r => target !== undefined && sessionMeetsTarget(goal, r.data, target));
+  const met = recorded.map(r =>
+    target !== undefined && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target)),
+  );
   // The streak runs back from the latest session over every session with data, in date order: a latency
   // session with no response (no time to chart) still breaks it, since the target can't have been met in it.
   const timeline = [...recorded.map((r, i) => ({ session: r.session, met: met[i] })), ...unmeasuredRows.map(r => ({ session: r.session, met: false }))]
@@ -316,6 +329,34 @@ function itemMasterySentence(name: string, goal: Goal, data: Record<string, any>
   return lines.join(' ');
 }
 
+function vocabularyGrowthSentence(name: string, goal: Goal, data: Record<string, any>[]): string | null {
+  const history = vocabularyGrowthHistory(
+    goal,
+    data.map((d, i) => ({ date: String(i), data: d })),
+  );
+  if (history.wordBank.length === 0) return null;
+  const targetCat = goalWordCategory(goal);
+  const acquired = history.wordBank.filter(w => w.matchesGoal && w.acquired);
+  const generalized = acquired.filter(w => w.generalized);
+  const lines: string[] = [];
+  if (acquired.length > 0) {
+    const sample = acquired.slice(-6).map(w => `"${w.word}"`).join(', ');
+    lines.push(
+      `${name} used ${acquired.length} unique unprompted ${vocabUnitWord(targetCat, acquired.length)} across the period${generalized.length ? ` (${generalized.length} generalized across ${VOCAB_GENERALIZED_SESSIONS}+ sessions)` : ''}, including ${sample}.`,
+    );
+  }
+  if (history.totalPromptedOnly > 0) {
+    lines.push(`${history.totalPromptedOnly} additional ${vocabUnitWord(targetCat, history.totalPromptedOnly)} ${history.totalPromptedOnly === 1 ? 'was' : 'were'} used only with a prompt.`);
+  }
+  if ((targetCat === 'all' || history.byCategory.length > 1) && history.byCategory.length > 0) {
+    const parts = history.byCategory
+      .filter(c => c.unprompted > 0)
+      .map(c => `${c.unprompted} ${vocabUnitWord(c.category, c.unprompted)}`);
+    if (parts.length > 1) lines.push(`By word type: ${joinWithAnd(parts)}.`);
+  }
+  return lines.join(' ') || null;
+}
+
 /** Extra sentences that fit the goal's type, over the sessions with data. */
 function detailSentences(name: string, goal: Goal, data: Record<string, any>[], excludedSampleCount = 0): string[] {
   const type = captureTypeOf(goal);
@@ -336,6 +377,10 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
   }
   if (type === 'ITEM_MASTERY') {
     const line = itemMasterySentence(name, goal, data);
+    if (line) lines.push(line);
+  }
+  if (type === 'VOCABULARY_GROWTH') {
+    const line = vocabularyGrowthSentence(name, goal, data);
     if (line) lines.push(line);
   }
 

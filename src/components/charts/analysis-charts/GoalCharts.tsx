@@ -12,12 +12,13 @@ import {
   BEHAVIOR_GOAL_TYPES, commFunctionsFor, captureTypeOf, toolTypeOf, goalDirection, summarizeAbc, scoreStory, averageStoryPart, STORY_PARTS, STORY_LINKING_WORDS, linkingWordField,
   type AbcIncident,
 } from '@/lib/goal-constants';
-import { goalMeasureInfo, goalResponses, goalNotes, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
+import { goalMeasureInfo, goalResponses, goalNotes, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
 import { formatDate, formatGoalTarget, goalTypeLabel } from '@/lib/helpers';
 import { collectRecordedGoalSessions, groupGoalPoints, type RecordedGoalSession } from '@/lib/report-chart-views';
 import { goalCardId, readGoalChartView, type GoalChartView, type TimeGrouping } from '@/lib/report-filters';
 import BehaviorTimeCharts from './BehaviorTimeCharts';
 import { ItemMasteryCharts, LanguageSampleCharts } from './LanguageItemCharts';
+import { VocabularyGrowthCharts } from './VocabularyGrowthCharts';
 import { CommFunctionsBySession } from './CommFunctionsBySession';
 import StatTile from './StatTile';
 import { goalStatExplanations } from '@/lib/report-formulas';
@@ -194,6 +195,9 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[] }> = ({ goal, 
   if (type === 'ITEM_MASTERY') {
     panels.push(<ItemMasteryCharts key="item-mastery" goal={goal} recorded={recorded} />);
   }
+  if (type === 'VOCABULARY_GROWTH') {
+    panels.push(<VocabularyGrowthCharts key="vocab-growth" goal={goal} recorded={recorded} />);
+  }
   const ct = type === 'CUSTOM' ? goal.customType : undefined;
   if (ct?.kind === 'utterances') {
     const unit = ct.utterances?.unit === 'morphemes' ? 'morphemes' : 'words';
@@ -295,6 +299,7 @@ const GoalChartCard: React.FC<{
   };
 
   const isCommFunctions = type === 'COMMUNICATION_FUNCTIONS';
+  const isVocabGrowth = type === 'VOCABULARY_GROWTH';
   const aim = aimLine(goal, recorded[0]?.session.date);
   const points = useMemo(() => groupGoalPoints(goal, recorded, grouping, aim), [goal, recorded, grouping, aim]);
 
@@ -308,8 +313,13 @@ const GoalChartCard: React.FC<{
   const allSessions = isLatency ? behaviorRecorded : recorded;
   const latestUnanswered = isLatency && allSessions.length > 0 && Number.isNaN(allSessions[allSessions.length - 1].value);
   const values = recorded.map(r => r.value);
-  const average = values.length ? round(values.reduce((a, b) => a + b, 0) / values.length) : null;
-  const metCount = target === undefined ? null : allSessions.filter(r => !Number.isNaN(r.value) && sessionMeetsTarget(goal, r.data, target)).length;
+  const latestNumeric = values.length ? values[values.length - 1] : null;
+  const average = values.length
+    ? (isVocabGrowth ? round((latestNumeric ?? 0) / values.length) : round(values.reduce((a, b) => a + b, 0) / values.length))
+    : null;
+  const metCount = target === undefined
+    ? null
+    : allSessions.filter(r => !Number.isNaN(r.value) && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))).length;
   const isGas = type === 'GOAL_ATTAINMENT_SCALE';
   const yMax = info.max ?? Math.ceil(Math.max(...values, ...points.map(p => p.value), target ?? 0, aim?.start.value ?? 0, aim?.end.value ?? 0, 1) * 1.1);
   const notes = allSessions.map(r => ({ date: r.session.date, text: goalNotes(r.data) })).filter(n => n.text).slice(-3).reverse();
@@ -331,15 +341,23 @@ const GoalChartCard: React.FC<{
   const latestValue = latestUnanswered ? 'No response' : values.length ? `${values[values.length - 1]}${info.unit}` : '—';
   const stats = [
     { label: 'Sessions with data', value: String(allSessions.length), explanation: explain.sessions },
-    { label: 'Latest', value: latestValue, explanation: allSessions.length ? explain.latest : undefined },
-    { label: 'Average', value: average === null ? '—' : `${average}${info.unit}`, explanation: average === null ? undefined : explain.average },
-    ...(metCount === null ? [] : [{ label: 'Met target', value: allSessions.length ? `${metCount} of ${allSessions.length}` : '—', explanation: allSessions.length ? explain.metTarget : undefined }]),
+    { label: isVocabGrowth ? 'Total unique' : 'Latest', value: latestValue, explanation: allSessions.length ? explain.latest : undefined },
+    { label: isVocabGrowth ? 'Avg new / session' : 'Average', value: average === null ? '—' : `${average}${info.unit}`, explanation: average === null ? undefined : explain.average },
+    ...(metCount === null ? [] : [{
+      label: isVocabGrowth ? 'Goal progress' : 'Met target',
+      value: !allSessions.length
+        ? '—'
+        : isVocabGrowth
+          ? `${latestNumeric ?? 0} / ${target}`
+          : `${metCount} of ${allSessions.length}`,
+      explanation: allSessions.length ? explain.metTarget : undefined,
+    }]),
     ...(onTrack ? [{ label: 'Aim line', value: AIM_STATUS_LABELS[onTrack], explanation: explain.aimLine }] : []),
   ];
   const mastered =
     target !== undefined &&
     allSessions.length >= mastery &&
-    allSessions.slice(-mastery).every(r => !Number.isNaN(r.value) && sessionMeetsTarget(goal, r.data, target));
+    allSessions.slice(-mastery).every(r => !Number.isNaN(r.value) && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target)));
 
   const formatCellValue = (val: number) => {
     if (isGas) return Number.isInteger(val) ? gasLevelText(goal, val) : gasLevelLabel(val);
@@ -356,11 +374,11 @@ const GoalChartCard: React.FC<{
           <div className="min-w-0 flex-1">
             <CardTitle><ExpandableGoalName goal={goal} studentName={studentName} studentIep={studentIep} /></CardTitle>
             <CardDescription className="mt-1">
-              {goalTypeLabel(goal)} · {info.label} ({PERIOD_UNIT_LABEL[grouping]})
+              {goalTypeLabel(goal)} · {info.label} ({isVocabGrowth ? (grouping === 'session' ? 'cumulative' : `end of ${grouping}`) : PERIOD_UNIT_LABEL[grouping]})
               {target !== undefined && ` · Target ${formatGoalTarget(goal, target, goal.targetDirection, goal.sessionTargetUses)}`}
               {storyWords !== null && ` · ${storyWords} linking words`}
-              {target !== undefined && ` · Mastery: ${mastery} in a row`}
-              {mastered && <span className="ml-2 inline-block rounded-full border border-green-500/50 bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-700 dark:text-green-400">Mastered</span>}
+              {target !== undefined && (!isVocabGrowth || mastery > 1) && ` · Mastery: ${mastery} in a row`}
+              {mastered && <span className="ml-2 inline-block rounded-full border border-green-500/50 bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-700 dark:text-green-400">{isVocabGrowth ? 'Goal met' : 'Mastered'}</span>}
             </CardDescription>
           </div>
           {points.length > 0 && (

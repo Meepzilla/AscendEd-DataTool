@@ -132,3 +132,8 @@ export const LANGUAGE_SAMPLE_FIELDS: Record<string, Record<string, any>> = {
   LANGUAGE_SAMPLE: { utterances: [], notes: '' },
   ITEM_MASTERY: { items: [], notes: '' },
 };
+
+// Vocabulary growth goals log unique new words acquired across sessions, tagged by word type (vocabulary-growth.ts).
+export const VOCABULARY_GROWTH_FIELDS: Record<string, Record<string, any>> = {
+  VOCABULARY_GROWTH: { words: [], notes: '' },
+};

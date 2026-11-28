@@ -1,6 +1,7 @@
 import type { CustomGoalType, Goal, GoalTemplate, Student, TargetDirection } from '@/lib/types';
 import { goalTypeLabel } from '@/lib/helpers';
 import { formatGasLevel } from '@/lib/gas';
+import { isGoalWordCategory, VOCAB_CATEGORY_META } from '@/lib/vocabulary-growth';
 
 /** One changed field in a goal editor: its label and the old and new values as shown. */
 export interface GoalChange {
@@ -83,6 +84,7 @@ export interface AssignedGoalFormValues {
   taskSteps?: string | string[];
   listItems?: string | string[];
   sampleUnit?: string;
+  wordCategory?: string;
   baseline?: number | string;
   baselineDate?: string;
   gasLevelDescriptions?: string[];
@@ -136,6 +138,10 @@ export function assignedGoalChanges(original: Goal, values: AssignedGoalFormValu
 
   if (values.sampleUnit !== undefined && (values.sampleUnit || 'words') !== (original.sampleUnit || 'words')) {
     changes.push({ label: 'Count utterances in', from: original.sampleUnit || 'words', to: values.sampleUnit || 'words' });
+  }
+  if (values.wordCategory !== undefined && (values.wordCategory || 'all') !== (original.wordCategory || 'all')) {
+    const labelOf = (v?: string) => (isGoalWordCategory(v) ? VOCAB_CATEGORY_META[v].label : VOCAB_CATEGORY_META.all.label);
+    changes.push({ label: 'Target word type', from: labelOf(original.wordCategory), to: labelOf(values.wordCategory) });
   }
 
   if (values.gasLevelDescriptions !== undefined) {
@@ -207,6 +213,7 @@ export interface GoalTemplateFormValues {
   smartGoalPrompt?: string;
   generatedSmartGoal?: string;
   gasLevelDescriptions?: string[];
+  wordCategory?: string;
   sessionTargetValue?: number | string;
   sessionTargetUses?: number | string;
   targetDirection?: TargetDirection;
@@ -224,6 +231,10 @@ export function goalTemplateChanges(original: GoalTemplate, values: GoalTemplate
     changes.push({ label: 'Clinical goal category', from: goalTypeLabel(original.type), to: goalTypeLabel(values.type) });
   }
   push(changes, captureChange(original.dataCaptureType ?? original.type, original.customType, values, values.type ?? original.type));
+  if (values.wordCategory !== undefined && (values.wordCategory || 'all') !== (original.wordCategory || 'all')) {
+    const labelOf = (v?: string) => (isGoalWordCategory(v) ? VOCAB_CATEGORY_META[v].label : VOCAB_CATEGORY_META.all.label);
+    changes.push({ label: 'Target word type', from: labelOf(original.wordCategory), to: labelOf(values.wordCategory) });
+  }
   if (values.sessionTargetValue !== undefined && formatTarget(values.sessionTargetValue) !== formatTarget(original.sessionTargetValue)) {
     changes.push({ label: 'Session target', from: formatTarget(original.sessionTargetValue), to: formatTarget(values.sessionTargetValue) });
   }

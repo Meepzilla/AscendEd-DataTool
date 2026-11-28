@@ -23,6 +23,7 @@ import GoalChangeSummary from '@/components/goal-templates/GoalChangeSummary';
 import { goalTemplateChanges } from '@/lib/goal-changes';
 import { goalTypeLabel } from '@/lib/helpers';
 import { goalMeasureInfo } from '@/lib/goal-measures';
+import { GOAL_WORD_CATEGORIES, VOCAB_CATEGORY_META } from '@/lib/vocabulary-growth';
 import { tidiedUpdate } from '@/lib/goal-type-fields';
 
 type EditGoalTemplateFormData = z.infer<typeof GoalTemplateSchema>;
@@ -53,6 +54,7 @@ export default function EditGoalTemplateModal({ templateToEdit }: EditGoalTempla
       smartGoalPrompt: '',
       generatedSmartGoal: '',
       gasLevelDescriptions: [],
+      wordCategory: 'all',
       sessionTargetValue: undefined,
       sessionTargetUses: undefined,
     },
@@ -72,6 +74,7 @@ export default function EditGoalTemplateModal({ templateToEdit }: EditGoalTempla
         smartGoalPrompt: currentTemplate.smartGoalPrompt,
         generatedSmartGoal: currentTemplate.generatedSmartGoal,
         gasLevelDescriptions: Array.from({ length: 5 }, (_, i) => currentTemplate.gasLevelDescriptions?.[i] ?? ''),
+        wordCategory: currentTemplate.wordCategory ?? 'all',
         sessionTargetValue: currentTemplate.sessionTargetValue,
         sessionTargetUses: currentTemplate.sessionTargetUses,
         targetDirection: currentTemplate.targetDirection,
@@ -83,11 +86,11 @@ export default function EditGoalTemplateModal({ templateToEdit }: EditGoalTempla
 
   // What changed, old to new, so the editor says plainly what saving will change. Compared against
   // the template as it was, not against the form's dirty flags, so only real differences are listed.
-  const watched = form.watch(['name', 'type', 'dataCaptureType', 'smartGoalPrompt', 'generatedSmartGoal', 'sessionTargetValue', 'targetDirection', 'sessionTargetUses', 'gasLevelDescriptions', 'customType']);
+  const watched = form.watch(['name', 'type', 'dataCaptureType', 'smartGoalPrompt', 'generatedSmartGoal', 'sessionTargetValue', 'targetDirection', 'sessionTargetUses', 'gasLevelDescriptions', 'customType', 'wordCategory']);
   const changes = React.useMemo(() => currentTemplate ? goalTemplateChanges(currentTemplate, {
     name: watched[0], type: watched[1], dataCaptureType: watched[2], smartGoalPrompt: watched[3],
     generatedSmartGoal: watched[4], sessionTargetValue: watched[5], targetDirection: watched[6], sessionTargetUses: watched[7],
-    gasLevelDescriptions: watched[8], customType: watched[9],
+    gasLevelDescriptions: watched[8], customType: watched[9], wordCategory: watched[10],
   }) : [], [currentTemplate, watched]);
 
   const onSubmit = async (data: EditGoalTemplateFormData) => {
@@ -254,6 +257,29 @@ export default function EditGoalTemplateModal({ templateToEdit }: EditGoalTempla
 
           <TargetDirectionField control={form.control} goalType={form.watch('dataCaptureType') || form.watch('type')} />
 
+          {(form.watch('dataCaptureType') || form.watch('type')) === 'VOCABULARY_GROWTH' && (
+            <FormField
+              control={form.control}
+              name="wordCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Target word type</FormLabel>
+                  <Select value={field.value ?? 'all'} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-72"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {GOAL_WORD_CATEGORIES.map(cat => (
+                        <SelectItem key={cat} value={cat}>{VOCAB_CATEGORY_META[cat].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+
           {(form.watch('dataCaptureType') || form.watch('type')) === 'GOAL_ATTAINMENT_SCALE' && (
             <GasLevelDescriptionsField
               values={form.watch('gasLevelDescriptions') ?? []}
@@ -266,6 +292,7 @@ export default function EditGoalTemplateModal({ templateToEdit }: EditGoalTempla
               type: form.watch('dataCaptureType') || form.watch('type'),
               targetDirection: form.watch('targetDirection'),
               customType: form.watch('customType'),
+              wordCategory: form.watch('wordCategory'),
             });
             return (
           <FormField

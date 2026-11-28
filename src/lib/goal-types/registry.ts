@@ -8,6 +8,7 @@ import { PROMPT_TYPES } from '../promptConstants';
 import { taskAnalysisSummary } from '../task-analysis';
 import { formatSampleLength, languageSampleSummary, sampleUnit } from '../language-sample';
 import { itemMasterySummary } from '../item-mastery';
+import { goalWordCategory, vocabUnitWord, vocabularySessionSummary, VOCAB_CATEGORY_META } from '../vocabulary-growth';
 import type { GoalMeasureInfo } from '../goal-measures';
 import { isCustomGoal, type GoalTypeDefinition, type MeasuredGoal } from './definition';
 import { defaultCustomGoalType, makeCustomDef } from './custom';
@@ -19,7 +20,7 @@ const RATING_TYPES: string[] = ['QUALITATIVE_OBSERVATION', 'COGNITIVE'];
 const NOT_PERCENT = new Set([
   'COMMUNICATION_FUNCTIONS', 'QUALITATIVE_OBSERVATION', 'COGNITIVE',
   'BEHAVIOR_FREQUENCY', 'BEHAVIOR_DURATION', 'BEHAVIOR_LATENCY',
-  'GOAL_ATTAINMENT_SCALE', 'COMMUNICATION_COUNT', 'COMMUNICATION_DURATION', 'RESPONSE_TIME', 'LANGUAGE_SAMPLE',
+  'GOAL_ATTAINMENT_SCALE', 'COMMUNICATION_COUNT', 'COMMUNICATION_DURATION', 'RESPONSE_TIME', 'LANGUAGE_SAMPLE', 'VOCABULARY_GROWTH',
 ]);
 
 function builtInLabel(type: string): string {
@@ -82,6 +83,10 @@ function builtInMeasureInfo(type: BuiltInGoalType, goal: MeasuredGoal): GoalMeas
     case 'TASK_ANALYSIS': return { label: '% of steps independent', unit: '%', max: 100 };
     case 'LANGUAGE_SAMPLE': return { label: `MLU (${sampleUnit(goal)})`, unit: '' };
     case 'ITEM_MASTERY': return { label: '% of items correct', unit: '%', max: 100 };
+    case 'VOCABULARY_GROWTH': {
+      const cat = goalWordCategory(goal);
+      return { label: `Total unique ${VOCAB_CATEGORY_META[cat].plural}`, unit: '' };
+    }
     case 'COMMUNICATION_COUNT': return { label: 'Times', unit: '' };
     case 'COMMUNICATION_DURATION': return { label: 'Total minutes', unit: ' min' };
     case 'RESPONSE_TIME': return { label: 'Average response time (seconds)', unit: ' s' };
@@ -151,6 +156,8 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
       return languageSampleSummary(data).mlu;
     case 'ITEM_MASTERY':
       return itemMasterySummary(data).percent;
+    case 'VOCABULARY_GROWTH':
+      return vocabularySessionSummary(goal, data).measure;
   }
   if (RATING_TYPES.includes(type)) {
     const rating = Number(data.rating);
@@ -175,6 +182,11 @@ function builtInFormula(type: BuiltInGoalType, goal: MeasuredGoal): string {
     case 'TASK_ANALYSIS': return 'Steps done independently ÷ steps scored × 100.';
     case 'LANGUAGE_SAMPLE': return `Mean length of utterance: the ${sampleUnit(goal)} in all the utterances recorded in the session ÷ the number of utterances.`;
     case 'ITEM_MASTERY': return 'Items marked correct ÷ items tried in the session × 100. Items not tried are left out. An item counts as mastered once it is correct 3 sessions in a row.';
+    case 'VOCABULARY_GROWTH': {
+      const cat = goalWordCategory(goal);
+      const unit = VOCAB_CATEGORY_META[cat].plural;
+      return `Cumulative count of unique unprompted ${unit} logged across sessions (case-insensitive). Prompted words are tracked separately in the word bank.`;
+    }
     case 'COMMUNICATION_COUNT': return 'The number of times counted in the session.';
     case 'COMMUNICATION_DURATION': return 'All the timed periods in the session added up, in minutes.';
     case 'RESPONSE_TIME': return 'The average seconds from the cue to the response, over the trials with a response.';
@@ -201,6 +213,10 @@ function builtInNarrativeNoun(type: BuiltInGoalType, goal: MeasuredGoal): string
     case 'TASK_ANALYSIS': return 'the percentage of steps done independently';
     case 'LANGUAGE_SAMPLE': return 'the mean length of utterance';
     case 'ITEM_MASTERY': return 'the percentage of items correct';
+    case 'VOCABULARY_GROWTH': {
+      const cat = goalWordCategory(goal);
+      return `the total number of unique ${VOCAB_CATEGORY_META[cat].plural}`;
+    }
     case 'COMMUNICATION_COUNT': return 'the number of times';
     case 'COMMUNICATION_DURATION': return 'the total time';
     case 'RESPONSE_TIME': return 'the average time to respond';
@@ -220,6 +236,7 @@ function builtInFormatValue(type: BuiltInGoalType, goal: MeasuredGoal, value: nu
   switch (type) {
     case 'GOAL_ATTAINMENT_SCALE': return gasLevelLabel(v);
     case 'LANGUAGE_SAMPLE': return formatSampleLength(value, sampleUnit(goal));
+    case 'VOCABULARY_GROWTH': return `${v} ${vocabUnitWord(goalWordCategory(goal), v)}`;
     case 'BEHAVIOR_FREQUENCY':
     case 'COMMUNICATION_COUNT':
     case 'COMMUNICATION_FUNCTIONS': return String(v);
@@ -237,6 +254,10 @@ function builtInFormatValue(type: BuiltInGoalType, goal: MeasuredGoal, value: nu
 function builtInFormatTarget(type: string, target: number, direction?: TargetDirection, usesTarget?: number, goal?: MeasuredGoal): string {
   if (type === 'LANGUAGE_SAMPLE') return `MLU ≥ ${formatSampleLength(target, sampleUnit(goal))}`;
   if (type === 'ITEM_MASTERY') return `${target}% of items correct`;
+  if (type === 'VOCABULARY_GROWTH') {
+    const cat = goalWordCategory(goal);
+    return `≥ ${target} new ${vocabUnitWord(cat, target)}`;
+  }
   if (type === 'COMMUNICATION_COUNT' || type === 'COMMUNICATION_DURATION' || type === 'RESPONSE_TIME') {
     const sign = (direction ?? (type === 'RESPONSE_TIME' ? 'decrease' : 'increase')) === 'decrease' ? '≤' : '≥';
     if (type === 'COMMUNICATION_COUNT') return `${sign} ${target} per session`;

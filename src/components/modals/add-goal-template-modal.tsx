@@ -21,6 +21,7 @@ import TargetDirectionField from '@/components/goal-templates/TargetDirectionFie
 import GasLevelDescriptionsField from '@/components/goal-templates/GasLevelDescriptionsField';
 import { goalTypeLabel } from '@/lib/helpers';
 import { goalMeasureInfo } from '@/lib/goal-measures';
+import { GOAL_WORD_CATEGORIES, VOCAB_CATEGORY_META } from '@/lib/vocabulary-growth';
 import { withFieldsForCaptureType } from '@/lib/goal-type-fields';
 
 type AddGoalTemplateFormData = z.infer<typeof GoalTemplateSchema>;
@@ -46,6 +47,7 @@ export default function AddGoalTemplateModal() {
       smartGoalPrompt: '',
       generatedSmartGoal: '',
       gasLevelDescriptions: [],
+      wordCategory: 'all',
       sessionTargetValue: undefined,
       sessionTargetUses: undefined,
     },
@@ -66,6 +68,7 @@ export default function AddGoalTemplateModal() {
         smartGoalPrompt: addGoalTemplateInitialPrompt || '',
         generatedSmartGoal: '',
         gasLevelDescriptions: Array(5).fill(''),
+        wordCategory: 'all',
         sessionTargetValue: undefined,
         sessionTargetUses: undefined,
       });
@@ -234,6 +237,29 @@ export default function AddGoalTemplateModal() {
 
           <TargetDirectionField control={form.control} goalType={form.watch('dataCaptureType') || form.watch('type')} />
 
+          {(form.watch('dataCaptureType') || form.watch('type')) === 'VOCABULARY_GROWTH' && (
+            <FormField
+              control={form.control}
+              name="wordCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Target word type</FormLabel>
+                  <Select value={field.value ?? 'all'} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-72"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {GOAL_WORD_CATEGORIES.map(cat => (
+                        <SelectItem key={cat} value={cat}>{VOCAB_CATEGORY_META[cat].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+
           {(form.watch('dataCaptureType') || form.watch('type')) === 'GOAL_ATTAINMENT_SCALE' && (
             <GasLevelDescriptionsField
               values={form.watch('gasLevelDescriptions') ?? []}
@@ -246,6 +272,7 @@ export default function AddGoalTemplateModal() {
               type: form.watch('dataCaptureType') || form.watch('type'),
               targetDirection: form.watch('targetDirection'),
               customType: form.watch('customType'),
+              wordCategory: form.watch('wordCategory'),
             });
             return (
           <FormField

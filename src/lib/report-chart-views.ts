@@ -14,6 +14,7 @@ import { pooledAccuracy } from './trial-weights';
 import { isSampleGoal, sessionMatchesGoalUnit, utteranceLengths } from './language-sample';
 import { taskAnalysisSummary } from './task-analysis';
 import { itemMasterySummary } from './item-mastery';
+import { vocabularyGrowthHistory } from './vocabulary-growth';
 import type { TimeGrouping } from './report-filters';
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -62,6 +63,16 @@ export function collectRecordedGoalSessions(
       data,
       value: Number.isNaN(value) ? Number.NaN : round(value),
       date: parseDateOnly(session.date),
+    });
+  }
+
+  if (captureTypeOf(goal) === 'VOCABULARY_GROWTH' && matched.length > 0) {
+    const history = vocabularyGrowthHistory(
+      goal,
+      matched.map(m => ({ date: m.session.date, data: m.data })),
+    );
+    history.perSession.forEach((pt, i) => {
+      matched[i].value = pt.cumulativeTotal;
     });
   }
 
@@ -184,6 +195,7 @@ export function groupGoalPoints(
 
   const type = captureTypeOf(goal);
   const isCommFunctions = type === 'COMMUNICATION_FUNCTIONS';
+  const isVocabGrowth = type === 'VOCABULARY_GROWTH';
   const hasResp = goalResponses(goal) !== null;
   const target = goal.sessionTargetValue;
 
@@ -192,7 +204,9 @@ export function groupGoalPoints(
     return validRecorded.map(r => {
       const resp = hasResp ? goalResponses(goal, r.data) : null;
       const comm = isCommFunctions ? summarizeCommunicationFunctions(r.data) : null;
-      const met = target !== undefined ? sessionMeetsTarget(goal, r.data, target) : null;
+      const met = target !== undefined
+        ? (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))
+        : null;
       const baseFull = formatDate(r.session.date);
       seenDates[baseFull] = (seenDates[baseFull] || 0) + 1;
       const fullLabel = seenDates[baseFull] > 1 ? `${baseFull} (${seenDates[baseFull]})` : baseFull;
@@ -233,7 +247,7 @@ export function groupGoalPoints(
   return [...buckets.values()]
     .sort((a, b) => a.meta.sortKey - b.meta.sortKey)
     .map(({ meta, items }) => {
-      // Pooled by denominator (see goalValueWeight); with no denominators, a plain mean of sessions.
+      // Pooled by denominator (see goalValueWeight); cumulative vocabulary uses the period's ending total.
       let weightedSum = 0;
       let weightTotal = 0;
       for (const r of items) {
@@ -241,10 +255,14 @@ export function groupGoalPoints(
         weightedSum += r.value * w;
         weightTotal += w;
       }
-      const avgValue = weightTotal > 0
-        ? round(weightedSum / weightTotal)
-        : round(items.reduce((sum, r) => sum + r.value, 0) / items.length);
-      const metCount = target !== undefined ? items.filter(r => sessionMeetsTarget(goal, r.data, target)).length : 0;
+      const avgValue = isVocabGrowth
+        ? items[items.length - 1].value
+        : weightTotal > 0
+          ? round(weightedSum / weightTotal)
+          : round(items.reduce((sum, r) => sum + r.value, 0) / items.length);
+      const metCount = target !== undefined
+        ? items.filter(r => (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))).length
+        : 0;
 
       let correct = 0;
       let approximate = 0;

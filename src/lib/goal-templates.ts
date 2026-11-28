@@ -21,6 +21,7 @@ export function goalFromTemplate(template: GoalTemplate): Goal {
     ...(template.taskSteps?.length ? { taskSteps: [...template.taskSteps] } : {}),
     ...(template.listItems?.length ? { listItems: [...template.listItems] } : {}),
     ...(template.sampleUnit ? { sampleUnit: template.sampleUnit } : {}),
+    ...(template.wordCategory ? { wordCategory: template.wordCategory } : {}),
     ...(template.gasLevelDescriptions?.length ? { gasLevelDescriptions: [...template.gasLevelDescriptions] } : {}),
     ...(template.customType ? { customType: cloneCustomGoalType(template.customType) } : {}),
   });
