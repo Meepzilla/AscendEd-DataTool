@@ -1,7 +1,7 @@
 // What's New: every release, newest first. The newest release's version must match "version" in package.json
 // (src/lib/__tests__/changelog.test.ts checks it). To add a release: put it at the top with the next version,
 // today's date, a short title, a one-sentence summary and its changes, then set the same version in
-// package.json. Version levels: major for an architecture or security change, or a change that redefines
+// package.json and in package-lock.json's two copies of it (the top "version" and packages[""].version). Version levels: major for an architecture or security change, or a change that redefines
 // what the app's data can be; minor for anything added; patch for improvements and fixes only.
 // Shape and helpers: src/lib/changelog.ts.
 
