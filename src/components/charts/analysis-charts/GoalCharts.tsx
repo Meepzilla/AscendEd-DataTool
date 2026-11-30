@@ -416,7 +416,7 @@ const GoalChartCard: React.FC<{
                 ? 'Exact figures recorded in each session, oldest to newest.'
                 : `Figures grouped ${grouping === 'week' ? 'by week' : 'by month'} (average ${info.label.toLowerCase()} and pooled counts).`}
             </p>
-            <div className="max-h-[360px] overflow-auto rounded-md border">
+            <div className="relative max-h-[360px] overflow-auto rounded-md border" tabIndex={0} role="region" aria-label={`Session figures for ${goal.name}`}>
               <Table>
                 <TableHeader>
                   <TableRow>
