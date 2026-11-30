@@ -22,10 +22,14 @@ The app runs entirely on the device. There is no account and no server, and stud
 
 ## Security practices
 
+- Passcode protection encrypts student data, goal templates, groups, behavior and communication function lists and custom goal types with AES-256-GCM. A random data key is wrapped by a key derived from the passcode (PBKDF2-SHA-256, 600,000 rounds) and by a one-time 160-bit recovery key; neither the passcode nor the recovery key is stored.
+- Repeated wrong passcodes, recovery keys or Access PINs lock the screen for a growing time (1, 5, 15, then 60 minutes from the 5th wrong try in a row), with a separate count for each. The Access PIN is stored only as a salted PBKDF2 hash.
+- Password-protected backups use AES-256-GCM with a PBKDF2 key (600,000 rounds) and carry a SHA-256 checksum that is checked on restore. Saving an unprotected backup needs a box ticked and the word PLAINTEXT typed. A restore is read back after it is written and undone if it did not land.
+- The app makes no network requests except for its own files: the Content Security Policy limits connections to its own site, and it has no analytics, tracking, AI or third-party services. The only cookie is an interface setting (whether the sidebar is open).
 - Dependencies are updated monthly through Dependabot, with security fixes applied as soon as they arrive.
 - CodeQL code scanning runs on the repository.
 - The static build adds a strict Content Security Policy (only the app's own files and scripts, no pictures, fonts or other content from other sites, forms sent only to the app) and security headers, and the build fails if any of them is missing.
-- The Android app keeps student data out of Android's cloud backup and, on Android 12 and later, out of phone-to-phone transfer.
+- The Android app asks only for internet permission (to load its own files) and keeps student data out of Android's cloud backup and, on Android 12 and later, out of phone-to-phone transfer.
 - Imported files are size-checked before they are opened, including the unpacked and declared sizes of an Excel workbook; a backup over 50 MB is refused. Imported and restored data is checked where it comes in: impossible dates, unknown goal types and out-of-range values are rejected or left out, and the app says what was left out.
 - Damaged passcode or PIN settings make unlocking fail straight away with a clear message, and the key-strength setting is capped, so a tampered setting can't freeze the app.
 - Saves that fail (for example, when storage is full) are reported and the entries are kept; the app never reports a failed save as successful.

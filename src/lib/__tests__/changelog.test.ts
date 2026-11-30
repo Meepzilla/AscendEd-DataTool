@@ -15,6 +15,13 @@ const compare = (a: string, b: string) => {
 };
 
 describe("What's New releases", () => {
+  it('keeps package-lock.json on package.json\'s version', () => {
+    // npm keeps its own copy of the app's version; left alone it drifted (it read 1.33.0 at version 4.6.0).
+    const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as { version: string; packages: Record<string, { version?: string }> };
+    expect(lock.version).toBe(packageVersion);
+    expect(lock.packages[''].version).toBe(packageVersion);
+  });
+
   it('lists package.json\'s version as the newest release', () => {
     expect(packageVersion).toMatch(/^\d+\.\d+\.\d+$/);
     expect(CHANGELOG[0].version).toBe(packageVersion);

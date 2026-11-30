@@ -15,7 +15,7 @@ It runs entirely on the device: there is no account, no server and no AI. Studen
 
 **Data collection**
 - Record several students at once, with no limit on slots. Saved groups (a class or small group) load in one step, and Remove All clears the slots (after asking, and naming anyone with unsaved data).
-- 27 built-in goal types, each with its own controls and measure, including:
+- 28 built-in goal types, each with its own controls and measure, including:
   - accuracy counts and trial grids;
   - prompt levels, fluency, communication functions, story elements and task analysis;
   - behavior frequency, duration, ABC, interval and latency (behavior times can be corrected by hand);
@@ -23,7 +23,8 @@ It runs entirely on the device: there is no account, no server and no AI. Studen
   - Communication Functions: Spontaneous, Emerging and Prompted tallies for each function, with an optional minimum number of unprompted uses per session;
   - Goal Attainment Scaling (GAS): a level from −2 to +2 per session, with the goal's own written description of each level;
   - Language Sample: tap each utterance's length (words or morphemes) for the mean length of utterance (MLU);
-  - Item Mastery: a list of targets (core words, sight words, signs, sounds) marked correct or incorrect one by one, with each item mastered once it is correct 3 sessions in a row.
+  - Item Mastery: a list of targets (core words, sight words, signs, sounds) marked correct or incorrect one by one, with each item mastered once it is correct 3 sessions in a row;
+  - Vocabulary Growth: words logged each session (with a word type and whether it was prompted), measured as the cumulative number of new words, with a Word Bank of every word used.
 - Custom goal types (Settings → Custom Goal Types, or from any goal type list): pick how the goal is measured (correct/incorrect, a counter, a timer, a rating scale, a checklist, yes/no, or one that works like a built-in type: prompt levels, a trial grid, response time or utterance length), name it and set its target, with a preview of the Data Entry card, and choose its Reports charts (the progress chart as a line or bars, and which extra charts that fit the measure appear). Custom types work like built-in ones in Data Entry, charts and reports, are included in backups, and can be exported to a file and imported on another device. Each goal keeps a copy of its type, so later edits to the type never change assigned goals or recorded sessions.
 - Keyboard shortcuts for fast entry. Unsaved work survives switching pages or closing the app. A card clears as soon as Save is tapped, so taps made while a save is running are kept; if a save fails, the entries come back and the app says so.
 - Missed sessions are recorded with a reason. Sessions saved in parts can be merged so their minutes count once. Saved sessions can be edited, date and times included.
@@ -39,16 +40,16 @@ It runs entirely on the device: there is no account, no server and no AI. Studen
 - Each student's profile shows IEP dates, service minutes against the IEP (per week, month or school year) and attendance, with a View Report button for that student's charts and Progress Report.
 
 **Reports**
-- An At a glance table of every goal's status, latest value, average, target, trend and aim line, then Goal by Goal charts. Reports opens on the student chosen last.
+- Four tabs: Goal Progress, Prompting & Support, Trials & Outcomes and Attendance. Goal Progress opens with an At a glance table of every goal's status, latest value, average, target, trend and aim line, then Goal by Goal charts, each shown as a line, bars or a table of exact figures, per session, by week or by month. Reports opens on the student chosen last.
 - A chart per goal, with the target line and the aim line; tap a goal's title for its full text, and a figure marked ⓘ for how it is worked out.
 - For GAS goals, a T-score line graph over time (all of a student's GAS goals combined, Kiresuk & Sherman formula), a summary table and the attainment-level distribution.
 - An Attendance card: sessions held and missed by month and reason, a calendar of each day, and minutes by month and day.
 - Written progress narratives in brief or detailed style.
 - A printable IEP progress report, with optional service minutes and your school or district name at the top.
-- CSV export and import of session data.
+- CSV export and import of session data, with a de-identified export that leaves out names, notes and other written text.
 
 **Privacy and safety**
-- Optional passcode protection: student data is encrypted on the device (AES-256), with a recovery key shown once when the passcode is set.
+- Optional passcode protection: student data, goal templates, groups, behavior and communication function lists and custom goal types are encrypted on the device (AES-256-GCM, with a key from PBKDF2-SHA-256 at 600,000 rounds), with a recovery key shown once when the passcode is set. Repeated wrong passcodes lock the screen for 1 to 60 minutes.
 - Backups to a file, optionally password-protected; restoring can merge or replace.
 - A Student Access Lock with a PIN.
 - A strict Content Security Policy: only the app's own scripts can run.

@@ -9,7 +9,7 @@ import { APP_NAME } from '@/lib/appConstants';
 
 export const metadata = { title: `Privacy Notice | ${APP_NAME}` };
 
-const LAST_UPDATED = 'November 7, 2026';
+const LAST_UPDATED = 'November 30, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -48,16 +48,16 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Student names (a first name or initials is enough).</li>
           <li>IEP details you add: IEP, annual review and re-evaluation dates, and required service minutes.</li>
-          <li>Each student&apos;s goals: the goal text, type, session target, target date, baseline, mastery criteria, task steps and, for Goal Attainment Scale goals, the five level descriptions.</li>
-          <li>Session data: dates and times, trial and count results, prompt levels, ratings, attainment levels, behavior records (ABC incidents and the times of behaviors), activity descriptions and notes.</li>
+          <li>Each student&apos;s goals: the goal text, type, session target, target date, baseline, mastery criteria, task steps, item lists and, for Goal Attainment Scale goals, the five level descriptions.</li>
+          <li>Session data: dates and times, trial and count results, prompt levels, ratings, attainment levels, behavior records (ABC incidents and the times of behaviors), communication functions used, utterance lengths for language samples, words logged for vocabulary goals, item results for item mastery goals, activity descriptions and notes.</li>
           <li>Missed sessions and their reason (for example student absent), used for therapy attendance and service minutes. This is not the school&apos;s daily attendance.</li>
-          <li>Goal templates, saved student groups (a name and the students in it), custom ABC lists, and app settings such as the school or district name for printed reports, school-year dates, theme and display size.</li>
+          <li>Goal templates, saved student groups (a name and the students in it), custom ABC lists, your communication functions list, the custom goal types you build (their names, labels and targets), and app settings such as the school or district name for printed reports, school-year dates, theme and display size.</li>
           <li>Unsaved Data Entry work, so it isn&apos;t lost if the app closes.</li>
         </ul>
         <p>
           The app does not collect student ID numbers, dates of birth, addresses, photos, parent contacts, grades, device
-          identifiers, location or usage data. Please don&apos;t enter medical diagnoses or other information the goals
-          don&apos;t need.
+          identifiers, location or usage data. The only cookie remembers whether the sidebar is open (it holds &ldquo;true&rdquo; or
+          &ldquo;false&rdquo;). Please don&apos;t enter medical diagnoses or other information the goals don&apos;t need.
         </p>
         <p>
           <strong>Importing students</strong> (Settings → Import Students) reads a spreadsheet or an IEP at a Glance PDF on
@@ -83,9 +83,9 @@ export default function PrivacyPage() {
 
       <Section title="Who can see it">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Anyone who can open the app on this device. The app is single-device and single-user: there are no accounts, and the device lock is the only access control until <strong>Passcode Protection</strong> is set. New installs are asked to set a passcode when the app first opens; with it on, the student data is encrypted (AES-256) and the app locks after a period without use. Goal templates, student groups, and custom ABC lists are encrypted too, including the built-in goal templates, which share one list with your own templates (the built-in goals themselves are the same on every device and are not private). Turn it on any time in Settings; turning it on encrypts everything already saved, not only new work. When you set a passcode the app shows a recovery key once: keep it somewhere safe, since it is the only way back in if you forget the passcode.</li>
+          <li>Anyone who can open the app on this device. The app is single-device and single-user: there are no accounts, and the device lock is the only access control until <strong>Passcode Protection</strong> is set. New installs are asked to set a passcode when the app first opens; with it on, the student data is encrypted (AES-256) and the app locks after a period without use. Goal templates, student groups, custom ABC lists, your communication functions list and your custom goal types are encrypted too, including the built-in goal templates, which share one list with your own templates (the built-in goals themselves are the same on every device and are not private). Turn it on any time in Settings; turning it on encrypts everything already saved, not only new work. When you set a passcode the app shows a recovery key once: keep it somewhere safe, since it is the only way back in if you forget the passcode. After 5 wrong passcodes in a row the lock screen waits a minute before the next try, and longer after more (up to an hour). While Passcode Protection is on, the student and goals you last picked on Reports are remembered only until the app closes, not saved.</li>
           <li>Nobody else. The developer, the hosting company and the district can&apos;t see it unless you share a file.</li>
-          <li>Files you create leave the device only where you put them: <strong>backups</strong> (which can be protected with a password) and <strong>CSV exports</strong> (not encrypted). Store them only in district-approved places.</li>
+          <li>Files you create leave the device only where you put them: <strong>backups</strong> (which can be protected with a password) and <strong>CSV exports</strong> (not encrypted; a de-identified option leaves out names, notes and other written text). Store them only in district-approved places.</li>
         </ul>
       </Section>
 

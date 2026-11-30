@@ -31,7 +31,7 @@ export default function ViewModeToggle<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex flex-wrap items-center rounded-md bg-muted p-1 text-muted-foreground', className)}
+      className={cn('inline-flex flex-wrap items-center rounded-md bg-muted p-1 text-foreground', className)}
     >
       {options.map(option => {
         const active = option.value === value;

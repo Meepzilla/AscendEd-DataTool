@@ -32,7 +32,7 @@ const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID;
 const CATEGORY_STYLE: Record<ChangelogCategory, { badge: string; icon: React.ElementType }> = {
   added: { badge: 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', icon: Sparkles },
   improved: { badge: 'border-sky-600/40 bg-sky-500/10 text-sky-700 dark:text-sky-300', icon: TrendingUp },
-  fixed: { badge: 'border-amber-600/40 bg-amber-500/10 text-amber-700 dark:text-amber-300', icon: Wrench },
+  fixed: { badge: 'border-amber-600/40 bg-amber-500/10 text-amber-800 dark:text-amber-300', icon: Wrench },
 };
 
 function CategoryBadge({ category }: { category: ChangelogCategory }) {
@@ -165,7 +165,7 @@ export default function ChangelogPage() {
               onClick={() => setFilter(f.value)} className="min-h-9">
               <f.icon className="mr-1.5 h-4 w-4" aria-hidden />
               {f.label}
-              <span className={cn('ml-1.5 rounded-full px-1.5 text-xs', filter === f.value ? 'bg-primary-foreground/20' : 'bg-muted')}>{f.count}</span>
+              <span className={cn('ml-1.5 rounded-full px-1.5 text-xs', filter === f.value ? 'border border-current' : 'bg-muted')}>{f.count}</span>
             </Button>
           ))}
         </div>
