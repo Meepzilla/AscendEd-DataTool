@@ -1,15 +1,15 @@
 // What's New: every release, newest first. The newest release's version must match "version" in package.json
 // (src/lib/__tests__/changelog.test.ts checks it). To add a release: put it at the top with the next version,
 // today's date, a short title, a one-sentence summary and its changes, then set the same version in
-// package.json. Version levels: major for a change to the stored-data or backup format, the goal or record
-// data model, the security architecture, or a whole-surface reorganization; minor for anything added;
-// patch for improvements and fixes only. Shape and helpers: src/lib/changelog.ts.
+// package.json. Version levels: major for an architecture or security change, or a change that redefines
+// what the app's data can be; minor for anything added; patch for improvements and fixes only.
+// Shape and helpers: src/lib/changelog.ts.
 
 import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
-    version: "7.3.0",
+    version: "4.6.0",
     date: "2026-11-28",
     title: "Vocabulary Growth Goal Type and Word Bank Charts",
     summary: "A new Vocabulary Growth goal type tracks cumulative new words by word type (verbs, descriptive words, nouns, prepositions, pronouns, core words, or all word types) with Data Entry word chips, growth charts, a cumulative Word Bank, and six starter templates.",
@@ -19,7 +19,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "7.2.0",
+    version: "4.5.0",
     date: "2026-11-28",
     title: "Total-Use Function Goals and a Hideable Data Entry Bar",
     summary: "Communication Functions goals can now count total uses, the Data Entry bar can be hidden, and many fixes correct mastery, service minutes, attendance, custom goal scoring, archiving and the backup warning.",
@@ -37,7 +37,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "7.1.0",
+    version: "4.4.0",
     date: "2026-11-27",
     title: "Scripted-Utterance Goals and Reports Accuracy Fixes",
     summary: "Three new built-in goals cover using familiar scripts and phrases, custom Communication Functions now show on every page, and reports, narratives and Android Data Entry scrolling are more accurate.",
@@ -48,7 +48,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "7.0.2",
+    version: "4.3.3",
     date: "2026-11-26",
     title: "Reports Footer, Storage and Dialog Fixes",
     summary: "The Reports footer sits back below the screen, the storage readout in Settings is labeled more accurately, and a dialog that fails to load no longer takes the whole page down.",
@@ -59,7 +59,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "7.0.1",
+    version: "4.3.2",
     date: "2026-11-25",
     title: "Faster Page Loads and More Trustworthy Report Figures",
     summary: "Every page loads faster, language sample charts no longer mix word and morpheme counts, Android student cards keep their size, and locking and app updates are more reliable.",
@@ -72,7 +72,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "7.0.0",
+    version: "4.3.1",
     date: "2026-11-24",
     title: "Reports Organized into Tabs by Clinical Question",
     summary: "Reports now groups its charts into Goal Progress, Prompting & Support, Trials & Outcomes and Attendance tabs, and you can view data per session, by week or by month.",
@@ -81,7 +81,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "6.3.0",
+    version: "4.3.0",
     date: "2026-11-23",
     title: "Communication Functions by Session Table",
     summary: "Reports has a new table for Communication Functions goals showing which functions the student used on each session date, and whether each use was spontaneous, emerging or prompted.",
@@ -90,7 +90,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "6.2.0",
+    version: "4.2.0",
     date: "2026-11-22",
     title: "Editable Communication Functions List",
     summary: "You can add, reorder or remove the functions tallied by Communication Functions goals in Settings, and a new app version no longer reloads a tab you are working in.",
@@ -100,7 +100,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "6.1.0",
+    version: "4.1.0",
     date: "2026-11-21",
     title: "Language Sample (MLU) and Item Mastery Goal Types",
     summary: "Two new goal types measure mean length of utterance and item mastery, the custom goal type builder gains four measures, and backup and storage now share one Settings card.",
@@ -112,7 +112,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "6.0.1",
+    version: "4.0.1",
     date: "2026-11-20",
     title: "App Updates Arrive Again",
     summary: "New versions of the app reach your devices again, switching tabs after an update no longer asks you to unlock twice, and the Sessions list has stopped flickering.",
@@ -123,7 +123,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "6.0.0",
+    version: "4.0.0",
     date: "2026-11-19",
     title: "Build Your Own Goal Types; Emerging Communication Functions",
     summary: "You can build custom goal types in Settings, Communication Functions goals now tally emerging uses, Sessions shows a Minutes column, and rapid taps and merges are more reliable.",
@@ -138,7 +138,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.3.3",
+    version: "3.7.3",
     date: "2026-11-18",
     title: "Safer Saving and Edit Screen Fixes",
     summary: "Nothing is lost when a save fails, taps made during a save are kept, edit screens keep what you typed, and damaged data is handled safely instead of breaking the app.",
@@ -153,7 +153,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.3.2",
+    version: "3.7.2",
     date: "2026-11-17",
     title: "Faster with a Large Caseload",
     summary: "With many students and a year or more of sessions, saving is much quicker and Manage Sessions shows the newest 100 sessions with a Show more button.",
@@ -162,7 +162,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.3.1",
+    version: "3.7.1",
     date: "2026-11-16",
     title: "iPad Lock Screen Fix and Tighter Security",
     summary: "The lock screen stays in view while you type your passcode on an iPad, and four security settings are tightened so each page loads only the app's own files.",
@@ -172,7 +172,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.3.0",
+    version: "3.7.0",
     date: "2026-11-15",
     title: "Attendance on Reports and Communication Function Targets",
     summary: "Reports is reorganized with an At a glance table and a new Attendance chart and calendar with minutes, and Communication Functions goals can require a number of uses.",
@@ -187,7 +187,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.2.0",
+    version: "3.6.0",
     date: "2026-11-14",
     title: "Four Communication Goal Types for Counts, Minutes and Opportunities",
     summary: "Counted or timed communication goals now have their own goal types, Communication Count, Communication Duration, Response Time and Communication Opportunities, instead of being recorded as behavior goals.",
@@ -196,7 +196,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.1.1",
+    version: "3.5.1",
     date: "2026-11-13",
     title: "Data Entry Fits Better on Phones",
     summary: "On phones, the Reset Time to Now and Reset Time to Before buttons on Data Entry now sit side by side so the page fits better.",
@@ -205,7 +205,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.1.0",
+    version: "3.5.0",
     date: "2026-11-12",
     title: "Reset Time to Before and App Review Fixes",
     summary: "Data Entry gains a Reset Time to Before button, and fixes from an app-wide review make backups about half the size and correct service minutes, story goals and group links.",
@@ -217,7 +217,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.0.2",
+    version: "3.4.2",
     date: "2026-11-10",
     title: "Swipe Between Student Cards; Fairer Accuracy Trends",
     summary: "Student cards in Data Entry now scroll sideways with a swipe, short sessions count for less in accuracy trends, and imported sessions land on the right day in date ranges.",
@@ -229,7 +229,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.0.1",
+    version: "3.4.1",
     date: "2026-11-09",
     title: "Imported Session Dates and Import Safety Fixes",
     summary: "Imported sessions now show on the right day in charts and timing, oversized spreadsheet imports stop with a clear message, and recovery, goal edits and delete confirmations are fixed.",
@@ -240,7 +240,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "5.0.0",
+    version: "3.4.0",
     date: "2026-11-08",
     title: "Service Minutes by Service Type",
     summary: "Required service minutes in Edit IEP Details can now be set per service type, and session dates no longer show a day early in lists, viewers and chart notes.",
@@ -250,7 +250,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "4.3.1",
+    version: "3.3.1",
     date: "2026-11-07",
     title: "Security, Library Updates and Encryption Fixes",
     summary: "Library security findings are fixed, new installs ask for a passcode again, turning on a passcode encrypts all saved data, and CSV exports, merged sessions and GAS charts are corrected.",
@@ -269,7 +269,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "4.3.0",
+    version: "3.3.0",
     date: "2026-11-06",
     title: "Goal Attainment Scale Goals and T-Score Reports",
     summary: "Goal Attainment Scale is a new goal type with eight built-in written scales and T-score reports, and new installs ask for a passcode, with a recovery key and safer saving.",
@@ -285,7 +285,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "4.2.0",
+    version: "3.2.0",
     date: "2026-11-02",
     title: "New Color Themes, Goal Placeholders and Getting Started Checklist",
     summary: "Light, High Contrast and Pastel themes join Dark, goal text can hold placeholders, a Getting Started checklist helps new users, and Reports shows how each figure is worked out.",
@@ -305,7 +305,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "4.1.0",
+    version: "3.1.0",
     date: "2026-11-01",
     title: "Import Students from IEP at a Glance; New Dashboard",
     summary: "Students can be imported from an IEP at a Glance PDF or a spreadsheet, the Dashboard shows today's work, due soon reviews and service minutes, and goals can be edited from Data Entry.",
@@ -337,7 +337,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "4.0.0",
+    version: "3.0.0",
     date: "2026-10-31",
     title: "Printable Progress Report, Passcode Protection and Task Analysis",
     summary: "This release adds a printable IEP progress report, encrypted passcode protection and password-protected backups, a Task Analysis goal type, student groups, attendance tracking, baselines and mastery criteria, and removes the AI features.",
@@ -373,7 +373,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "3.3.0",
+    version: "2.3.0",
     date: "2026-10-30",
     title: "Behavior Timing, Better Narratives and Data Safety Fixes",
     summary: "Data Entry records the time of each behavior occurrence, progress narratives start with an overview of every goal, Save All saves every student, and the Student Access Lock needs a PIN.",
@@ -390,7 +390,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "3.2.0",
+    version: "2.2.0",
     date: "2026-10-29",
     title: "Goal Library Cleanup and IPA Articulation Goals",
     summary: "The Goals page can find duplicate goals, repeated built-in goals were removed, full goal names can be read with a tap, and articulation goals now use IPA symbols.",
@@ -403,7 +403,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "3.1.0",
+    version: "2.1.0",
     date: "2026-10-28",
     title: "Behavior Goal Types, Goal-by-Goal Reports and 903 New Goals",
     summary: "This release adds behavior data goal types, Story Elements and Communication Functions goals, 903 SLP goal bank templates, goal-by-goal report cards, Write Narrative, and backup and restore.",
@@ -429,7 +429,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "3.0.0",
+    version: "2.0.0",
     date: "2026-10-27",
     title: "Installable App with Data Kept on Your Device",
     summary: "AscendEd installs on an iPad Home Screen and works offline, an Android app is available, all data stays on the device instead of an online account, and press and hold removes a prompt on iPad.",
@@ -441,7 +441,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     ],
   },
   {
-    version: "2.0.0",
+    version: "1.14.0",
     date: "2025-10-20",
     title: "Choose How Each Goal Records Its Data",
     summary: "Goals and goal templates now have a Data Capture Method, chosen separately from the goal category, so each goal is recorded the way you measure it.",
