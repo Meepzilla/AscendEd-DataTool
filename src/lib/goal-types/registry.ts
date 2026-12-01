@@ -77,8 +77,8 @@ function builtInMeasureInfo(type: BuiltInGoalType, goal: MeasuredGoal): GoalMeas
     case 'STORY_ELEMENTS': return { label: 'Story score', unit: '%', max: 100 };
     case 'COMMUNICATION_FUNCTIONS':
       return measuresCommUses(goal)
-        ? { label: 'Uses without a prompt (all functions)', unit: '' }
-        : { label: 'Functions used without a prompt', unit: '', max: Math.max(activeCommFunctions().length, 1) };
+        ? { label: 'Spontaneous uses (all functions)', unit: '' }
+        : { label: 'Functions used spontaneously', unit: '', max: Math.max(activeCommFunctions().length, 1) };
     case 'QUALITATIVE_OBSERVATION':
     case 'COGNITIVE': return { label: 'Rating (1-5)', unit: '', max: 5 };
     case 'GOAL_ATTAINMENT_SCALE': return { label: 'Attainment level', unit: '', max: 2, min: -2 };
@@ -142,7 +142,8 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
     }
     case 'COMMUNICATION_FUNCTIONS': {
       const summary = summarizeCommunicationFunctions(data);
-      if (summary.total > 0) return Math.max(0, measuresCommUses(goal) ? summary.unprompted : summary.functionsUsedUnprompted);
+      // Only spontaneous uses count toward the goal; emerging and prompted uses are recorded and shown, never counted.
+      if (summary.total > 0) return Math.max(0, measuresCommUses(goal) ? summary.spontaneous : summary.functionsUsedSpontaneously);
       return data.recorded === true ? 0 : null;
     }
     case 'PROMPTING': {
@@ -179,8 +180,8 @@ function builtInFormula(type: BuiltInGoalType, goal: MeasuredGoal): string {
     case 'STORY_ELEMENTS': return 'Points for the story parts assessed (0, 1 or 2 each) ÷ 2 × the number of parts assessed × 100. Parts marked N/A (not assessed) are left out.';
     case 'COMMUNICATION_FUNCTIONS':
       return measuresCommUses(goal)
-        ? 'Every use without a prompt in the session added up, across all the functions (spontaneous or emerging form). Prompted uses are not counted.'
-        : 'The number of different functions used without a prompt in the session (spontaneous or emerging form).';
+        ? 'Every spontaneous use in the session added up, across all the functions. Emerging and prompted uses are recorded but not counted.'
+        : 'The number of different functions used spontaneously in the session. Emerging and prompted uses are recorded but not counted.';
     case 'QUALITATIVE_OBSERVATION':
     case 'COGNITIVE': return 'The 1–5 rating given in the session.';
     case 'GOAL_ATTAINMENT_SCALE': return 'The attainment level recorded in the session, -2 to +2; 0 is the expected outcome.';
@@ -212,7 +213,7 @@ function builtInNarrativeNoun(type: BuiltInGoalType, goal: MeasuredGoal): string
   switch (type) {
     case 'FLUENCY_SYLLABLE_STUTTER': return 'the percentage of fluent syllables';
     case 'STORY_ELEMENTS': return 'the story score';
-    case 'COMMUNICATION_FUNCTIONS': return measuresCommUses(goal) ? 'the number of times communicating without a prompt' : 'the number of functions used without a prompt';
+    case 'COMMUNICATION_FUNCTIONS': return measuresCommUses(goal) ? 'the number of times communicating spontaneously' : 'the number of functions used spontaneously';
     case 'QUALITATIVE_OBSERVATION':
     case 'COGNITIVE': return 'the rating';
     case 'PROMPTING': return 'the percentage of independent responses';

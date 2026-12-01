@@ -69,12 +69,14 @@ describe('communication functions measure and target', () => {
     expect(sessionMeetsTarget({ type: 'COMMUNICATION_FUNCTIONS', sessionTargetUses: 5 }, { requestingItemsSpontaneous: 1, commentingSpontaneous: 1, requestingItemsPrompted: 4 }, 2)).toBe(false);
   });
 
-  it('a goal measured by total uses counts every unprompted use across all functions', () => {
+  it('a goal measured by total uses counts every spontaneous use across all functions', () => {
     const usesGoal = { type: 'COMMUNICATION_FUNCTIONS', commMeasure: 'uses' } as const;
-    // "At least 5 times" in any mix of functions: 2 requests + 1 rejection + 2 comments (one in an emerging form) = 5.
+    // "At least 5 times" in any mix of functions: 2 requests + 1 rejection + 1 comment = 4 spontaneous. The emerging
+    // comment is recorded but doesn't count, so 5 is not met.
     const data = { requestingItemsSpontaneous: 2, protestingSpontaneous: 1, commentingSpontaneous: 1, commentingEmerging: 1, greetingPrompted: 4 };
-    expect(goalMeasure(usesGoal, data)).toBe(5);
-    expect(sessionMeetsTarget(usesGoal, data, 5)).toBe(true);
+    expect(goalMeasure(usesGoal, data)).toBe(4);
+    expect(sessionMeetsTarget(usesGoal, data, 5)).toBe(false);
+    expect(sessionMeetsTarget(usesGoal, { ...data, commentingSpontaneous: 2 }, 5)).toBe(true);
     // Five uses of a single function also count: the goal doesn't ask for different functions.
     expect(sessionMeetsTarget(usesGoal, { requestingItemsSpontaneous: 5 }, 5)).toBe(true);
     // Prompted uses never count.
@@ -96,15 +98,21 @@ describe('communication functions measure and target', () => {
     expect(sessionMeetsTarget({ type: 'COMMUNICATION_FUNCTIONS' }, {}, 2)).toBe(false);
   });
 
-  it('counts emerging unprompted forms toward functions used and target uses, while prompted-only is an observed 0', () => {
+  it('counts only spontaneous uses toward functions used and target uses; emerging or prompted only is an observed 0', () => {
     // Only prompted uses recorded (even without `recorded: true`): real 0, not no data.
     expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS' }, { commentingPrompted: 2, protestingPrompted: 1 })).toBe(0);
     expect(sessionMeetsTarget({ type: 'COMMUNICATION_FUNCTIONS' }, { commentingPrompted: 3 }, 2)).toBe(false);
-    // Emerging unprompted uses count alongside spontaneous uses toward distinct functions and minimum total uses.
-    expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS' }, { requestingItemsSpontaneous: 2, commentingEmerging: 1, protestingPrompted: 3 })).toBe(2);
+    // Emerging uses are recorded but count toward neither the functions used nor the minimum total uses.
+    expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS' }, { requestingItemsSpontaneous: 2, commentingEmerging: 1, protestingPrompted: 3 })).toBe(1);
+    expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS' }, { commentingEmerging: 2 })).toBe(0);
     expect(sessionMeetsTarget(
       { type: 'COMMUNICATION_FUNCTIONS', sessionTargetUses: 5 },
       { requestingItemsSpontaneous: 2, commentingEmerging: 3 },
+      1,
+    )).toBe(false);
+    expect(sessionMeetsTarget(
+      { type: 'COMMUNICATION_FUNCTIONS', sessionTargetUses: 5 },
+      { requestingItemsSpontaneous: 3, commentingSpontaneous: 2, protestingEmerging: 4 },
       2,
     )).toBe(true);
     // Emerging uses of the same function as spontaneous uses don't double-count the distinct function.

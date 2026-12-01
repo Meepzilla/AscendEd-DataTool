@@ -198,11 +198,11 @@ export function summarizeCommunicationFunctions(data: Record<string, any> = {}) 
 
 /**
  * What a Communication Functions goal is measured by in each session:
- * - 'functions' (the default): the number of different functions used without a prompt, for goals worded
+ * - 'functions' (the default): the number of different functions used spontaneously, for goals worded
  *   "at least 3 different functions". sessionTargetUses can add a minimum of total uses alongside it.
- * - 'uses': every use without a prompt added up, across all the functions, for goals worded "at least 5 times"
+ * - 'uses': every spontaneous use added up, across all the functions, for goals worded "at least 5 times"
  *   (e.g. to request, reject, comment or direct, in any mix). The target is then a number of uses.
- * Either way only unprompted uses count (spontaneous or emerging form); prompted uses are shown but never counted.
+ * Either way only spontaneous uses count; emerging and prompted uses are recorded and shown but never counted.
  */
 export type CommMeasure = 'functions' | 'uses';
 

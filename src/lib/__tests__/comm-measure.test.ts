@@ -17,8 +17,8 @@ const functionsGoal = () => goalBuilder({ id: 'g2', type: 'COMMUNICATION_FUNCTIO
 
 describe('Communication Functions measured by total uses', () => {
   it('names the measure and target in uses, with no top of scale', () => {
-    expect(goalMeasureInfo(usesGoal())).toEqual({ label: 'Uses without a prompt (all functions)', unit: '' });
-    expect(goalMeasureInfo(functionsGoal()).label).toBe('Functions used without a prompt');
+    expect(goalMeasureInfo(usesGoal())).toEqual({ label: 'Spontaneous uses (all functions)', unit: '' });
+    expect(goalMeasureInfo(functionsGoal()).label).toBe('Functions used spontaneously');
     expect(goalMeasureInfo(functionsGoal()).max).toBeGreaterThan(0);
     expect(formatGoalTarget(usesGoal(), 5)).toBe('at least 5 uses (all functions)');
     expect(formatGoalTarget(functionsGoal(), 3)).toBe('3 functions');
@@ -26,8 +26,9 @@ describe('Communication Functions measured by total uses', () => {
 
   it('shows the uses in the Data Entry result line', () => {
     const data = { requestingItemsSpontaneous: 2, commentingEmerging: 1, greetingPrompted: 2 };
-    expect(goalAccuracyText(usesGoal(), data)).toBe('3 uses without a prompt across 2 functions (2 spontaneous, 1 emerging, 2 prompted)');
-    expect(goalAccuracyText(functionsGoal(), data)).toMatch(/^2 of \d+ used without a prompt/);
+    // Only spontaneous uses count toward the goal; emerging and prompted are shown but not counted.
+    expect(goalAccuracyText(usesGoal(), data)).toBe('2 spontaneous uses across 1 function (also 1 emerging, 2 prompted, not counted)');
+    expect(goalAccuracyText(functionsGoal(), data)).toMatch(/^1 of \d+ used spontaneously/);
   });
 
   it('accepts a uses target above the number of functions, which a functions target refuses', () => {
