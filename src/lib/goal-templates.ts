@@ -17,6 +17,7 @@ export function goalFromTemplate(template: GoalTemplate): Goal {
     sessionTargetValue: template.sessionTargetValue,
     sessionTargetUses: template.sessionTargetUses,
     ...(template.commMeasure ? { commMeasure: template.commMeasure } : {}),
+    ...(template.commCountsEmerging ? { commCountsEmerging: true } : {}),
     targetDirection: template.targetDirection,
     ...(template.baseline !== undefined ? { baseline: template.baseline } : {}),
     ...(template.taskSteps?.length ? { taskSteps: [...template.taskSteps] } : {}),

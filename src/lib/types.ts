@@ -58,6 +58,8 @@ export interface Goal {
   /** COMMUNICATION_FUNCTIONS only: measured by the number of different functions (unset, the default) or by the
    *  total uses across all functions ('uses'). See CommMeasure in goal-constants/communication.ts. */
   commMeasure?: 'functions' | 'uses';
+  /** COMMUNICATION_FUNCTIONS only: count emerging forms toward the goal as well as spontaneous uses (off by default). */
+  commCountsEmerging?: boolean;
   targetDirection?: TargetDirection; // Defaults by goal type; see goalDirection()
   isArchived?: boolean; // New field for archiving
   /** The template the goal was assigned from, so it is still recognized after the student's copy is renamed. */
@@ -189,6 +191,8 @@ export interface GoalTemplate {
   sessionTargetUses?: number;
   /** COMMUNICATION_FUNCTIONS only: measured by different functions (default) or total uses; copied to a student's goal. */
   commMeasure?: 'functions' | 'uses';
+  /** COMMUNICATION_FUNCTIONS only: count emerging forms toward the goal as well as spontaneous uses (off by default). */
+  commCountsEmerging?: boolean;
   createdAt: Date;
   isDefault: boolean;
   userId?: string;

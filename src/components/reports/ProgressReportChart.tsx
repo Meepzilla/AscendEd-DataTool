@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatDate } from '@/lib/helpers';
 import { dateValue } from '@/lib/aim-line';
-import { captureTypeOf } from '@/lib/goal-constants';
+import { captureTypeOf, countsCommEmerging } from '@/lib/goal-constants';
 import type { GoalProgress } from '@/lib/report-narrative';
 
 // A small line chart of one goal's sessions for the printed progress report: one point per session, the target
@@ -34,8 +34,10 @@ export default function ProgressReportChart({ progress }: { progress: GoalProgre
   const type = captureTypeOf(goal);
   const isGas = type === 'GOAL_ATTAINMENT_SCALE';
   const isCommFunctions = type === 'COMMUNICATION_FUNCTIONS' && points.every(p => p.spontaneous !== undefined && p.emerging !== undefined);
-  // The main line is spontaneous only (what counts toward the goal); emerging is drawn beside it but never counted.
-  const emergingLabel = 'Emerging (not counted)';
+  // The main line is what counts toward the goal: spontaneous uses, plus emerging forms when the goal counts them.
+  // Emerging is drawn beside it either way.
+  const countsEmerging = countsCommEmerging(goal);
+  const emergingLabel = countsEmerging ? 'Emerging (counted)' : 'Emerging (not counted)';
   const min = isGas ? -2 : 0;
   const top = isGas ? 2 : (max ?? niceMax(Math.max(...points.map(p => p.value), target ?? 0, aim?.start.value ?? 0) * 1.1));
   const innerW = W - PAD.left - PAD.right;
@@ -113,7 +115,7 @@ export default function ProgressReportChart({ progress }: { progress: GoalProgre
               <line x1="0" y1="5" x2="20" y2="5" stroke={DATA} strokeWidth="2.5" />
               <circle cx="10" cy="5" r="3" fill={DATA} stroke="#fff" strokeWidth="1" />
             </svg>
-            Spontaneous (counts toward the goal)
+            {countsEmerging ? 'Spontaneous and emerging (counts toward the goal)' : 'Spontaneous (counts toward the goal)'}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <svg width="20" height="10" viewBox="0 0 20 10" aria-hidden="true">

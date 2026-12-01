@@ -181,3 +181,15 @@ describe('custom goal type swaps', () => {
     expect(assignedGoalChanges(goal, { dataCaptureType: 'CUSTOM', customType: rating })).toEqual([]);
   });
 });
+
+describe('counting emerging forms', () => {
+  it('is listed in the summary of changes, and copied from a template', async () => {
+    const { assignedGoalChanges } = await import('../goal-changes');
+    const { goalFromTemplate } = await import('../goal-templates');
+    const goal = { id: 'g1', name: 'Uses functions', type: 'COMMUNICATION_FUNCTIONS', smartGoal: 'Test Student Ada will …' } as Goal;
+    expect(assignedGoalChanges(goal, { commCountsEmerging: true })).toEqual([{ label: 'Count emerging forms toward the goal', from: 'No', to: 'Yes' }]);
+    expect(assignedGoalChanges(goal, { commCountsEmerging: false })).toEqual([]);
+    const template = { id: 't1', name: 'Any means', type: 'COMMUNICATION_FUNCTIONS', smartGoalPrompt: 'p', generatedSmartGoal: 'g', createdAt: new Date(0), isDefault: false, userId: 'u', commCountsEmerging: true } as GoalTemplate;
+    expect(goalFromTemplate(template).commCountsEmerging).toBe(true);
+  });
+});

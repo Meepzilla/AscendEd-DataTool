@@ -3,7 +3,7 @@
 
 import React, { useMemo } from 'react';
 import type { Student, Goal, SessionData } from '@/lib/types';
-import { captureTypeOf, commUsesMinimum, goalDirection, progressTowardTarget, summarizeCommunicationFunctions } from '@/lib/goal-constants';
+import { captureTypeOf, commCountedUses, commUsesMinimum, goalDirection, progressTowardTarget, summarizeCommunicationFunctions } from '@/lib/goal-constants';
 import { goalMeasure, goalMeasureInfo } from '@/lib/goal-measures';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -38,7 +38,7 @@ const calculateProgressForGoal = (goal: Goal, latestSessionForGoal: SessionData 
     // The value as shown (to 0.1), as meetsTarget compares it.
     const primary = progressTowardTarget(Math.round(value * 10) / 10, target, goalDirection(goal));
     if (captureTypeOf(goal) === 'COMMUNICATION_FUNCTIONS' && commUsesMinimum(goal) > 0) {
-      const usesProgress = progressTowardTarget(summarizeCommunicationFunctions(data).spontaneous, commUsesMinimum(goal), 'increase');
+      const usesProgress = progressTowardTarget(commCountedUses(summarizeCommunicationFunctions(data), goal), commUsesMinimum(goal), 'increase');
       return Math.min(primary, usesProgress);
     }
     return primary;

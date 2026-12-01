@@ -218,3 +218,15 @@ describe('backup file size limit', () => {
     expect(parseBackup(under).data.students[0].id).toBe('ava');
   });
 });
+
+describe('Communication Functions settings in a backup', () => {
+  it('keeps a goal and template set to count emerging forms', async () => {
+    const withSetting = data();
+    withSetting.students[0].goals = [{ id: 'g-cf', name: 'Any means', type: 'COMMUNICATION_FUNCTIONS', smartGoal: '', commCountsEmerging: true }] as Student['goals'];
+    withSetting.goalTemplates = [{ ...template('t-cf'), type: 'COMMUNICATION_FUNCTIONS', commCountsEmerging: true } as GoalTemplate];
+    const parsed = parseBackup(await backupFileText(createBackup(withSetting)));
+    expect(parsed.data.students[0].goals[0].commCountsEmerging).toBe(true);
+    expect(parsed.data.goalTemplates[0].commCountsEmerging).toBe(true);
+    expect(parsed.strippedUnknownFields).toBe(false);
+  });
+});

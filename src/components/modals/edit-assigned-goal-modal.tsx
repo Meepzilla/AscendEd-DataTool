@@ -69,6 +69,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
       sessionTargetValue: undefined,
       sessionTargetUses: undefined,
       commMeasure: undefined,
+      commCountsEmerging: undefined,
       isArchived: false,
       dataCaptureType: undefined,
     },
@@ -83,6 +84,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
         sessionTargetValue: goalToEdit.sessionTargetValue,
         sessionTargetUses: goalToEdit.sessionTargetUses,
         commMeasure: goalToEdit.commMeasure,
+        commCountsEmerging: goalToEdit.commCountsEmerging,
         targetDate: goalToEdit.targetDate ?? '',
         taskSteps: (goalToEdit.taskSteps ?? []).join('\n') as unknown as string[],
         listItems: (goalToEdit.listItems ?? []).join('\n') as unknown as string[],
@@ -105,12 +107,12 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
 
   // What changed, old to new, so the editor says plainly what saving will change. Compared against
   // the goal as it was, not against the form's dirty flags, so only real differences are listed.
-  const watched = form.watch(['name', 'smartGoal', 'sessionTargetValue', 'targetDate', 'taskSteps', 'baseline', 'baselineDate', 'gasLevelDescriptions', 'masterySessions', 'blankFills', 'targetDirection', 'isArchived', 'dataCaptureType', 'sessionTargetUses', 'listItems', 'sampleUnit', 'customType', 'commMeasure', 'wordCategory']);
+  const watched = form.watch(['name', 'smartGoal', 'sessionTargetValue', 'targetDate', 'taskSteps', 'baseline', 'baselineDate', 'gasLevelDescriptions', 'masterySessions', 'blankFills', 'targetDirection', 'isArchived', 'dataCaptureType', 'sessionTargetUses', 'listItems', 'sampleUnit', 'customType', 'commMeasure', 'wordCategory', 'commCountsEmerging']);
   const changes = React.useMemo(() => assignedGoalChanges(goalToEdit, {
     name: watched[0], smartGoal: watched[1], sessionTargetValue: watched[2], targetDate: watched[3],
     taskSteps: watched[4], baseline: watched[5], baselineDate: watched[6], gasLevelDescriptions: watched[7],
     masterySessions: watched[8], blankFills: watched[9], targetDirection: watched[10], isArchived: watched[11],
-    dataCaptureType: watched[12], sessionTargetUses: watched[13], listItems: watched[14], sampleUnit: watched[15], customType: watched[16], commMeasure: watched[17], wordCategory: watched[18],
+    dataCaptureType: watched[12], sessionTargetUses: watched[13], listItems: watched[14], sampleUnit: watched[15], customType: watched[16], commMeasure: watched[17], wordCategory: watched[18], commCountsEmerging: watched[19] === true,
   }), [goalToEdit, watched]);
 
   const captureBefore = goalToEdit?.dataCaptureType || goalToEdit?.type;

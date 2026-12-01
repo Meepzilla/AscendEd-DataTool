@@ -202,7 +202,7 @@ export function summarizeCommunicationFunctions(data: Record<string, any> = {}) 
  *   "at least 3 different functions". sessionTargetUses can add a minimum of total uses alongside it.
  * - 'uses': every spontaneous use added up, across all the functions, for goals worded "at least 5 times"
  *   (e.g. to request, reject, comment or direct, in any mix). The target is then a number of uses.
- * Either way only spontaneous uses count; emerging and prompted uses are recorded and shown but never counted.
+ * Either way prompted uses are never counted, and emerging uses count only when the goal says so (countsCommEmerging).
  */
 export type CommMeasure = 'functions' | 'uses';
 
@@ -211,7 +211,28 @@ export function measuresCommUses(goal: { commMeasure?: CommMeasure } | null | un
   return goal?.commMeasure === 'uses';
 }
 
-/** The minimum total of unprompted uses a session must also reach (0 for none, and always 0 for a uses goal). */
+/**
+ * Whether a Communication Functions goal counts emerging forms (an unprompted gesture, vocalization or approximation)
+ * toward the goal as well as spontaneous uses: for total-communication or AAC goals worded "using any means". Off by
+ * default: the goal counts spontaneous uses only, and emerging uses are recorded and shown but not counted.
+ */
+export function countsCommEmerging(goal: { commCountsEmerging?: boolean } | null | undefined): boolean {
+  return goal?.commCountsEmerging === true;
+}
+
+type CommSummary = ReturnType<typeof summarizeCommunicationFunctions>;
+
+/** The uses that count toward the goal in one session: spontaneous, plus emerging when the goal counts them. */
+export function commCountedUses(summary: CommSummary, goal: { commCountsEmerging?: boolean } | null | undefined): number {
+  return countsCommEmerging(goal) ? summary.unprompted : summary.spontaneous;
+}
+
+/** The different functions that count toward the goal in one session (used spontaneously, or in either form when the goal counts emerging). */
+export function commCountedFunctions(summary: CommSummary, goal: { commCountsEmerging?: boolean } | null | undefined): number {
+  return countsCommEmerging(goal) ? summary.functionsUsedUnprompted : summary.functionsUsedSpontaneously;
+}
+
+/** The minimum total of counted uses a session must also reach (0 for none, and always 0 for a uses goal). */
 export function commUsesMinimum(goal: { commMeasure?: CommMeasure; sessionTargetUses?: number }): number {
   const uses = goal.sessionTargetUses;
   return !measuresCommUses(goal) && typeof uses === 'number' && uses > 0 ? uses : 0;

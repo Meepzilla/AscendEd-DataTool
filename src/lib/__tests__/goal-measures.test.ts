@@ -142,3 +142,23 @@ describe('communication functions measure and target', () => {
     expect(summary.prompted).toBe(2);
   });
 });
+
+describe('Communication Functions goals that count emerging forms', () => {
+  const data = { requestingItemsSpontaneous: 1, commentingEmerging: 2, greetingEmerging: 1, protestingPrompted: 3 };
+  it('count emerging forms with spontaneous uses only when the goal is set to', () => {
+    // Off (the default): 1 function used spontaneously.
+    expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS' }, data)).toBe(1);
+    expect(sessionMeetsTarget({ type: 'COMMUNICATION_FUNCTIONS' }, data, 2)).toBe(false);
+    // On: 3 functions used without a prompt (spontaneous or emerging); prompted still never counts.
+    const anyMeans = { type: 'COMMUNICATION_FUNCTIONS', commCountsEmerging: true } as const;
+    expect(goalMeasure(anyMeans, data)).toBe(3);
+    expect(sessionMeetsTarget(anyMeans, data, 2)).toBe(true);
+    expect(goalMeasure(anyMeans, { protestingPrompted: 4 })).toBe(0);
+  });
+  it('apply to total uses and to the minimum total uses', () => {
+    expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS', commMeasure: 'uses', commCountsEmerging: true }, data)).toBe(4);
+    expect(goalMeasure({ type: 'COMMUNICATION_FUNCTIONS', commMeasure: 'uses' }, data)).toBe(1);
+    expect(sessionMeetsTarget({ type: 'COMMUNICATION_FUNCTIONS', sessionTargetUses: 4, commCountsEmerging: true }, data, 2)).toBe(true);
+    expect(sessionMeetsTarget({ type: 'COMMUNICATION_FUNCTIONS', sessionTargetUses: 4 }, data, 1)).toBe(false);
+  });
+});

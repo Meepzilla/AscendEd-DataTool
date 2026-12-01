@@ -1,7 +1,7 @@
 import { BUILT_IN_GOAL_TYPE_VALUES, type BuiltInGoalType, type CustomGoalType, type GoalType, type TargetDirection, type TrialStatus } from '../types';
 import {
   BEHAVIOR_GOAL_TYPES, activeCommFunctions, GOAL_TYPE_FIELDS, GOAL_TYPES_WITHOUT_PROMPT_COUNTERS,
-  behaviorMeasure, captureTypeOf, finalizeBehaviorData, goalDirection, measuresCommUses, scoreStory, summarizeCommunicationFunctions, toolTypeOf,
+  behaviorMeasure, captureTypeOf, finalizeBehaviorData, goalDirection, measuresCommUses, scoreStory, summarizeCommunicationFunctions, commCountedFunctions, commCountedUses, countsCommEmerging, toolTypeOf,
 } from '../goal-constants';
 import { gasLevelLabel } from '../gas';
 import { PROMPT_TYPES } from '../promptConstants';
@@ -76,6 +76,11 @@ function builtInMeasureInfo(type: BuiltInGoalType, goal: MeasuredGoal): GoalMeas
     case 'FLUENCY_SYLLABLE_STUTTER': return { label: '% fluent syllables', unit: '%', max: 100 };
     case 'STORY_ELEMENTS': return { label: 'Story score', unit: '%', max: 100 };
     case 'COMMUNICATION_FUNCTIONS':
+      if (countsCommEmerging(goal)) {
+        return measuresCommUses(goal)
+          ? { label: 'Uses without a prompt (all functions)', unit: '' }
+          : { label: 'Functions used without a prompt', unit: '', max: Math.max(activeCommFunctions().length, 1) };
+      }
       return measuresCommUses(goal)
         ? { label: 'Spontaneous uses (all functions)', unit: '' }
         : { label: 'Functions used spontaneously', unit: '', max: Math.max(activeCommFunctions().length, 1) };
@@ -142,8 +147,8 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
     }
     case 'COMMUNICATION_FUNCTIONS': {
       const summary = summarizeCommunicationFunctions(data);
-      // Only spontaneous uses count toward the goal; emerging and prompted uses are recorded and shown, never counted.
-      if (summary.total > 0) return Math.max(0, measuresCommUses(goal) ? summary.spontaneous : summary.functionsUsedSpontaneously);
+      // Spontaneous uses count toward the goal, and emerging forms too when the goal says so; prompted uses never do.
+      if (summary.total > 0) return Math.max(0, measuresCommUses(goal) ? commCountedUses(summary, goal) : commCountedFunctions(summary, goal));
       return data.recorded === true ? 0 : null;
     }
     case 'PROMPTING': {
@@ -179,6 +184,11 @@ function builtInFormula(type: BuiltInGoalType, goal: MeasuredGoal): string {
     case 'FLUENCY_SYLLABLE_STUTTER': return '(Total syllables − stuttered syllables, blocks, repetitions, prolongations and interjections) ÷ total syllables × 100.';
     case 'STORY_ELEMENTS': return 'Points for the story parts assessed (0, 1 or 2 each) ÷ 2 × the number of parts assessed × 100. Parts marked N/A (not assessed) are left out.';
     case 'COMMUNICATION_FUNCTIONS':
+      if (countsCommEmerging(goal)) {
+        return measuresCommUses(goal)
+          ? 'Every use without a prompt in the session added up, across all the functions: spontaneous and emerging forms (this goal counts emerging forms). Prompted uses are not counted.'
+          : 'The number of different functions used without a prompt in the session, in a spontaneous or emerging form (this goal counts emerging forms). Prompted uses are not counted.';
+      }
       return measuresCommUses(goal)
         ? 'Every spontaneous use in the session added up, across all the functions. Emerging and prompted uses are recorded but not counted.'
         : 'The number of different functions used spontaneously in the session. Emerging and prompted uses are recorded but not counted.';
@@ -213,7 +223,9 @@ function builtInNarrativeNoun(type: BuiltInGoalType, goal: MeasuredGoal): string
   switch (type) {
     case 'FLUENCY_SYLLABLE_STUTTER': return 'the percentage of fluent syllables';
     case 'STORY_ELEMENTS': return 'the story score';
-    case 'COMMUNICATION_FUNCTIONS': return measuresCommUses(goal) ? 'the number of times communicating spontaneously' : 'the number of functions used spontaneously';
+    case 'COMMUNICATION_FUNCTIONS': return countsCommEmerging(goal)
+      ? (measuresCommUses(goal) ? 'the number of times communicating without a prompt' : 'the number of functions used without a prompt')
+      : (measuresCommUses(goal) ? 'the number of times communicating spontaneously' : 'the number of functions used spontaneously');
     case 'QUALITATIVE_OBSERVATION':
     case 'COGNITIVE': return 'the rating';
     case 'PROMPTING': return 'the percentage of independent responses';

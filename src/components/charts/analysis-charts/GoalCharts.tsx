@@ -9,7 +9,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLe
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, ReferenceLine, BarChart, Bar, ComposedChart, Cell } from 'recharts';
 import { customChartShown, customChartStyle } from '@/lib/goal-types/custom';
 import {
-  BEHAVIOR_GOAL_TYPES, commFunctionsFor, captureTypeOf, measuresCommUses, toolTypeOf, goalDirection, summarizeAbc, scoreStory, averageStoryPart, STORY_PARTS, STORY_LINKING_WORDS, linkingWordField,
+  BEHAVIOR_GOAL_TYPES, commFunctionsFor, captureTypeOf, countsCommEmerging, measuresCommUses, toolTypeOf, goalDirection, summarizeAbc, scoreStory, averageStoryPart, STORY_PARTS, STORY_LINKING_WORDS, linkingWordField,
   type AbcIncident,
 } from '@/lib/goal-constants';
 import { goalMeasureInfo, goalResponses, goalNotes, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
@@ -302,6 +302,8 @@ const GoalChartCard: React.FC<{
   const isVocabGrowth = type === 'VOCABULARY_GROWTH';
   // A Communication Functions goal measured by total uses: the main line counts uses, not different functions.
   const commByUses = isCommFunctions && measuresCommUses(goal);
+  // Whether this goal counts emerging forms toward the target with spontaneous uses (off by default).
+  const commCountsEmerging = isCommFunctions && countsCommEmerging(goal);
   const aim = aimLine(goal, recorded[0]?.session.date);
   const points = useMemo(() => groupGoalPoints(goal, recorded, grouping, aim), [goal, recorded, grouping, aim]);
 
@@ -330,8 +332,8 @@ const GoalChartCard: React.FC<{
   const lineChartConfig: ChartConfig = isCommFunctions
     ? {
         // The main line is what counts toward the goal: spontaneous uses only. Emerging is shown beside it, not counted.
-        value: { label: 'Spontaneous (counts toward the goal)', color: 'hsl(var(--primary))' },
-        emergingFunctions: { label: 'Emerging (not counted)', color: 'hsl(var(--comm-emerging))' },
+        value: { label: commCountsEmerging ? 'Spontaneous and emerging (counts toward the goal)' : 'Spontaneous (counts toward the goal)', color: 'hsl(var(--primary))' },
+        emergingFunctions: { label: commCountsEmerging ? 'Emerging (counted)' : 'Emerging (not counted)', color: 'hsl(var(--comm-emerging))' },
         aim: { label: 'Aim line', color: 'hsl(var(--muted-foreground))' },
       }
     : {
@@ -483,7 +485,7 @@ const GoalChartCard: React.FC<{
         ) : (
           <div className={hasResponses || hasCommUsesChart ? 'grid grid-cols-1 md:grid-cols-2 gap-4' : ''}>
             <div>
-              {isCommFunctions && <p className="text-sm font-medium mb-1">{commByUses ? 'Spontaneous uses, all functions' : 'Functions used spontaneously'} ({PERIOD_UNIT_LABEL[grouping]})</p>}
+              {isCommFunctions && <p className="text-sm font-medium mb-1">{commCountsEmerging ? (commByUses ? 'Uses without a prompt, all functions' : 'Functions used without a prompt') : (commByUses ? 'Spontaneous uses, all functions' : 'Functions used spontaneously')} ({PERIOD_UNIT_LABEL[grouping]})</p>}
               {asBars && target !== undefined && !isGas && (
                 <p className="mb-1 text-xs text-muted-foreground">
                   Green bars met the target ({formatGoalTarget(goal, target, goal.targetDirection, goal.sessionTargetUses)}).

@@ -1,6 +1,6 @@
 import type { Goal, PromptType, SessionData, TrialStatus } from './types';
 import {
-  captureTypeOf, commUsesMinimum, measuresCommUses, scoreStory, summarizeCommunicationFunctions, summarizeIntervals, summarizeLatency, toolTypeOf,
+  captureTypeOf, commUsesMinimum, countsCommEmerging, measuresCommUses, scoreStory, summarizeCommunicationFunctions, summarizeIntervals, summarizeLatency, toolTypeOf,
 } from './goal-constants';
 import { fillNameBlanks } from './goal-blanks';
 import {
@@ -304,13 +304,14 @@ export function groupGoalPoints(
         if (text) noteEntries.push(items.length > 1 ? `${r.label}: ${text}` : text);
       }
 
-      // The uses minimum counts spontaneous uses only, as for a single session (sessionMeetsTarget).
-      const avgSpontaneousUses = isCommFunctions ? spontaneousUses / items.length : undefined;
+      // The uses minimum counts the same uses as for a single session (sessionMeetsTarget): spontaneous, plus emerging
+      // when the goal counts emerging forms.
+      const avgCountedUses = isCommFunctions ? (spontaneousUses + (countsCommEmerging(goal) ? emergingUses : 0)) / items.length : undefined;
       const usesMin = isCommFunctions ? commUsesMinimum(goal) : 0;
       const metTarget = target === undefined
         ? null
         : usesMin > 0
-          ? meetsTarget(goal, avgValue, target) && (avgSpontaneousUses ?? 0) >= usesMin
+          ? meetsTarget(goal, avgValue, target) && (avgCountedUses ?? 0) >= usesMin
           : meetsTarget(goal, avgValue, target);
 
       const lastSessionDate = items[items.length - 1].session.date;
