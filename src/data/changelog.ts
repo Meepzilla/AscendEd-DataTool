@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.7.0",
+    date: "2026-12-01",
+    title: "Choose Whether Emerging Forms Count for Each Communication Functions Goal",
+    summary: "A Communication Functions goal can now count emerging forms toward its target, for total-communication and AAC goals; goals count spontaneous uses only unless you turn this on.",
+    changes: [
+      { category: "added", summary: "Count Emerging Forms Toward a Goal", detail: "Edit Goal and the goal template editors have a new switch for Communication Functions goals: Count emerging forms toward this goal. It is off by default, so a goal counts only spontaneous uses, which fits goals worded \"will spontaneously use…\". Turn it on for a total-communication or AAC goal worded \"using any means (words, signs, gestures, AAC)\", where an unprompted gesture, vocalization or approximation is the target behavior: emerging uses then count toward the target, the minimum total uses, mastery, Reports, the Progress Report and Data Entry's result line, and the charts label the line \"Spontaneous and emerging (counts toward the goal)\". Prompted uses never count. The setting is saved with the goal or template, copied to goals assigned from a template, listed in the summary of changes, and kept in backups." },
+    ],
+  },
+  {
     version: "4.6.2",
     date: "2026-12-01",
     title: "Communication Functions Goals Count Spontaneous Uses Only",

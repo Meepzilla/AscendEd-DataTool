@@ -84,6 +84,7 @@ export interface AssignedGoalFormValues {
   sessionTargetValue?: number | string;
   sessionTargetUses?: number | string;
   commMeasure?: 'functions' | 'uses';
+  commCountsEmerging?: boolean;
   targetDate?: string;
   taskSteps?: string | string[];
   listItems?: string | string[];
@@ -171,6 +172,9 @@ export function assignedGoalChanges(original: Goal, values: AssignedGoalFormValu
   if (values.commMeasure !== undefined && (values.commMeasure || 'functions') !== (original.commMeasure || 'functions')) {
     changes.push({ label: 'Measure progress by', from: commMeasureLabel(original.commMeasure), to: commMeasureLabel(values.commMeasure) });
   }
+  if (values.commCountsEmerging !== undefined && values.commCountsEmerging !== (original.commCountsEmerging === true)) {
+    changes.push({ label: 'Count emerging forms toward the goal', from: original.commCountsEmerging ? 'Yes' : 'No', to: values.commCountsEmerging ? 'Yes' : 'No' });
+  }
   if (values.targetDate !== undefined && formatDate(values.targetDate) !== formatDate(original.targetDate)) {
     changes.push({ label: 'Target date', from: formatDate(original.targetDate), to: formatDate(values.targetDate) });
   }
@@ -224,6 +228,7 @@ export interface GoalTemplateFormValues {
   sessionTargetValue?: number | string;
   sessionTargetUses?: number | string;
   commMeasure?: 'functions' | 'uses';
+  commCountsEmerging?: boolean;
   targetDirection?: TargetDirection;
   customType?: CustomGoalType;
 }
@@ -251,6 +256,9 @@ export function goalTemplateChanges(original: GoalTemplate, values: GoalTemplate
   }
   if (values.commMeasure !== undefined && (values.commMeasure || 'functions') !== (original.commMeasure || 'functions')) {
     changes.push({ label: 'Measure progress by', from: commMeasureLabel(original.commMeasure), to: commMeasureLabel(values.commMeasure) });
+  }
+  if (values.commCountsEmerging !== undefined && values.commCountsEmerging !== (original.commCountsEmerging === true)) {
+    changes.push({ label: 'Count emerging forms toward the goal', from: original.commCountsEmerging ? 'Yes' : 'No', to: values.commCountsEmerging ? 'Yes' : 'No' });
   }
   if (values.gasLevelDescriptions !== undefined) {
     const originalGas = Array.from({ length: 5 }, (_, i) => original.gasLevelDescriptions?.[i] ?? '');

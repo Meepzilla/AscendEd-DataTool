@@ -123,6 +123,7 @@ export const GoalTemplateSchema = z.object({
     z.number().min(0, "Minimum uses must be 0 or greater.").max(1000, "Minimum uses cannot exceed 1000.").optional()
   ).describe("Communication Functions only: the minimum total spontaneous uses per session, alongside the functions target."),
   commMeasure: z.enum(['functions', 'uses']).optional(),
+  commCountsEmerging: z.boolean().optional(),
   isArchived: z.boolean().optional(),
 }).superRefine((template, ctx) => {
   const effectiveType = template.dataCaptureType || template.type;
@@ -151,6 +152,7 @@ export const AssignedGoalEditSchema = z.object({
     z.number().min(0, "Minimum uses must be 0 or greater.").max(1000, "Minimum uses cannot exceed 1000.").optional()
   ).describe("Communication Functions only: the minimum total spontaneous uses per session, alongside the functions target."),
   commMeasure: z.enum(['functions', 'uses']).optional(),
+  commCountsEmerging: z.boolean().optional(),
   targetDate: z.preprocess(
     (val) => (val === '' || val === null ? undefined : val),
     z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date.').optional()

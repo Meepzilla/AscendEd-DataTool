@@ -2,7 +2,7 @@ import type { CustomGoalType, Goal, TrialStatus } from './types';
 import { goalResponses } from './goal-measures';
 import { getGoalTypeDef, isCustomGoal } from './goal-types';
 import { gasLevelLabel } from './gas';
-import { measuresCommUses, scoreStory, summarizeCommunicationFunctions } from './goal-constants';
+import { commCountedFunctions, commCountedUses, countsCommEmerging, measuresCommUses, scoreStory, summarizeCommunicationFunctions } from './goal-constants';
 import { goalWordCategory, vocabUnitWord, vocabularySessionSummary } from './vocabulary-growth';
 
 /** The most trials a trial grid can have (the Number of Trials input's maximum). */
@@ -40,7 +40,7 @@ export function applyFieldChange(captureType: string, data: Record<string, any>,
  * goalResponses (the same counting as Reports), so the card and the reports agree.
  */
 export function goalAccuracyText(
-  captureTypeOrGoal: string | { type: string; dataCaptureType?: string; customType?: CustomGoalType; commMeasure?: 'functions' | 'uses'; wordCategory?: Goal['wordCategory'] },
+  captureTypeOrGoal: string | { type: string; dataCaptureType?: string; customType?: CustomGoalType; commMeasure?: 'functions' | 'uses'; commCountsEmerging?: boolean; wordCategory?: Goal['wordCategory'] },
   data: Record<string, any>,
 ): string {
   if (typeof captureTypeOrGoal === 'object' && isCustomGoal(captureTypeOrGoal)) {
@@ -71,7 +71,15 @@ export function goalAccuracyText(
     }
     case 'COMMUNICATION_FUNCTIONS': {
       const summary = summarizeCommunicationFunctions(data);
-      if (typeof captureTypeOrGoal === 'object' && measuresCommUses(captureTypeOrGoal)) {
+      const goal = typeof captureTypeOrGoal === 'object' ? captureTypeOrGoal : null;
+      if (countsCommEmerging(goal)) {
+        // This goal counts emerging forms toward the target, with spontaneous uses.
+        const uses = commCountedUses(summary, goal);
+        const functions = commCountedFunctions(summary, goal);
+        if (measuresCommUses(goal)) return `${uses} ${uses === 1 ? 'use' : 'uses'} without a prompt across ${functions} ${functions === 1 ? 'function' : 'functions'} (${summary.spontaneous} spontaneous, ${summary.emerging} emerging; ${summary.prompted} prompted, not counted)`;
+        return `${functions} of ${summary.functionCount} used without a prompt (${summary.spontaneous} spontaneous, ${summary.emerging} emerging; ${summary.prompted} prompted, not counted)`;
+      }
+      if (goal && measuresCommUses(goal)) {
         return `${summary.spontaneous} spontaneous ${summary.spontaneous === 1 ? 'use' : 'uses'} across ${summary.functionsUsedSpontaneously} ${summary.functionsUsedSpontaneously === 1 ? 'function' : 'functions'} (also ${summary.emerging} emerging, ${summary.prompted} prompted, not counted)`;
       }
       return `${summary.functionsUsedSpontaneously} of ${summary.functionCount} used spontaneously (${summary.spontaneous} spontaneous, ${summary.emerging} emerging, ${summary.prompted} prompted; only spontaneous counts)`;
