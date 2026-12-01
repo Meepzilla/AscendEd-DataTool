@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.7.1",
+    date: "2026-12-01",
+    title: "Smoother Typing in Notes",
+    summary: "Typing in Data Entry's notes boxes keeps the cursor where it belongs.",
+    changes: [
+      { category: "fixed", summary: "Cursor Position in Notes Boxes", detail: "In Data Entry, typing in a goal's notes (and General Notes) could put the cursor a character behind, or show a character that disappeared when the next one was typed, mostly on tablets and phones. Each keystroke redrew the whole Data Entry screen before the next one was shown. A notes box now shows what you type straight away and updates the rest of the screen in the background. Everything typed is still saved: tapping Save or pressing Ctrl+Enter right after typing saves the whole note." },
+    ],
+  },
+  {
     version: "4.7.0",
     date: "2026-12-01",
     title: "Choose Whether Emerging Forms Count for Each Communication Functions Goal",

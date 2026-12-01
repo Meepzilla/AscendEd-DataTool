@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import { Plus, Minus } from 'lucide-react';
 import { FormItem, FormLabel, type GoalInputContext } from './shared';
@@ -129,9 +129,9 @@ export function FeedingInputs({ ctx }: { ctx: GoalInputContext }) {
       </div>
        <FormItem>
         <FormLabel>Observation Notes</FormLabel>
-        <Textarea
+        <NotesTextarea
           value={data.notes || ''}
-          onChange={(e) => handleChange('notes', e.target.value)}
+          onValueChange={v => handleChange('notes', v)}
           placeholder="e.g., Coughing, pocketing, time to swallow"
           rows={1}
           className="text-sm"

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import { Plus, Minus } from 'lucide-react';
 import { FormItem, FormLabel, type GoalInputContext } from './shared';
@@ -74,9 +74,9 @@ export function FluencyInputs({ ctx }: { ctx: GoalInputContext }) {
       </div>
        <FormItem>
         <FormLabel>Secondary Behaviors (notes)</FormLabel>
-        <Textarea
+        <NotesTextarea
           value={data.secondaryBehaviors || ''}
-          onChange={(e) => handleChange('secondaryBehaviors', e.target.value)}
+          onValueChange={v => handleChange('secondaryBehaviors', v)}
           placeholder="e.g., eye blinking, head nodding"
           rows={1}
           className="text-sm"
@@ -85,9 +85,9 @@ export function FluencyInputs({ ctx }: { ctx: GoalInputContext }) {
       </FormItem>
        <FormItem>
         <FormLabel>Observation Notes (Type of stutter, context, etc.)</FormLabel>
-        <Textarea
+        <NotesTextarea
           value={data.observationNotes || ''}
-          onChange={(e) => handleChange('observationNotes', e.target.value)}
+          onValueChange={v => handleChange('observationNotes', v)}
           placeholder="e.g., Repetitions on initial sounds..."
           rows={1}
           className="text-sm"

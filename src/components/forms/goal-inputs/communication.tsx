@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import TallyButton from '../TallyButton';
 import { commFunctionKeysIn, commFunctionLabel, STORY_PARTS, STORY_PART_SCORE_LABELS, STORY_PART_NOT_ASSESSED, STORY_LINKING_WORDS, linkingWordField } from '@/lib/goal-constants';
@@ -68,9 +68,9 @@ export function CommunicationFunctionsInputs({ ctx }: { ctx: GoalInputContext })
       </div>
       <FormItem>
         <FormLabel>Notes</FormLabel>
-        <Textarea
+        <NotesTextarea
           value={data.notes || ''}
-          onChange={(e) => handleChange('notes', e.target.value)}
+          onValueChange={v => handleChange('notes', v)}
           placeholder="e.g., Context, communication modes used"
           rows={1}
           className="text-sm"
@@ -155,9 +155,9 @@ export function StoryElementsInputs({ ctx }: { ctx: GoalInputContext }) {
       </FormItem>
       <FormItem>
         <FormLabel>Story / Notes</FormLabel>
-        <Textarea
+        <NotesTextarea
           value={data.notes || ''}
-          onChange={(e) => handleChange('notes', e.target.value)}
+          onValueChange={v => handleChange('notes', v)}
           placeholder="e.g., Story used, retell or personal story, supports given"
           rows={1}
           className="text-sm"

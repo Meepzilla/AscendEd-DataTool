@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import { FormItem, FormLabel, type GoalInputContext } from './shared';
 import { GAS_LEVELS, formatGasLevel, gasLevelDescription, type GasLevel } from '@/lib/gas';
@@ -81,9 +81,9 @@ export function GasInputs({ ctx }: { ctx: GoalInputContext }) {
       </div>
       <FormItem>
         <FormLabel>Notes</FormLabel>
-        <Textarea
+        <NotesTextarea
           value={data.notes || ''}
-          onChange={(e) => handleChange('notes', e.target.value)}
+          onValueChange={v => handleChange('notes', v)}
           placeholder="Describe what was observed at this level"
           rows={1}
           className="text-sm"

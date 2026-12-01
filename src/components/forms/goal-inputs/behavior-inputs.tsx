@@ -5,7 +5,7 @@ import { Play, Square, Undo2, Plus, X, Check, Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -74,9 +74,9 @@ const ObservationMinutes: React.FC<BehaviorInputProps & { hint: string }> = ({ d
 
 const Notes: React.FC<BehaviorInputProps & { placeholder: string }> = ({ data, update, disabled, isLocked, placeholder }) => (
   <Field label="Notes">
-    <Textarea
+    <NotesTextarea
       value={data.notes || ''}
-      onChange={(e) => update({ notes: e.target.value })}
+      onValueChange={notes => update({ notes })}
       placeholder={placeholder}
       rows={1}
       className="text-sm"

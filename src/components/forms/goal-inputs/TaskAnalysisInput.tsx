@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { cn } from '@/lib/utils';
 import type { GoalDataUpdater } from '@/lib/types';
 import { STEP_LEVELS, STEP_LEVEL_LABELS, STEP_LEVEL_SHORT, setStepLevel, stepScores, taskAnalysisSummary, type StepLevel } from '@/lib/task-analysis';
@@ -74,13 +74,10 @@ export default function TaskAnalysisInput({ steps, data, update, interact, disab
       </p>
       <div className="space-y-1">
         <Label htmlFor={`ta-notes-${goalId}`} className="text-xs">Notes</Label>
-        <Textarea
+        <NotesTextarea
           id={`ta-notes-${goalId}`}
           value={data.notes || ''}
-          onChange={e => {
-            const notes = e.target.value;
-            update(current => ({ ...current, notes }));
-          }}
+          onValueChange={notes => update(current => ({ ...current, notes }))}
           rows={1}
           className="text-sm"
           disabled={disabled || isLocked}
