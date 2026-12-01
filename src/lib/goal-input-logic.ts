@@ -72,9 +72,9 @@ export function goalAccuracyText(
     case 'COMMUNICATION_FUNCTIONS': {
       const summary = summarizeCommunicationFunctions(data);
       if (typeof captureTypeOrGoal === 'object' && measuresCommUses(captureTypeOrGoal)) {
-        return `${summary.unprompted} ${summary.unprompted === 1 ? 'use' : 'uses'} without a prompt across ${summary.functionsUsedUnprompted} ${summary.functionsUsedUnprompted === 1 ? 'function' : 'functions'} (${summary.spontaneous} spontaneous, ${summary.emerging} emerging, ${summary.prompted} prompted)`;
+        return `${summary.spontaneous} spontaneous ${summary.spontaneous === 1 ? 'use' : 'uses'} across ${summary.functionsUsedSpontaneously} ${summary.functionsUsedSpontaneously === 1 ? 'function' : 'functions'} (also ${summary.emerging} emerging, ${summary.prompted} prompted, not counted)`;
       }
-      return `${summary.functionsUsedUnprompted} of ${summary.functionCount} used without a prompt (${summary.spontaneous} spontaneous, ${summary.emerging} emerging, ${summary.prompted} prompted)`;
+      return `${summary.functionsUsedSpontaneously} of ${summary.functionCount} used spontaneously (${summary.spontaneous} spontaneous, ${summary.emerging} emerging, ${summary.prompted} prompted; only spontaneous counts)`;
     }
     case 'STORY_ELEMENTS': {
       const story = scoreStory(data);

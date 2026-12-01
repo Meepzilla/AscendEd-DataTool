@@ -420,20 +420,20 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     const spontaneous = sum(summary.map(s => s.spontaneous));
     const emerging = sum(summary.map(s => s.emerging));
     const prompted = sum(summary.map(s => s.prompted));
-    const byUnprompted = commFunctionsFor(data)
-      .map(f => ({ label: f.label.toLowerCase(), u: total(`${f.key}Spontaneous`) + total(`${f.key}Emerging`) }))
+    const bySpontaneous = commFunctionsFor(data)
+      .map(f => ({ label: f.label.toLowerCase(), u: total(`${f.key}Spontaneous`) }))
       .filter(f => f.u > 0).sort((x, y) => y.u - x.u);
     if (emerging > 0) {
       lines.push(`${name} used communicative functions ${spontaneous} times spontaneously, ${emerging} times in an emerging form without a prompt, and ${prompted} times with a prompt.`);
     } else {
       lines.push(`${name} used communicative functions ${spontaneous} times spontaneously and ${prompted} times with a prompt.`);
     }
-    if (byUnprompted.length) lines.push(`The functions used most often without a prompt were ${byUnprompted.slice(0, 3).map(f => `${f.label} (${f.u})`).join(', ')}.`);
+    if (bySpontaneous.length) lines.push(`The functions used most often spontaneously were ${bySpontaneous.slice(0, 3).map(f => `${f.label} (${f.u})`).join(', ')}.`);
     const emergingByFunction = commFunctionsFor(data)
       .map(f => ({ label: f.label.toLowerCase(), e: total(`${f.key}Emerging`) }))
       .filter(f => f.e > 0).sort((x, y) => y.e - x.e);
     if (emergingByFunction.length) {
-      lines.push(`Functions used in an emerging form without a prompt included ${emergingByFunction.slice(0, 3).map(f => `${f.label} (${f.e})`).join(', ')}.`);
+      lines.push(`Functions used in an emerging form without a prompt (recorded, but not counted toward the goal) included ${emergingByFunction.slice(0, 3).map(f => `${f.label} (${f.e})`).join(', ')}.`);
     }
   }
 
@@ -699,8 +699,7 @@ export interface GoalProgress {
   typeLabel: string;
   targetLabel: string | null;
   /** One point per session with a measure, oldest first. For COMMUNICATION_FUNCTIONS, also carries the
-   *  distinct functions used spontaneously and emerging-only (no spontaneous use in that session), so
-   *  spontaneous + emerging always equals value. */
+   *  emerging functions (or uses), shown beside the value but not counted toward the goal; value is spontaneous only. */
   points: { date: string; value: number; spontaneous?: number; emerging?: number }[];
   /** Average, range and latest, already formatted with the goal's unit (null without data). */
   average: string | null;
@@ -762,7 +761,7 @@ export function buildProgressReport({ student, goals, sessions }: Omit<Narrative
             date: r.session.date,
             value: r.value,
             spontaneous: byUses ? s.spontaneous : s.functionsUsedSpontaneously,
-            emerging: byUses ? s.emerging : s.functionsUsedEmergingOnly,
+            emerging: byUses ? s.emerging : s.functionsUsedEmerging,
           };
         }
         return { date: r.session.date, value: r.value };

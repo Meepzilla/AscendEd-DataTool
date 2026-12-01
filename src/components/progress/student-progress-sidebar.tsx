@@ -38,7 +38,7 @@ const calculateProgressForGoal = (goal: Goal, latestSessionForGoal: SessionData 
     // The value as shown (to 0.1), as meetsTarget compares it.
     const primary = progressTowardTarget(Math.round(value * 10) / 10, target, goalDirection(goal));
     if (captureTypeOf(goal) === 'COMMUNICATION_FUNCTIONS' && commUsesMinimum(goal) > 0) {
-      const usesProgress = progressTowardTarget(summarizeCommunicationFunctions(data).unprompted, commUsesMinimum(goal), 'increase');
+      const usesProgress = progressTowardTarget(summarizeCommunicationFunctions(data).spontaneous, commUsesMinimum(goal), 'increase');
       return Math.min(primary, usesProgress);
     }
     return primary;

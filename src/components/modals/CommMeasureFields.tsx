@@ -38,8 +38,8 @@ export default function CommMeasureFields<T extends FieldValues>({ control: type
             </Select>
             <FormDescription>
               {byUses
-                ? 'Every use without a prompt (spontaneous or emerging) is added up across all the functions, for goals like "at least 5 times" to request, reject, comment and so on. The session target is a number of uses. Prompted uses are recorded but not counted.'
-                : 'The number of different functions used without a prompt, for goals like "at least 3 different functions". The session target is a number of functions.'}
+                ? 'Every spontaneous use is added up across all the functions, for goals like "at least 5 times" to request, reject, comment and so on. The session target is a number of uses. Emerging and prompted uses are recorded but not counted.'
+                : 'The number of different functions used spontaneously, for goals like "at least 3 different functions". The session target is a number of functions. Emerging and prompted uses are recorded but not counted.'}
             </FormDescription>
             <FormMessage />
           </FormItem>
@@ -64,7 +64,7 @@ export default function CommMeasureFields<T extends FieldValues>({ control: type
                 />
               </FormControl>
               <FormDescription>
-                A session counts toward the target only when the student also reaches this many unprompted uses (spontaneous or emerging) in total, across all functions. Leave blank for no minimum.
+                A session counts toward the target only when the student also reaches this many spontaneous uses in total, across all functions. Leave blank for no minimum.
               </FormDescription>
               <FormMessage />
             </FormItem>

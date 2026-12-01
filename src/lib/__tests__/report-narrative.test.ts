@@ -179,7 +179,7 @@ describe('communication functions narrative', () => {
     expect(text).not.toContain('emerging');
   });
 
-  it('reports emerging unprompted forms and counts them toward functions used without a prompt', () => {
+  it('reports emerging forms without counting them toward the goal', () => {
     const text = buildNarrative({
       student,
       goals: [cf],
@@ -189,12 +189,12 @@ describe('communication functions narrative', () => {
       ],
     });
     expect(text).toContain('Ava used communicative functions 4 times spontaneously, 3 times in an emerging form without a prompt, and 3 times with a prompt.');
-    expect(text).toContain('The functions used most often without a prompt were requesting items/actions (3), protesting/rejecting (3), commenting (1).');
-    expect(text).toContain('Functions used in an emerging form without a prompt included protesting/rejecting (3).');
-    expect(text).toContain('Across 2 sessions with data, the number of functions used without a prompt averaged 2 (range 1 to 3).');
+    expect(text).toContain('The functions used most often spontaneously were requesting items/actions (3), commenting (1).');
+    expect(text).toContain('Functions used in an emerging form without a prompt (recorded, but not counted toward the goal) included protesting/rejecting (3).');
+    expect(text).toContain('Across 2 sessions with data, the number of functions used spontaneously averaged 1 (range 0 to 2).');
   });
 
-  it('includes per-session spontaneous and emerging function counts on progress report chart points', () => {
+  it('charts spontaneous functions as the value, with emerging functions beside it on progress report points', () => {
     const [progress] = buildProgressReport({
       student,
       goals: [cf],
@@ -213,8 +213,8 @@ describe('communication functions narrative', () => {
       ],
     });
     expect(progress.points).toEqual([
-      { date: '2026-10-01T09:00:00Z', value: 3, spontaneous: 2, emerging: 1 },
-      { date: '2026-10-08T09:00:00Z', value: 1, spontaneous: 0, emerging: 1 },
+      { date: '2026-10-01T09:00:00Z', value: 2, spontaneous: 2, emerging: 2 },
+      { date: '2026-10-08T09:00:00Z', value: 0, spontaneous: 0, emerging: 1 },
     ]);
   });
 });

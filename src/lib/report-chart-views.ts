@@ -140,9 +140,9 @@ export interface GoalChartPoint {
   approximate?: number;
   incorrect?: number;
   opportunities?: number;
-  /** Communication Functions: the spontaneous and emerging-only parts of the main line. For a goal measured by
-   *  functions these are numbers of functions; for one measured by total uses, numbers of uses (spontaneous and
-   *  emerging form). */
+  /** Communication Functions: spontaneous (the main line, what counts toward the goal) and emerging (shown, not
+   *  counted). For a goal measured by functions these are numbers of functions; for one measured by total uses,
+   *  numbers of uses. */
   spontaneousFunctions?: number;
   emergingFunctions?: number;
   spontaneousUses?: number;
@@ -225,7 +225,7 @@ export function groupGoalPoints(
         ...(resp ? { ...resp, opportunities } : {}),
         ...(comm ? {
           spontaneousFunctions: byUses ? comm.spontaneous : comm.functionsUsedSpontaneously,
-          emergingFunctions: byUses ? comm.emerging : comm.functionsUsedEmergingOnly,
+          emergingFunctions: byUses ? comm.emerging : comm.functionsUsedEmerging,
           spontaneousUses: comm.spontaneous,
           emergingUses: comm.emerging,
           promptedUses: comm.prompted,
@@ -291,7 +291,7 @@ export function groupGoalPoints(
         if (isCommFunctions) {
           const comm = summarizeCommunicationFunctions(r.data);
           spontaneousFunctionsSum += byUses ? comm.spontaneous : comm.functionsUsedSpontaneously;
-          emergingFunctionsSum += byUses ? comm.emerging : comm.functionsUsedEmergingOnly;
+          emergingFunctionsSum += byUses ? comm.emerging : comm.functionsUsedEmerging;
           spontaneousUses += comm.spontaneous;
           emergingUses += comm.emerging;
           promptedUses += comm.prompted;
@@ -304,12 +304,13 @@ export function groupGoalPoints(
         if (text) noteEntries.push(items.length > 1 ? `${r.label}: ${text}` : text);
       }
 
-      const avgUnpromptedUses = isCommFunctions ? (spontaneousUses + emergingUses) / items.length : undefined;
+      // The uses minimum counts spontaneous uses only, as for a single session (sessionMeetsTarget).
+      const avgSpontaneousUses = isCommFunctions ? spontaneousUses / items.length : undefined;
       const usesMin = isCommFunctions ? commUsesMinimum(goal) : 0;
       const metTarget = target === undefined
         ? null
         : usesMin > 0
-          ? meetsTarget(goal, avgValue, target) && (avgUnpromptedUses ?? 0) >= usesMin
+          ? meetsTarget(goal, avgValue, target) && (avgSpontaneousUses ?? 0) >= usesMin
           : meetsTarget(goal, avgValue, target);
 
       const lastSessionDate = items[items.length - 1].session.date;

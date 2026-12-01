@@ -51,7 +51,7 @@ export interface Goal {
   dataCaptureType?: GoalType; // NEW: Specifies which data entry UI to use
   smartGoal: string;
   sessionTargetValue?: number; // Target percentage (0-100) or specific count for some qualitative goals
-  /** COMMUNICATION_FUNCTIONS only: the minimum total unprompted uses (spontaneous or emerging) per session
+  /** COMMUNICATION_FUNCTIONS only: the minimum total spontaneous uses per session
    *  that must accompany the functions target (a goal worded "at least 5 times for at least 2 different
    *  functions"). Unset or 0 means the functions target alone decides, as before. Ignored for a 'uses' goal. */
   sessionTargetUses?: number;
@@ -185,7 +185,7 @@ export interface GoalTemplate {
   smartGoalPrompt: string;
   generatedSmartGoal: string;
   sessionTargetValue?: number; // Target percentage (0-100) or specific count
-  /** COMMUNICATION_FUNCTIONS only: the minimum total unprompted uses (spontaneous or emerging) per session, alongside the functions target. */
+  /** COMMUNICATION_FUNCTIONS only: the minimum total spontaneous uses per session, alongside the functions target. */
   sessionTargetUses?: number;
   /** COMMUNICATION_FUNCTIONS only: measured by different functions (default) or total uses; copied to a student's goal. */
   commMeasure?: 'functions' | 'uses';

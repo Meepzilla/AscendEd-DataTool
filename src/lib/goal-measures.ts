@@ -68,8 +68,8 @@ export function meetsTarget(goal: MeasuredGoal, value: number, target: number): 
 
 /**
  * Whether one session's data met the goal's target. For most goal types this is meetsTarget on the
- * session's measure. A Communication Functions goal can also carry a minimum total of unprompted uses
- * (sessionTargetUses, counting spontaneous and emerging forms together), for goals worded "at least 5
+ * session's measure. A Communication Functions goal can also carry a minimum total of spontaneous uses
+ * (sessionTargetUses; emerging and prompted uses don't count), for goals worded "at least 5
  * times for at least 2 different functions": the session then counts only when it reaches the functions
  * target and the uses minimum together (a goal measured by total uses ignores the minimum). A session with no
  * measure never met the target.
@@ -80,7 +80,7 @@ export function sessionMeetsTarget(goal: MeasuredGoal, data: Record<string, any>
   if (toolTypeOf(captureTypeOf(goal)) === 'COMMUNICATION_FUNCTIONS') {
     // A goal measured by total uses has no separate minimum: its measure is already the uses.
     const uses = commUsesMinimum(goal);
-    if (uses > 0) return summarizeCommunicationFunctions(data).unprompted >= uses;
+    if (uses > 0) return summarizeCommunicationFunctions(data).spontaneous >= uses;
   }
   return true;
 }

@@ -329,9 +329,9 @@ const GoalChartCard: React.FC<{
 
   const lineChartConfig: ChartConfig = isCommFunctions
     ? {
-        value: { label: 'Without a prompt (total)', color: 'hsl(var(--primary))' },
-        spontaneousFunctions: { label: 'Spontaneous', color: 'hsl(var(--comm-spontaneous))' },
-        emergingFunctions: { label: commByUses ? 'Emerging' : 'Emerging only', color: 'hsl(var(--comm-emerging))' },
+        // The main line is what counts toward the goal: spontaneous uses only. Emerging is shown beside it, not counted.
+        value: { label: 'Spontaneous (counts toward the goal)', color: 'hsl(var(--primary))' },
+        emergingFunctions: { label: 'Emerging (not counted)', color: 'hsl(var(--comm-emerging))' },
         aim: { label: 'Aim line', color: 'hsl(var(--muted-foreground))' },
       }
     : {
@@ -483,7 +483,7 @@ const GoalChartCard: React.FC<{
         ) : (
           <div className={hasResponses || hasCommUsesChart ? 'grid grid-cols-1 md:grid-cols-2 gap-4' : ''}>
             <div>
-              {isCommFunctions && <p className="text-sm font-medium mb-1">{commByUses ? 'Uses without a prompt, all functions' : 'Functions'} ({PERIOD_UNIT_LABEL[grouping]})</p>}
+              {isCommFunctions && <p className="text-sm font-medium mb-1">{commByUses ? 'Spontaneous uses, all functions' : 'Functions used spontaneously'} ({PERIOD_UNIT_LABEL[grouping]})</p>}
               {asBars && target !== undefined && !isGas && (
                 <p className="mb-1 text-xs text-muted-foreground">
                   Green bars met the target ({formatGoalTarget(goal, target, goal.targetDirection, goal.sessionTargetUses)}).
@@ -552,7 +552,6 @@ const GoalChartCard: React.FC<{
                     ) : (
                       <Line type={isGas ? 'linear' : 'monotone'} dataKey="value" stroke="var(--color-value)" strokeWidth={isCommFunctions ? 2.5 : 2} dot={true} />
                     )}
-                    {isCommFunctions && <Line type="monotone" dataKey="spontaneousFunctions" stroke="var(--color-spontaneousFunctions)" strokeWidth={2} strokeDasharray="6 3" dot={{ r: 3 }} />}
                     {isCommFunctions && <Line type="monotone" dataKey="emergingFunctions" stroke="var(--color-emergingFunctions)" strokeWidth={2} strokeDasharray="2 3" dot={{ r: 3 }} />}
                     {aim && <Line type="linear" dataKey="aim" stroke="var(--color-aim)" strokeWidth={1.5} strokeDasharray="2 3" dot={false} />}
                   </ProgressChart>

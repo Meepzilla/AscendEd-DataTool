@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.6.2",
+    date: "2026-12-01",
+    title: "Communication Functions Goals Count Spontaneous Uses Only",
+    summary: "A Communication Functions goal now counts only spontaneous uses toward its target: emerging and prompted uses are still recorded and shown, but no longer decide whether the goal was met.",
+    changes: [
+      { category: "fixed", summary: "Only Spontaneous Uses Count Toward Communication Functions Goals", detail: "Emerging uses (an unprompted gesture, vocalization or approximation) were counted together with spontaneous uses, so a session could meet a Communication Functions goal on emerging forms alone. Now only spontaneous uses count: the number of functions used spontaneously (or, for a goal measured by total uses, the spontaneous uses added up), and the minimum total uses a goal can also require. This decides Met target, mastery, the aim line, Latest and Average on Reports, the student sidebar, the Progress Report and its narrative, and the result line in Data Entry. Emerging uses are still tallied and shown beside the goal, as Emerging (not counted) on the charts, in the breakdowns and in the narrative. Past sessions are read with the new rule, so a goal that was met on emerging uses may now show as not met." },
+    ],
+  },
+  {
     version: "4.6.1",
     date: "2026-11-30",
     title: "Easier-to-Read Reports and Data Entry Buttons, and an Updated Privacy Notice",
