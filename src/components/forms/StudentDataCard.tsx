@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Users, XCircle, Eye, EyeOff } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -230,11 +230,11 @@ const StudentDataCard: React.FC<StudentDataCardProps> = ({
 
           <div>
             <Label htmlFor={`notes-${student.id}`}>General Notes</Label>
-            <Textarea
+            <NotesTextarea
               id={`notes-${student.id}`}
               placeholder="Any additional observations or notes for this student's session"
               value={state.notes}
-              onChange={(e) => handleInputChange(student.id, 'notes', e.target.value)}
+              onValueChange={v => handleInputChange(student.id, 'notes', v)}
               rows={3}
               disabled={isStudentAccessLocked}
             />

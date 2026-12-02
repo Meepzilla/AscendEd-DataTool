@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Minus, Play, Square, RotateCcw, Check, X } from 'lucide-react';
@@ -463,9 +463,9 @@ export function CustomGoalInputs({ ctx, customTypeOverride }: { ctx: GoalInputCo
       {ct.extras?.notes !== false && (
         <FormItem>
           <FormLabel>Notes</FormLabel>
-          <Textarea
+          <NotesTextarea
             value={data.notes || ''}
-            onChange={(e) => handleChange('notes', e.target.value)}
+            onValueChange={v => handleChange('notes', v)}
             placeholder="Notes for this goal…"
             rows={1}
             className="text-sm"

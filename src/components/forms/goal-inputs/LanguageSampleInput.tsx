@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import type { GoalDataUpdater } from '@/lib/types';
 import {
@@ -128,13 +128,10 @@ export default function LanguageSampleInput({ unit: goalUnit, data, update, inte
       </p>
       {showNotes && <div className="space-y-1">
         <Label htmlFor={`ls-notes-${goalId}`} className="text-xs">Notes</Label>
-        <Textarea
+        <NotesTextarea
           id={`ls-notes-${goalId}`}
           value={data.notes || ''}
-          onChange={e => {
-            const notes = e.target.value;
-            update(current => ({ ...current, notes }));
-          }}
+          onValueChange={notes => update(current => ({ ...current, notes }))}
           rows={1}
           className="text-sm"
           disabled={disabled || isLocked}
