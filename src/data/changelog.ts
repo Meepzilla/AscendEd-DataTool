@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.8.0",
+    date: "2026-12-03",
+    title: "Notes Tab in Reports",
+    summary: "Reports have a new Notes tab that lists every General Note and goal note across the sessions in the date range.",
+    changes: [
+      { category: "added", summary: "Notes Tab in Reports", detail: "A new Notes tab in Reports lists the notes from every session in the date range, newest first: the session's General Notes, each goal's notes labeled with the goal, and the note on a missed session with its reason. Sessions without notes are left out. Show all notes, General Notes only, or one goal's notes; search the notes for a word; and use Copy notes to paste them as plain text into a progress report or IEP draft. Before, General Notes didn't appear in Reports at all, and a goal's notes were only in that goal's Table view." },
+      { category: "added", summary: "View Notes on Each Goal", detail: "A goal card on the Goal Progress tab has a View notes button when the goal has notes in the date range. It opens the Notes tab showing just that goal's notes. Choosing a goal at the top of Reports also shows that goal's notes on the Notes tab." },
+    ],
+  },
+  {
     version: "4.7.1",
     date: "2026-12-01",
     title: "Smoother Typing in Notes",

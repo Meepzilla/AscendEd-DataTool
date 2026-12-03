@@ -40,10 +40,11 @@ It runs entirely on the device: there is no account, no server and no AI. Studen
 - Each student's profile shows IEP dates, service minutes against the IEP (per week, month or school year) and attendance, with a View Report button for that student's charts and Progress Report.
 
 **Reports**
-- Four tabs: Goal Progress, Prompting & Support, Trials & Outcomes and Attendance. Goal Progress opens with an At a glance table of every goal's status, latest value, average, target, trend and aim line, then Goal by Goal charts, each shown as a line, bars or a table of exact figures, per session, by week or by month. Reports opens on the student chosen last.
+- Five tabs: Goal Progress, Prompting & Support, Trials & Outcomes, Attendance and Notes. Goal Progress opens with an At a glance table of every goal's status, latest value, average, target, trend and aim line, then Goal by Goal charts, each shown as a line, bars or a table of exact figures, per session, by week or by month. Reports opens on the student chosen last.
 - A chart per goal, with the target line and the aim line; tap a goal's title for its full text, and a figure marked ⓘ for how it is worked out.
 - For GAS goals, a T-score line graph over time (all of a student's GAS goals combined, Kiresuk & Sherman formula), a summary table and the attainment-level distribution.
 - An Attendance card: sessions held and missed by month and reason, a calendar of each day, and minutes by month and day.
+- A Notes tab: every General Note, goal note and missed-session note in the date range, newest first, filtered to General Notes only or one goal (a goal card's View notes button opens it on that goal), with a search and Copy notes.
 - Written progress narratives in brief or detailed style.
 - A printable IEP progress report, with optional service minutes and your school or district name at the top.
 - CSV export and import of session data, with a de-identified export that leaves out names, notes and other written text.

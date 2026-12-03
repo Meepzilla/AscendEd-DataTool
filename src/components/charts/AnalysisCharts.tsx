@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, Suspense } from 'react';
-import { AlertTriangle, CalendarDays, CheckSquare, HandHelping, Target } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckSquare, HandHelping, StickyNote, Target } from 'lucide-react';
 import type { Student, SessionData, Goal } from '@/lib/types';
 import { captureTypeOf } from '@/lib/goal-constants';
 import { goalMeasure, goalResponses, withoutRunningTimers } from '@/lib/goal-measures';
 import { GAS_LEVELS } from '@/lib/gas';
 import { buildCombinedChartSeries } from '@/lib/report-chart-views';
+import type { NotesFilter } from '@/lib/report-notes';
 import {
   readGoalChartView,
   readReportTab,
@@ -43,6 +44,7 @@ const TrialStatusChart = retryableLazy(() => import('./analysis-charts/TrialStat
 const SyllableFluencyChart = retryableLazy(() => import('./analysis-charts/SyllableFluencyChart'));
 const DysfluencyTypesChart = retryableLazy(() => import('./analysis-charts/DysfluencyTypesChart'));
 const AttendanceCard = retryableLazy(() => import('./analysis-charts/AttendanceCard'));
+const SessionNotesCard = retryableLazy(() => import('./analysis-charts/SessionNotesCard'));
 
 const GAS_LEVEL_VALUES = GAS_LEVELS.map(info => info.level);
 const GAS_LEVEL_LABELS: Record<number, string> = Object.fromEntries(GAS_LEVELS.map(info => [info.level, info.description]));
@@ -142,6 +144,18 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
     rememberTimeGrouping(next);
   };
 
+  // Which notes the Notes tab shows. It follows the page's goal choice, and a goal card's View notes sets it.
+  const [notesFilter, setNotesFilter] = useState<NotesFilter>(selectedGoalId ? { goalId: selectedGoalId } : 'all');
+  useEffect(() => {
+    setNotesFilter(selectedGoalId ? { goalId: selectedGoalId } : 'all');
+  }, [selectedGoalId]);
+  const viewGoalNotes = (goalId: string) => {
+    setNotesFilter({ goalId });
+    selectTab('notes');
+    // The tabs sit above the goal cards: bring them into view with the notes.
+    requestAnimationFrame(() => document.getElementById('report-tabs')?.scrollIntoView({ block: 'start' }));
+  };
+
   const selectDefaultGoalView = (next: GoalChartView) => {
     rememberGoalChartView(next);
   };
@@ -222,7 +236,7 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
   );
 
   return (
-    <Tabs value={currentTab} onValueChange={v => selectTab(v as ReportTab)} className="space-y-4">
+    <Tabs id="report-tabs" value={currentTab} onValueChange={v => selectTab(v as ReportTab)} className="space-y-4 scroll-mt-20">
       <div className="rounded-lg border bg-card p-3 shadow-sm space-y-2.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:w-auto">
@@ -242,9 +256,13 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
               <CalendarDays className="h-4 w-4" aria-hidden />
               {REPORT_TAB_LABELS.attendance}
             </TabsTrigger>
+            <TabsTrigger value="notes" className="min-h-9 gap-1.5">
+              <StickyNote className="h-4 w-4" aria-hidden />
+              {REPORT_TAB_LABELS.notes}
+            </TabsTrigger>
           </TabsList>
 
-          {currentTab !== 'attendance' && !onlyMissedInRange && (
+          {currentTab !== 'attendance' && currentTab !== 'notes' && !onlyMissedInRange && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">Group dates:</span>
               <ViewModeToggle
@@ -259,7 +277,7 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
 
         <p className="text-xs text-muted-foreground">
           {REPORT_TAB_DESCRIPTIONS[currentTab]}
-          {currentTab !== 'attendance' && grouping !== 'session' && (
+          {currentTab !== 'attendance' && currentTab !== 'notes' && grouping !== 'session' && (
             <span> · Charts are grouped <strong>{TIME_GROUPING_LABELS[grouping].toLowerCase()}</strong> to smooth day-to-day variation.</span>
           )}
         </p>
@@ -299,6 +317,7 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
                     grouping={grouping}
                     defaultView={defaultGoalView}
                     onViewChange={selectDefaultGoalView}
+                    onViewNotes={viewGoalNotes}
                   />
                 </Suspense>
               </LazyBoundary>
@@ -455,6 +474,20 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
         <LazyBoundary label="Attendance summary">
           <Suspense fallback={<ChartSuspenseFallback />}>
             <AttendanceCard sessions={allRangeSessions} />
+          </Suspense>
+        </LazyBoundary>
+      </TabsContent>
+
+      <TabsContent value="notes" className="mt-0 space-y-6">
+        <LazyBoundary label="Session notes">
+          <Suspense fallback={<ChartSuspenseFallback />}>
+            <SessionNotesCard
+              sessions={allRangeSessions}
+              goals={selectedStudent?.goals || []}
+              studentName={selectedStudent?.name}
+              filter={notesFilter}
+              onFilterChange={setNotesFilter}
+            />
           </Suspense>
         </LazyBoundary>
       </TabsContent>
