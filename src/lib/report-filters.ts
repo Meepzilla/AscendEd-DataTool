@@ -111,19 +111,21 @@ export function rememberGoalChoice(studentId: string, goalId: string | undefined
   writeStudentLinkedPref(GOAL_KEY, Object.keys(next).length ? JSON.stringify(next) : null);
 }
 
-export type ReportTab = 'progress' | 'prompts' | 'trials' | 'attendance';
-export const REPORT_TABS: ReportTab[] = ['progress', 'prompts', 'trials', 'attendance'];
+export type ReportTab = 'progress' | 'prompts' | 'trials' | 'attendance' | 'notes';
+export const REPORT_TABS: ReportTab[] = ['progress', 'prompts', 'trials', 'attendance', 'notes'];
 export const REPORT_TAB_LABELS: Record<ReportTab, string> = {
   progress: 'Goal Progress',
   prompts: 'Prompting & Support',
   trials: 'Trials & Outcomes',
   attendance: 'Attendance',
+  notes: 'Notes',
 };
 export const REPORT_TAB_DESCRIPTIONS: Record<ReportTab, string> = {
   progress: 'Is the student meeting each goal, and how is each skill trending toward its target?',
   prompts: 'How much support did the student need, and are prompts fading toward independence?',
   trials: 'How did correct, approximate, and incorrect responses and within-session trial sequences break down?',
   attendance: 'How consistently were sessions held in this period, and why were sessions missed?',
+  notes: 'What was noted in each session: General Notes and each goal\'s notes, newest first.',
 };
 
 export type TimeGrouping = 'session' | 'week' | 'month';

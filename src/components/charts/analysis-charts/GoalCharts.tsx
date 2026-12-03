@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Check, Table2, TrendingUp } from 'lucide-react';
+import { BarChart3, Check, StickyNote, Table2, TrendingUp } from 'lucide-react';
 import type { Goal, SessionData, StudentIep } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -27,6 +27,8 @@ import { AIM_STATUS_LABELS, aimLine, aimStatus, masterySessions } from '@/lib/ai
 import ExpandableGoalName from './ExpandableGoalName';
 import { gasLevelDescription, gasLevelLabel, gasLevelText } from '@/lib/gas';
 import ViewModeToggle from './ViewModeToggle';
+import { Button } from '@/components/ui/button';
+import { goalHasNotes } from '@/lib/report-notes';
 
 // A report card for each goal: its measure per session (or week/month) against the target, switchable between
 // Line, Bars, and Table views, plus summary numbers and breakdowns that fit the goal type.
@@ -39,6 +41,8 @@ interface GoalChartsProps {
   grouping?: TimeGrouping;
   defaultView?: GoalChartView;
   onViewChange?: (view: GoalChartView) => void;
+  /** Opens the Notes tab showing this goal's notes; a goal with notes in the range gets a View notes button. */
+  onViewNotes?: (goalId: string) => void;
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -279,13 +283,15 @@ const GoalChartCard: React.FC<{
   grouping: TimeGrouping;
   defaultView: GoalChartView;
   onViewChange?: (view: GoalChartView) => void;
-}> = ({ goal, sessions, studentName, studentIep, grouping, defaultView, onViewChange }) => {
+  onViewNotes?: (goalId: string) => void;
+}> = ({ goal, sessions, studentName, studentIep, grouping, defaultView, onViewChange, onViewNotes }) => {
   const info = goalMeasureInfo(goal);
   const type = captureTypeOf(goal);
   const direction = goalDirection(goal);
   const target = goal.sessionTargetValue;
   const recorded = useMemo(() => recordedSessions(goal, sessions), [goal, sessions]);
   const behaviorRecorded = useMemo(() => recordedSessions(goal, sessions, true), [goal, sessions]);
+  const hasNotes = useMemo(() => goalHasNotes(sessions, goal.id), [sessions, goal.id]);
   const gasTick = (level: number) => (level > 0 ? `+${level}` : String(level));
 
   const customPrefersBar = type === 'CUSTOM' && customChartStyle(goal.customType) === 'bar';
@@ -385,6 +391,13 @@ const GoalChartCard: React.FC<{
               {mastered && <span className="ml-2 inline-block rounded-full border border-green-500/50 bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-700 dark:text-green-400">{isVocabGrowth ? 'Goal met' : 'Mastered'}</span>}
             </CardDescription>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {hasNotes && onViewNotes && (
+            <Button type="button" variant="outline" size="sm" className="min-h-9 gap-1.5" onClick={() => onViewNotes(goal.id)} aria-label={`View notes for ${goal.name}`}>
+              <StickyNote className="h-3.5 w-3.5" aria-hidden />
+              View notes
+            </Button>
+          )}
           {points.length > 0 && (
             <ViewModeToggle
               label={`View mode for ${goal.name}`}
@@ -397,6 +410,7 @@ const GoalChartCard: React.FC<{
               ]}
             />
           )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -646,6 +660,7 @@ const GoalCharts: React.FC<GoalChartsProps> = ({
   grouping = 'session',
   defaultView = 'line',
   onViewChange,
+  onViewNotes,
 }) => (
   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
     {goals.map(goal => (
@@ -658,6 +673,7 @@ const GoalCharts: React.FC<GoalChartsProps> = ({
         grouping={grouping}
         defaultView={defaultView}
         onViewChange={onViewChange}
+        onViewNotes={onViewNotes}
       />
     ))}
   </div>
