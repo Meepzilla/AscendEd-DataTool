@@ -8,7 +8,8 @@ import { parseCustomGoalTypesImport } from '../custom-goal-types-import';
 import { parseSessionCsvRows } from '../session-import';
 import { buildSessionsCsv, sessionsCsvFileName, unescapeCsvFormula } from '../session-csv';
 import {
-  classifyGoal, goalName, goalTarget, goalTargetDate, iepGlanceRows, parseDate, readStudentRows, splitGoals,
+  classifyGoal, goalDirectionFor, goalName, goalTarget, goalTargetDate, iepGlanceRows, MAX_TEXT_READ, parseDate,
+  parseService, readStudentRows, splitGoals, vocabCategoryFor,
 } from '../student-import';
 import { MAX_IMPORT_FILE_BYTES } from '../helpers';
 import type { SessionData } from '../types';
@@ -150,27 +151,46 @@ describe('hostile Excel workbooks', () => {
     expect(outcome(() => readXlsx(workbook({ 'xl/worksheets/sheet1.xml': entities })))).toBe('ok');
   });
 
-  // KNOWN ISSUE (found by this harness): the parser finds elements with lazy regexes such as
-  // /<row\b([^>]*)>([\s\S]*?)<\/row>/g. When an opening tag has no closing tag, each match attempt scans to the
-  // end of the text, so the work grows with the square of the number of unclosed tags: 16,000 take ~0.2-0.3 s,
-  // 40,000 take 0.6-2.5 s, and a few hundred thousand (a workbook of a few KB, since repeated tags compress very
-  // well) freeze the tab for minutes. These cases are marked `it.fails` so the suite passes while the issue is
-  // there; once the parser is linear they start failing, and the `.fails` should be removed.
-  describe('KNOWN ISSUE: quadratic time on unclosed tags', () => {
+  // Found by this harness and fixed: the parser used to find elements with lazy patterns such as
+  // /<row\b([^>]*)>([\s\S]*?)<\/row>/g, which scan to the end of the text for every opening tag that has no
+  // closing tag, so the time grew with the square of their number: 40,000 took 0.6-2.5 s, and a few hundred
+  // thousand (a workbook of a few KB, since repeated tags compress very well) froze the page for minutes. The same
+  // held for a tag with no ">", a long run of digits in a cell reference and a long "[" run in a number format.
+  // These inputs are kept small enough that a regression costs seconds, not minutes (a sync loop can't time out).
+  describe('reads unclosed and unfinished tags in linear time', () => {
     const N = 40_000;
     const cases: [string, Record<string, string>][] = [
-      ['<row> in the worksheet', { 'xl/worksheets/sheet1.xml': '<sheetData>' + '<row>'.repeat(N) }],
-      ['<c> in a row', { 'xl/worksheets/sheet1.xml': `<sheetData><row r="1">${'<c r="A1">'.repeat(N)}</row></sheetData>` }],
-      ['<si> in shared strings', { 'xl/sharedStrings.xml': '<sst>' + '<si>'.repeat(N) }],
-      ['<t> in an inline string', { 'xl/worksheets/sheet1.xml': `<sheetData><row r="1"><c r="A1" t="inlineStr"><is>${'<t>'.repeat(N)}</is></c></row></sheetData>` }],
+      ['unclosed <row> in the worksheet', { 'xl/worksheets/sheet1.xml': '<sheetData>' + '<row>'.repeat(N) }],
+      ['unclosed <c> in a row', { 'xl/worksheets/sheet1.xml': `<sheetData><row r="1">${'<c r="A1">'.repeat(N)}</row></sheetData>` }],
+      ['unclosed <v> in a cell', { 'xl/worksheets/sheet1.xml': `<sheetData><row r="1"><c r="A1">${'<v>'.repeat(N)}</c></row></sheetData>` }],
+      ['unclosed <si> in shared strings', { 'xl/sharedStrings.xml': '<sst>' + '<si>'.repeat(N) }],
+      ['unclosed <rPh> in a shared string', { 'xl/sharedStrings.xml': `<sst><si>${'<rPh>'.repeat(N)}<t>x</t></si></sst>` }],
+      ['unclosed <t> in an inline string', { 'xl/worksheets/sheet1.xml': `<sheetData><row r="1"><c r="A1" t="inlineStr"><is>${'<t>'.repeat(N)}</is></c></row></sheetData>` }],
+      ['<sheet and <workbookPr with no ">"', { 'xl/workbook.xml': '<workbook>' + '<sheet <workbookPr '.repeat(N) }],
+      ['<Relationship with no ">"', { 'xl/_rels/workbook.xml.rels': '<Relationships>' + '<Relationship '.repeat(N) }],
+      ['<numFmt, <cellXfs and <xf with no end', { 'xl/styles.xml': '<styleSheet>' + '<numFmt <xf '.repeat(N) + '<cellXfs>'.repeat(N) }],
+      ['a cell reference of 40,000 digits', { 'xl/worksheets/sheet1.xml': `<sheetData><row r="1"><c r="${'1'.repeat(N * 5)}x"><v>1</v></c></row></sheetData>` }],
+      ['a number format of 200,000 "["', {
+        'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="${'['.repeat(N * 5)}"/></numFmts><cellXfs><xf numFmtId="164"/></cellXfs></styleSheet>`,
+        'xl/worksheets/sheet1.xml': '<sheetData><row r="1"><c r="A1" s="0"><v>45658</v></c></row></sheetData>',
+      }],
     ];
     for (const [label, parts] of cases) {
-      it.fails(`reads ${N.toLocaleString()} unclosed ${label} in under 250 ms`, () => {
+      it(`reads ${label} in under 250 ms`, () => {
         const file = workbook(parts);
         expect(file.length).toBeLessThan(64 * 1024); // the attack file is tiny
         expect(elapsed(() => readXlsx(file))).toBeLessThan(250);
+        expect(outcome(() => readXlsx(file))).not.toBe('crash');
       });
     }
+  });
+
+  it('reads self-closing rows, strings and text as empty, without taking in what follows them', () => {
+    const rows = readXlsx(workbook({
+      'xl/sharedStrings.xml': '<sst><si/><si><t/><t>B</t></si></sst>',
+      'xl/worksheets/sheet1.xml': '<sheetData><row r="1"/><row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2" t="s"><v>1</v></c><c r="C2"/></row></sheetData>',
+    }));
+    expect(rows).toEqual([[], ['', 'B', null]]);
   });
 
   it('survives byte-level mutation of a valid workbook (fuzz, fixed seed)', () => {
@@ -439,36 +459,36 @@ describe('hostile CSV files', () => {
     ['goalTargetDate', text => goalTargetDate(text)],
     ['splitGoals', text => splitGoals(text)],
     ['parseDate', text => parseDate(text)],
+    ['parseService', text => parseService(text)],
+    ['goalDirectionFor', text => [goalDirectionFor('BEHAVIOR_ABC', text), goalDirectionFor('BEHAVIOR_INTERVAL', text), goalDirectionFor('BEHAVIOR_FREQUENCY', text)]],
+    ['vocabCategoryFor', text => vocabCategoryFor(text)],
   ];
 
-  // KNOWN ISSUE (found by this harness): unanchored patterns such as /\d+\s+(?:out\s+)?of\s+\d+/ (classifyGoal,
-  // goalTarget) and the /\s*\|\s*|\r?\n+/ split in splitGoals restart at every position of a long run of digits or
-  // whitespace, so time grows with the square of the run: a 40,000-digit cell takes ~4 s in classifyGoal, and the
-  // 10 MB import limit allows cells long enough to freeze the tab for many minutes. No length cap applies to a
-  // cell before these run. Marked `it.fails` until fixed (for example by capping goal text at a few thousand
-  // characters before classifying it); remove `.fails` then.
-  const KNOWN_SLOW: [string, string][] = [['classifyGoal', '1'], ['goalTarget', '1'], ['splitGoals', ' '], ['splitGoals', '\t']];
-  const isKnownSlow = (name: string, text: string) => KNOWN_SLOW.some(([n, seed]) => n === name && text.startsWith(seed.repeat(12)));
-
-  it('runs every goal-text heuristic quickly on pathological text (known slow cases aside)', () => {
+  // Found by this harness and fixed: unanchored patterns such as /\d+\s+(?:out\s+)?of\s+\d+/ (classifyGoal, goalTarget,
+  // parseService) and the /\s*\|\s*/ split in splitGoals restart at every position of a long run of digits or
+  // spaces, so their time grew with the square of the run (a 40,000-digit cell took ~4 s in classifyGoal). The
+  // heuristics now read at most MAX_TEXT_READ characters of a text, and splitGoals splits in one pass.
+  it('runs every goal-text heuristic in under 250 ms on 40,000 characters of pathological text', () => {
     const slow: string[] = [];
     for (const text of PATHOLOGICAL) {
       for (const [name, call] of HEURISTICS) {
-        if (isKnownSlow(name, text)) continue;
         const ms = elapsed(() => call(text));
-        if (ms > 1000) slow.push(`${name}(${JSON.stringify(text.slice(0, 12))}…): ${ms.toFixed(0)} ms`);
+        if (ms > 250) slow.push(`${name}(${JSON.stringify(text.slice(0, 12))}…): ${ms.toFixed(0)} ms`);
       }
     }
     expect(slow).toEqual([]);
   });
 
-  describe('KNOWN ISSUE: quadratic goal-text heuristics', () => {
-    for (const [name, seed] of KNOWN_SLOW) {
-      it.fails(`${name} reads a 40,000-character run of ${JSON.stringify(seed)} in under 250 ms`, () => {
-        const call = HEURISTICS.find(([n]) => n === name)![1];
-        expect(elapsed(() => call(seed.repeat(40_000)))).toBeLessThan(250);
-      });
-    }
+  it('still reads a goal and its service minutes in full when they are within the limit', () => {
+    const goal = `By June 2027, ${'given a model and visual supports, '.repeat(30)}the student will use 3-word phrases in 4 out of 5 opportunities.`;
+    expect(goal.length).toBeGreaterThan(1_000);
+    expect(goal.length).toBeLessThan(MAX_TEXT_READ);
+    expect(goalTarget(classifyGoal(goal).type, goal)).toBe(80);
+    expect(goalTargetDate(goal)).toBe('2027-06-30');
+    expect(parseService(`${' '.repeat(1_500)}120 min/month`)).toEqual({ serviceMinutes: 120, servicePer: 'month' });
+    expect(splitGoals('Speech: say /s/ | Language: use plurals \n\n Goal 3:  retell a story ')).toEqual([
+      { area: 'Speech', text: 'say /s/' }, { area: 'Language', text: 'use plurals' }, { text: 'retell a story' },
+    ]);
   });
 
   it('reads a sheet of hostile rows quickly and without crashing (fuzz, fixed seed)', () => {
@@ -491,6 +511,21 @@ describe('hostile CSV files', () => {
       expect(performance.now() - start, `sheet ${i} was slow`).toBeLessThan(3000);
       expect(result, `sheet ${i}`).not.toBe('crash');
     }
+  });
+
+  // A line of a PDF reaches iepGlanceRows' field reader, which looks ahead for the next label after every word.
+  const LABEL_WORDS = ['school', 'grade', 'eligibility', 'case manager', 'dob', 'annual review', 'end date'];
+  it('reads 160,000-character IEP at a Glance lines quickly', () => {
+    const slow: string[] = [];
+    for (const word of LABEL_WORDS) {
+      for (const prefix of ['Name:', 'IEP Start Date:', 'IEP End Date:', 'Re-evaluation Date:']) {
+        // 160,000 characters: before the fix this took ~1.4 s (quadratic); a regression costs seconds, not minutes.
+        const line = `${prefix} ${` ${word}`.repeat(Math.ceil(160_000 / (word.length + 1)))}`;
+        const ms = elapsed(() => iepGlanceRows([[ 'Name: Sam', line ]]));
+        if (ms > 250) slow.push(`${prefix} + "${word}"…: ${ms.toFixed(0)} ms`);
+      }
+    }
+    expect(slow).toEqual([]);
   });
 
   it('reads hostile IEP at a Glance text quickly', () => {
