@@ -200,10 +200,6 @@ export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
-export function studentProfilePath(studentId: string): string {
-  return `/student-profile/view?id=${encodeURIComponent(studentId)}`;
-}
-
 export function generateUUID(): string {
   // The browser's secure generator where there is one (crypto.randomUUID needs https; getRandomValues doesn't).
   const c = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;

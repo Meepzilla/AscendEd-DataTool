@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useStudentData } from '@/hooks/use-student-data';
 import { LAST_BACKUP_KEY } from '@/lib/backup-constants';
-import { studentProfilePath } from '@/lib/helpers';
+import { studentProfileLink } from '@/lib/student-nav';
 import { getGettingStarted, isReportViewed, setGettingStarted } from '@/lib/onboarding';
 import { readLocal } from '@/lib/safe-storage';
 
@@ -44,7 +44,7 @@ export default function GettingStarted() {
     { done: active.length > 0, title: 'Add your first student', detail: 'Use Add Student, or import several with their IEP dates and goals from a spreadsheet or IEP at a Glance PDF (Settings → Import Students).',
       action: { label: 'Add Student', onClick: openAddStudentModal } },
     { done: !!withGoals, title: 'Give them goals', detail: 'On the student\'s profile, choose Assign / Create Goal: pick from the goal bank, or paste your own goal and the rest is filled in.',
-      action: active[0] ? { label: 'Open profile', href: studentProfilePath(active[0].id) } : { label: 'Students', href: '/student-profile' } },
+      action: active[0] ? { label: 'Open profile', ...studentProfileLink(active[0].id) } : { label: 'Students', href: '/student-profile' } },
     { done: sessions.length > 0, title: 'Record a session', detail: 'In Data Entry, add the student, tap to count correct and incorrect responses (and prompts), then Save All.',
       action: { label: 'Data Entry', href: '/data-entry' } },
     { done: stored.reportViewed, title: 'See their progress', detail: 'Reports shows charts for each goal, writes a progress narrative and prints a progress report.',
@@ -91,7 +91,7 @@ export default function GettingStarted() {
               </div>
               {!step.done && (
                 'href' in step.action
-                  ? <Button asChild size="sm" variant={i === next ? 'default' : 'outline'} className="shrink-0"><Link href={step.action.href!}>{step.action.label}</Link></Button>
+                  ? <Button asChild size="sm" variant={i === next ? 'default' : 'outline'} className="shrink-0"><Link href={step.action.href!} onClick={'onClick' in step.action ? step.action.onClick : undefined}>{step.action.label}</Link></Button>
                   : <Button type="button" size="sm" variant={i === next ? 'default' : 'outline'} className="shrink-0" onClick={step.action.onClick}>{step.action.label}</Button>
               )}
             </li>

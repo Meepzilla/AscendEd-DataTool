@@ -128,5 +128,7 @@ export default {
     // Touch screens without a mouse (iPad, phones): `touch:hidden` hides keyboard shortcut hints there, until a
     // hardware keyboard is used (the "has-keyboard" class, display-scale.ts).
     plugin(({ addVariant }) => addVariant('touch', '@media (hover: none) and (pointer: coarse) { html:not(.has-keyboard) & }')),
+    // A touch screen as the main pointer, keyboard or not: `coarse:` sizes for fingers (44px touch targets).
+    plugin(({ addVariant }) => addVariant('coarse', '@media (pointer: coarse)')),
   ],
 } satisfies Config;

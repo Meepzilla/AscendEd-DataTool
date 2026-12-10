@@ -82,11 +82,11 @@ export const isSensitiveKey = (key: string) => SENSITIVE.test(key);
 
 /**
  * Small device preferences that name a student or goal by id (Reports' remembered student and per-student goal,
- * the interval setup last used for each goal). They are not encrypted; instead, while passcode protection is on
+ * the interval setup last used for each goal, the student whose profile is open). They are not encrypted; instead, while passcode protection is on
  * they are kept in memory for the visit only (src/lib/student-linked-prefs.ts) and never written to plain
  * storage, and any stored copy is removed when protection is turned on.
  */
-export const STUDENT_LINKED_PREF_KEYS = ['ascended_report_student', 'ascended_report_goals', 'ascended_interval_setups'] as const;
+export const STUDENT_LINKED_PREF_KEYS = ['ascended_report_student', 'ascended_report_goals', 'ascended_interval_setups', 'ascended_open_student'] as const;
 
 /** Removes stored copies of the student-linked preferences (see STUDENT_LINKED_PREF_KEYS). */
 export function removeStoredStudentLinkedPrefs() {

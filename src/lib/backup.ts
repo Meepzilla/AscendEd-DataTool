@@ -13,6 +13,7 @@ import { defaultTemplateKey } from './goal-constants';
 import { decryptWithPassword, encryptWithPassword, type PasswordProtected } from './secure-store';
 import { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged } from './backup-constants';
 import { isRealDate } from './helpers';
+import { withoutInvalidGasLevel } from './gas';
 
 export { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged };
 
@@ -553,6 +554,14 @@ export function parseBackup(text: string): ParsedBackup {
       if (type === undefined) {
         droppedRecords.push({ kind: 'sessionGoal', id: `${g.goalId}, in session ${s.sessionId}`, reason: `goal type "${g.goalType}" is not known` });
         return [];
+      }
+      // A GAS level outside -2 to +2 is left out (readers ignore it, but it would be kept and exported again).
+      if (g.data) {
+        const { data, removed } = withoutInvalidGasLevel(g.data);
+        if (removed !== undefined) {
+          droppedRecords.push({ kind: 'sessionGoal', id: `${g.goalId}, in session ${s.sessionId}`, reason: `GAS level ${JSON.stringify(removed).slice(0, 20)} is not a level from -2 to +2, so it was left out` });
+          return [{ ...g, goalType: type, data }];
+        }
       }
       return [{ ...g, goalType: type }];
     });
