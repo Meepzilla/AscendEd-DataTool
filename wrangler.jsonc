@@ -6,6 +6,7 @@
   "name": "ascended-datatool",
   "compatibility_date": "2026-10-01",
   "main": "worker/index.js",
+  "previews": {},
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
