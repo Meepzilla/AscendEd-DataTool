@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.8.2",
+    date: "2026-12-10",
+    title: "Damaged Spreadsheets and Long Imports No Longer Freeze the App",
+    summary: "Importing students from a damaged or unusual spreadsheet, or from a file with very long text, finishes quickly instead of freezing the app.",
+    changes: [
+      { category: "fixed", summary: "Damaged Spreadsheets Import Quickly", detail: "Import Students could freeze the app for seconds on an Excel file with damaged or unusual contents, such as a cell or row that never ends. Spreadsheets are now read in a single pass, however they are damaged, so a bad file either imports or shows an error straight away. Ordinary spreadsheets import as before." },
+      { category: "fixed", summary: "Very Long Text in Imports", detail: "A spreadsheet cell or IEP at a Glance line with tens of thousands of characters could freeze the app while working out a goal's type, target and service minutes. Those checks, and the labeled fields of an IEP at a Glance PDF (name, dates, service), now read the first 2,000 characters of the text, far more than any real form or goal. Goal text is still imported in full." },
+    ],
+  },
+  {
     version: "4.8.1",
     date: "2026-12-10",
     title: "Student IDs Out of Web Addresses, Bigger Calendar Days on Touch Screens",
