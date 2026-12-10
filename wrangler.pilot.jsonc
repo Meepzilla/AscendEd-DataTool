@@ -1,0 +1,15 @@
+// The pinned pilot build: the same app as wrangler.jsonc, published as a separate Worker with its own address.
+// The main Worker is rebuilt from every master commit; this one only changes when it is deployed by hand from a
+// pilot tag, so the version a district approved is the version the pilot device gets. See docs/pilot-build.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ascended-pilot",
+  "compatibility_date": "2026-10-01",
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  }
+}

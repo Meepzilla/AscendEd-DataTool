@@ -22,6 +22,22 @@ export const GAS_LEVELS: GasLevelInfo[] = [
   { level: 2, label: 'Much more', description: 'Much more than expected' },
 ];
 
+/** Whether `value` is one of the five levels: a whole number from -2 to +2. */
+export function isGasLevel(value: unknown): value is GasLevel {
+  return typeof value === 'number' && Number.isInteger(value) && value >= -2 && value <= 2;
+}
+
+/**
+ * A recorded goal's data without a GAS level that isn't one of the five (from an imported file or a restored
+ * backup; Data Entry only records the five). Returns the same object when there is nothing to remove, and
+ * the level that was removed, for a note of what was left out.
+ */
+export function withoutInvalidGasLevel<T extends Record<string, unknown>>(data: T): { data: T; removed?: unknown } {
+  if (!Object.prototype.hasOwnProperty.call(data, 'gasLevel') || data.gasLevel === undefined || data.gasLevel === null || isGasLevel(data.gasLevel)) return { data };
+  const { gasLevel: removed, ...rest } = data;
+  return { data: rest as T, removed };
+}
+
 const GAS_LEVEL_BY_VALUE: Record<number, GasLevelInfo> = Object.fromEntries(GAS_LEVELS.map(info => [info.level, info]));
 
 /** The number as shown on a picker button and in the accuracy line: +1, 0, -2. */

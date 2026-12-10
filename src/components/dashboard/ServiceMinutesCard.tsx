@@ -8,7 +8,8 @@ import ScrollingList, { VISIBLE_ROWS } from './ScrollingList';
 import { Progress } from '@/components/ui/progress';
 import { useStudentData } from '@/hooks/use-student-data';
 import { serviceStatus, type ServiceItem } from '@/lib/dashboard';
-import { plural, studentProfilePath } from '@/lib/helpers';
+import { plural } from '@/lib/helpers';
+import { studentProfileLink } from '@/lib/student-nav';
 import { formatMinutes } from '@/lib/student-overview';
 
 // The dashboard's Service Minutes: who still needs minutes this week or month (or is behind an even pace through
@@ -20,7 +21,7 @@ function Row({ item }: { item: ServiceItem }) {
   const period = PERIOD_WORD[item.per];
   return (
     <li>
-      <Link href={studentProfilePath(item.studentId)} className="block space-y-1 rounded-sm py-2 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <Link {...studentProfileLink(item.studentId)} className="block space-y-1 rounded-sm py-2 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="font-medium">{item.studentName}</span>
           <span className="text-xs text-muted-foreground">

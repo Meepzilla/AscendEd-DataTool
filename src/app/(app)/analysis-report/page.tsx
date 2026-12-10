@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DatePickerWithRange } from '@/components/ui/date-picker-with-range';
 import type { DateRange } from "react-day-picker";
 import { useSearchParams, useRouter } from 'next/navigation';
+import { onOpenStudentReport, studentReportLink } from '@/lib/student-nav';
 import CsvExportWarning from '@/components/CsvExportWarning';
 import { useToast } from '@/hooks/use-toast';
 import { compareSessionsOldestFirst, formatDate, sessionInDateRange } from '@/lib/helpers';
@@ -77,34 +78,30 @@ export default function AnalysisReportPage() {
   const hasSelectedStudent = !!selectedStudent;
   useEffect(() => { if (uid && hasSelectedStudent) markReportViewed(uid); }, [uid, hasSelectedStudent]);
 
+  // The student is not kept in the address (src/lib/student-nav.ts): it is the report student remembered on
+  // this device, which links to a student's report set before opening the page. An old link with ?studentId=
+  // still opens that student; the id is then taken out of the address.
+  const studentIdFromQuery = searchParams.get('studentId');
   useEffect(() => {
-    const studentIdFromQuery = searchParams.get('studentId');
-
-    // Case 1: URL has a student ID.
+    if (studentsLoading) return;
+    const activeIds = activeStudents.map(s => s.id);
     if (studentIdFromQuery) {
-      if (!studentsLoading && !activeStudents.some(s => s.id === studentIdFromQuery)) {
-        const fallbackId = defaultReportStudent(activeStudents.map(s => s.id));
-        setSelectedStudentId(fallbackId);
-        router.replace(fallbackId ? `/analysis-report?studentId=${fallbackId}` : '/analysis-report', { scroll: false });
-        return;
-      }
-      // If the state is not in sync with the URL, update it.
-      if (selectedStudentId !== studentIdFromQuery) {
-        setSelectedStudentId(studentIdFromQuery);
-        // Remembered for the next visit, however the student was chosen (the picker, a link from a profile).
-        if (activeStudents.some(s => s.id === studentIdFromQuery)) rememberReportStudent(studentIdFromQuery);
-      }
-    } 
-    // Case 2: URL has no student ID, we're not loading, students exist, and no student is selected yet.
-    // This is the default case on first load.
-    else if (!studentsLoading && activeStudents.length > 0 && !selectedStudentId) {
-      // The student chosen last time on this device, else the first student.
-      const firstStudentId = defaultReportStudent(activeStudents.map(s => s.id))!;
-      setSelectedStudentId(firstStudentId);
-      // Update the URL to reflect this default selection.
-      router.replace(`/analysis-report?studentId=${firstStudentId}`, { scroll: false });
+      if (activeIds.includes(studentIdFromQuery)) rememberReportStudent(studentIdFromQuery);
+      setSelectedStudentId(defaultReportStudent(activeIds));
+      router.replace('/analysis-report', { scroll: false });
+      return;
     }
-  }, [searchParams, activeStudents, studentsLoading, selectedStudentId, router]);
+    // On first load (or when the chosen student is archived or deleted): the student chosen last time on this
+    // device, else the first student.
+    if (!selectedStudentId || !activeIds.includes(selectedStudentId)) {
+      const fallbackId = defaultReportStudent(activeIds);
+      if (fallbackId !== selectedStudentId) setSelectedStudentId(fallbackId);
+    }
+  }, [studentIdFromQuery, activeStudents, studentsLoading, selectedStudentId, router]);
+  // A link to another student's report while this page is open (from the student sidebar).
+  useEffect(() => onOpenStudentReport(() => {
+    setSelectedStudentId(defaultReportStudent(activeStudents.map(s => s.id)));
+  }), [activeStudents]);
   
   const periodSessions = useMemo(() => {
     if (!selectedStudentId) return [];
@@ -126,7 +123,6 @@ export default function AnalysisReportPage() {
   const handleStudentChange = (value: string) => {
     setSelectedStudentId(value);
     rememberReportStudent(value);
-    router.push(`/analysis-report?studentId=${value}`, { scroll: false });
   };
 
   const handleExportData = () => {
@@ -177,7 +173,7 @@ export default function AnalysisReportPage() {
                 )}
                 {selectedStudent && (
                   <Button size="sm" asChild>
-                    <Link href={`/progress-report?studentId=${selectedStudent.id}`}><FileText className="mr-2 h-4 w-4" /> Progress Report</Link>
+                    <Link {...studentReportLink(selectedStudent.id, '/progress-report')}><FileText className="mr-2 h-4 w-4" /> Progress Report</Link>
                   </Button>
                 )}
                 <Button onClick={() => setIsImportModalOpen(true)} size="sm" variant="outline">

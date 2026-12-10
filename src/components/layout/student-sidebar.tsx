@@ -22,7 +22,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
-import { studentProfilePath } from '@/lib/helpers';
+import { studentProfileLink } from '@/lib/student-nav';
 
 
 const ConfirmationModal = retryableLazy(() => import('@/components/modals/confirmation-modal'));
@@ -58,8 +58,6 @@ export default function StudentSidebar() {
 
   const handleSelectStudent = (student: Student) => {
     setSelectedStudent(student);
-    // Optional: Navigate to student profile or a default view when a student is selected
-    // router.push(studentProfilePath(student.id));
   };
   
   const isStudentSelectedAndOnProfile = selectedStudent && pathname.startsWith('/student-profile/view');
@@ -136,7 +134,7 @@ export default function StudentSidebar() {
                       onClick={() => handleSelectStudent(student)}
                     >
                       <Link
-                          href={studentProfilePath(student.id)}
+                          {...studentProfileLink(student.id)}
                           className="flex items-center justify-between w-full"
                         >
                         <div className={cn("flex items-center gap-2 flex-grow min-w-0", student.isArchived && "opacity-60")}>

@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import CsvExportWarning from '@/components/CsvExportWarning';
 import { useToast } from '@/hooks/use-toast';
+import { dataEntryLink, onOpenStudent, openedStudentId, openStudentProfile, STUDENT_PROFILE_PATH, studentReportLink } from '@/lib/student-nav';
 
 import StudentOverviewCard from '@/components/student-profile/StudentOverviewCard';
 
@@ -29,8 +30,21 @@ const ConfirmationModal = retryableLazy(() => import('@/components/modals/confir
 
 export default function StudentProfileView() {
   const searchParams = useSearchParams();
-  const studentIdFromParams = searchParams.get('id') ?? undefined;
+  // The student is handed over on the device (src/lib/student-nav.ts), not in the address. An old link with
+  // ?id= still opens that student; the id is then taken out of the address.
+  const studentIdFromLink = searchParams.get('id') ?? undefined;
   const router = useRouter();
+  const [openStudentId, setOpenStudentId] = useState<string | undefined>(undefined);
+  const [openStudentRead, setOpenStudentRead] = useState(false);
+  useEffect(() => {
+    if (studentIdFromLink) {
+      openStudentProfile(studentIdFromLink);
+      router.replace(STUDENT_PROFILE_PATH, { scroll: false });
+    }
+    const read = () => { setOpenStudentId(studentIdFromLink ?? openedStudentId()); setOpenStudentRead(true); };
+    read();
+    return onOpenStudent(read);
+  }, [studentIdFromLink, router]);
   const { toast } = useToast();
   
   const {
@@ -65,8 +79,9 @@ export default function StudentProfileView() {
 
 
   useEffect(() => {
-    if (studentIdFromParams) {
-      const foundStudent = students.find(s => s.id === studentIdFromParams);
+    if (!openStudentRead) return;
+    if (openStudentId) {
+      const foundStudent = students.find(s => s.id === openStudentId);
       if (foundStudent) {
         setCurrentStudent(foundStudent);
         if (!selectedStudent || selectedStudent.id !== foundStudent.id) {
@@ -78,7 +93,7 @@ export default function StudentProfileView() {
     } else if (!loading) { // If no studentId in URL and not loading
       setCurrentStudent(null);
     }
-  }, [studentIdFromParams, students, loading, selectedStudent, setSelectedStudent]);
+  }, [openStudentRead, openStudentId, students, loading, selectedStudent, setSelectedStudent]);
 
   const studentSessions = React.useMemo(() => {
     if (!currentStudent) return [];
@@ -86,7 +101,7 @@ export default function StudentProfileView() {
   }, [currentStudent, sessions]);
 
 
-  if (loading && !currentStudent) { 
+  if ((loading || !openStudentRead) && !currentStudent) { 
     return <StudentProfileSkeleton />;
   }
 
@@ -95,14 +110,13 @@ export default function StudentProfileView() {
   }
 
   if (!currentStudent && !loading) {
-    const studentIdDisplay = studentIdFromParams || 'unknown';
     return (
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Info className="text-destructive"/>Student Not Found</CardTitle>
         </CardHeader>
         <CardContent>
-          <p>The student with ID &ldquo;{studentIdDisplay}&rdquo; could not be found. They may have been deleted or the ID is incorrect.</p>
+          <p>{openStudentId ? 'This student could not be found. They may have been deleted.' : 'No student is open. Choose one from your students.'}</p>
           <Button onClick={() => router.push('/student-profile')} className="mt-4">Go to Student Selection</Button>
         </CardContent>
       </Card>
@@ -260,7 +274,7 @@ export default function StudentProfileView() {
             {/* This student's charts, data summary and attendance, with the Progress Report from there. */}
             {!currentStudent.isArchived && (
               <Button asChild size="sm" className="w-full sm:w-auto">
-                <Link href={`/analysis-report?studentId=${currentStudent.id}`}>
+                <Link {...studentReportLink(currentStudent.id)}>
                   <BarChart2 className="mr-2 h-4 w-4" /> View Report
                 </Link>
               </Button>
@@ -361,7 +375,7 @@ export default function StudentProfileView() {
                       <Trash2 className="mr-2 h-4 w-4 text-destructive" /> Remove
                     </Button>
                     {!goal.isArchived && (
-                      <Link href={`/data-entry?studentId=${currentStudent.id}&goalId=${goal.id}`}
+                      <Link {...dataEntryLink(currentStudent.id, goal.id)}
                             className="inline-flex items-center text-sm text-primary hover:underline sm:ml-auto">
                         <CheckSquare className="mr-2 h-4 w-4" /> Enter/View Progress Data
                       </Link>

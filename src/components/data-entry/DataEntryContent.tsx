@@ -38,6 +38,7 @@ import SelectionModal from '@/components/modals/selection-modal';
 import { hasAccessPin } from '@/lib/access-pin';
 import { getStudentGroups } from '@/lib/student-groups';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { takeDataEntryRequest } from '@/lib/student-nav';
 
 // The Data Entry page: the session's date and times, a card per student to record data on, and the save bar.
 // Parts live in their own files: the session times (use-session-times), the layout (use-data-entry-layout),
@@ -614,11 +615,15 @@ export default function DataEntryContent() {
     router.replace('/data-entry', { scroll: false });
   }, [groupFromLink, activeStudents.length, statesBuilt, uid, loadGroup, toast, router]);
 
+  // A student's goal opened from their profile (src/lib/student-nav.ts keeps the request on the device, not in
+  // the address); an old link with ?studentId=&goalId= still works and is then taken out of the address.
   const studentLinkHandled = useRef(false);
   useEffect(() => {
-    if (!studentFromLink || studentLinkHandled.current || activeStudents.length === 0 || !statesBuilt || isStudentAccessLocked) return;
+    if (studentLinkHandled.current || activeStudents.length === 0 || !statesBuilt || isStudentAccessLocked) return;
+    const request = studentFromLink ? { studentId: studentFromLink, goalId: goalFromLink ?? undefined } : takeDataEntryRequest();
+    if (!request) return;
     studentLinkHandled.current = true;
-    const targetStudent = activeStudents.find(s => s.id === studentFromLink);
+    const targetStudent = activeStudents.find(s => s.id === request.studentId);
     if (targetStudent) {
       let slotIndex = selectedStudentIds.indexOf(targetStudent.id);
       if (slotIndex === -1) {
@@ -626,15 +631,15 @@ export default function DataEntryContent() {
         setSelectedStudentIds(prev => (prev.includes(targetStudent.id) ? prev : [...prev, targetStudent.id]));
       }
       setFocusedStudentSlotIndex(slotIndex);
-      if (goalFromLink) {
+      if (request.goalId) {
         const activeGoals = (targetStudent.goals || []).filter(g => !g.isArchived);
-        const goalIndex = activeGoals.findIndex(g => g.id === goalFromLink);
+        const goalIndex = activeGoals.findIndex(g => g.id === request.goalId);
         if (goalIndex !== -1) {
           setFocusedGoalIndexByStudentId(prev => ({ ...prev, [targetStudent.id]: goalIndex }));
         }
       }
     }
-    router.replace('/data-entry', { scroll: false });
+    if (studentFromLink) router.replace('/data-entry', { scroll: false });
   }, [studentFromLink, goalFromLink, activeStudents, statesBuilt, isStudentAccessLocked, selectedStudentIds, setSelectedStudentIds, setFocusedStudentSlotIndex, setFocusedGoalIndexByStudentId, router]);
 
   // Editing the student (name, goals) from Data Entry is also covered by the Student Access Lock.

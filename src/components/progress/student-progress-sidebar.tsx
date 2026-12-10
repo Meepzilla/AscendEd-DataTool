@@ -10,7 +10,8 @@ import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { TrendingUp, ListChecks, BarChart2 } from 'lucide-react';
-import { compareSessionsOldestFirst, formatGoalTarget, studentProfilePath } from '@/lib/helpers';
+import { compareSessionsOldestFirst, formatGoalTarget } from '@/lib/helpers';
+import { studentProfileLink, studentReportLink } from '@/lib/student-nav';
 import { gasProgress } from '@/lib/gas';
 
 /**
@@ -159,13 +160,13 @@ export default function StudentProgressSidebar({ student, studentSessions }: {st
           </p>
       )}
 
-      <Link href={`/analysis-report?studentId=${student.id}`} passHref>
+      <Link {...studentReportLink(student.id)} passHref>
         <Button variant="outline" size="sm" className="w-full border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
           <BarChart2 className="mr-2 h-4 w-4" />
           View Full Analysis
         </Button>
       </Link>
-      <Link href={studentProfilePath(student.id)} passHref>
+      <Link {...studentProfileLink(student.id)} passHref>
         <Button variant="outline" size="sm" className="w-full border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
           <ListChecks className="mr-2 h-4 w-4" />
           Manage Goals
