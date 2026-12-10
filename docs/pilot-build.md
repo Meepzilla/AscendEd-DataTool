@@ -11,33 +11,40 @@ separate Cloudflare Worker, `ascended-pilot`, that changes only when a pilot ver
 
 ## Publish a pilot version
 
-Run these on a computer with Node.js and a Cloudflare account that can deploy Workers.
+1. Tag the approved commit, named after the version shown in Settings and the changelog (`pilot-v4.8.2` for
+   4.8.2). Either way works:
 
-1. Tag the approved commit (use the version shown in Settings and the changelog):
+   - **On GitHub (a phone is fine):** Releases → Draft a new release → Choose a tag, type `pilot-v4.8.2` and
+     choose "Create new tag", target **master**. Title it "Pilot 4.8.2", tick "Set as a pre-release", and
+     publish.
+   - **With git:**
+
+     ```sh
+     git checkout master && git pull
+     git tag -a pilot-v4.8.2 -m "Pilot build 4.8.2"
+     git push origin pilot-v4.8.2
+     ```
+
+2. Build and deploy that tag, on a computer with Node.js and a Cloudflare account that can deploy Workers:
 
    ```sh
-   git checkout master && git pull
-   git tag pilot-v4.8.0
-   git push origin pilot-v4.8.0
-   ```
-
-2. Build and deploy that tag:
-
-   ```sh
-   git checkout pilot-v4.8.0
+   git clone https://github.com/Meepzilla/AscendEd-DataTool.git   # or, in an existing copy: git fetch --tags
+   cd AscendEd-DataTool
+   git checkout pilot-v4.8.2
    npm ci
    npm run build:static
    npx wrangler@4 deploy --config wrangler.pilot.jsonc
    ```
 
-   The first deploy creates the Worker and prints its address
-   (`https://ascended-pilot.<your-account>.workers.dev`). Give that address to the district.
+   The first `wrangler` run asks you to log in to Cloudflare in a browser. The first deploy creates the Worker
+   and prints its address (`https://ascended-pilot.<your-account>.workers.dev`). Give that address to the
+   district.
 
 3. On the pilot iPad, open the pilot address in Safari, then Share → Add to Home Screen.
 
 ## Changing the pilot version
 
-Only with the district's approval: tag the new commit (`pilot-v4.9.0`), repeat step 2, and record the change.
+Only with the district's approval: tag the new commit (`pilot-v4.9.0`) as in step 1, repeat step 2, and record the change.
 The installed app then offers the update; it does not reload on its own in the middle of a session.
 
 ## Ending the pilot
