@@ -1,6 +1,8 @@
 // Cloudflare hosting for the installable web app: publishes the static build (npm run build:static) in out/.
 // worker/index.js runs first on every request: it redirects plain HTTP to HTTPS and otherwise hands the request
 // to the static files, served as they are with the headers in public/_headers.
+// previews: {} is required for Cloudflare Workers Builds preview deploys (npx wrangler preview). Without it the
+// preview deploy fails. Preview builds must also use npm run build:static, set in the Cloudflare Builds settings.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ascended-datatool",
