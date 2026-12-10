@@ -61,24 +61,39 @@ describe('readXlsx', () => {
   }, 30000);
 
   it('rejects a workbook by the sizes its zip declares, before unpacking anything', () => {
-    // A tiny workbook whose zip directory claims the shared strings unpack to about 4 GB. Unpacking would allocate a
-    // buffer that size, so the cap has to be applied to the declared sizes first.
+    // A workbook whose zip directory claims the shared strings unpack to over 100 MB, though they don't. Unpacking
+    // allocates a buffer of the declared size, so the cap has to be applied to the declared sizes first.
+    // The claim stays within 1,000 times the compressed size: deflate can't expand further (about 1,032 times),
+    // and fflate 0.8.4 and later reject a larger claim as damaged before the app's own check sees it. So the shared
+    // strings are text that barely compresses, enough of it that 1,000 times its compressed size is over 100 MB.
+    let seed = 0x5eed;
+    const letters = Array.from({ length: 200_000 }, () => {
+      // mulberry32: well-mixed bits, so the text doesn't repeat.
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[((t ^ (t >>> 14)) >>> 0) % 64];
+    }).join('');
     const xlsx = zipSync({
       'xl/workbook.xml': strToU8('<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S1" sheetId="1" r:id="rId1"/></sheets></workbook>'),
-      'xl/sharedStrings.xml': strToU8('<sst><si><t>Test Student Ada</t></si></sst>'),
+      'xl/sharedStrings.xml': strToU8(`<sst><si><t>${letters}</t></si></sst>`),
       'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'),
     }, { level: 6 });
     const view = new DataView(xlsx.buffer, xlsx.byteOffset, xlsx.byteLength);
     const name = strToU8('xl/sharedStrings.xml');
+    const named = (at: number) => name.every((b, k) => xlsx[at + k] === b);
     let patched = 0;
     for (let i = 0; i + 46 <= xlsx.length; i++) {
-      // A central directory entry: its signature, then the uncompressed size at offset 24 and the name at 46.
-      if (view.getUint32(i, true) !== 0x02014b50) continue;
-      const nameLength = view.getUint16(i + 28, true);
-      if (nameLength === name.length && name.every((b, k) => xlsx[i + 46 + k] === b)) {
-        view.setUint32(i + 24, 0xfffffff0, true);
-        patched++;
-      }
+      // A central directory entry: its signature, the compressed size at offset 20, the uncompressed size at 24
+      // and the name at 46. The local header before the data says the same (sizes at 18 and 22, name at 30).
+      if (view.getUint32(i, true) !== 0x02014b50 || view.getUint16(i + 28, true) !== name.length || !named(i + 46)) continue;
+      const declared = view.getUint32(i + 20, true) * 1000;
+      expect(declared).toBeGreaterThan(100 * 1024 * 1024);
+      view.setUint32(i + 24, declared, true);
+      const local = view.getUint32(i + 42, true);
+      expect(view.getUint32(local, true)).toBe(0x04034b50);
+      view.setUint32(local + 22, declared, true);
+      patched++;
     }
     expect(patched).toBe(1);
     expect(() => readXlsx(xlsx)).toThrow(/expands to more than 100 MB/);
