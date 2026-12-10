@@ -29,10 +29,93 @@ const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: str
   try { return String.fromCodePoint(code); } catch { return '\uFFFD'; }
 });
 
+// Elements are found by scanning forward with indexOf, never with patterns such as /<row\b([^>]*)>([\s\S]*?)<\/row>/g.
+// A pattern like that, given an opening tag with no closing tag, scans to the end of the text and then tries again
+// from the next opening tag, so a sheet of unclosed tags (a few KB once zipped) took time growing with the square
+// of their number and froze the page. The scans below read each part of the text once: when a tag's ">" or an
+// element's closing tag is missing, no later one can be complete either, so the search stops there.
+
+/** A letter, digit or underscore: a character that continues a tag name (what \b checks after one). */
+const isWordChar = (code: number) => (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+
+/** Where the next <name tag starts (not <names, <name_x…) at or after `from`, and where its name ends; null if none. */
+function nextTag(xml: string, name: string, from: number): { start: number; afterName: number } | null {
+  const open = `<${name}`;
+  for (let at = xml.indexOf(open, from); at !== -1; at = xml.indexOf(open, at + open.length)) {
+    const afterName = at + open.length;
+    if (afterName >= xml.length || !isWordChar(xml.charCodeAt(afterName))) return { start: at, afterName };
+  }
+  return null;
+}
+
+/** The attributes (the text between the name and ">") of each <name …> tag, in order: like /<name\b([^>]*)>/g. */
+function* openTags(xml: string, name: string): Generator<string> {
+  for (let tag = nextTag(xml, name, 0); tag; ) {
+    const tagEnd = xml.indexOf('>', tag.afterName);
+    if (tagEnd === -1) return;
+    yield xml.slice(tag.afterName, tagEnd);
+    tag = nextTag(xml, name, tagEnd + 1);
+  }
+}
+
+interface XmlElement { attrs: string; body: string; selfClosing: boolean }
+
+/**
+ * Each <name …>…</name> element (or self-closing <name … />), in order, with its attributes and its body. An opening
+ * tag with no closing tag after it is skipped; self-closing ones after it are still read.
+ */
+function* elements(xml: string, name: string): Generator<XmlElement> {
+  const close = `</${name}>`;
+  // Once a closing tag is found missing, none comes later either: it isn't searched for again, which is what keeps
+  // a run of unclosed tags from rescanning the rest of the text once each.
+  let closeMissing = false;
+  for (let tag = nextTag(xml, name, 0); tag; ) {
+    const tagEnd = xml.indexOf('>', tag.afterName);
+    if (tagEnd === -1) return;
+    if (tagEnd > tag.afterName && xml.charCodeAt(tagEnd - 1) === 47 /* "/" */) {
+      yield { attrs: xml.slice(tag.afterName, tagEnd - 1), body: '', selfClosing: true };
+      tag = nextTag(xml, name, tagEnd + 1);
+      continue;
+    }
+    const end = closeMissing ? -1 : xml.indexOf(close, tagEnd + 1);
+    if (end === -1) {
+      closeMissing = true;
+      tag = nextTag(xml, name, tagEnd + 1);
+      continue;
+    }
+    yield { attrs: xml.slice(tag.afterName, tagEnd), body: xml.slice(tagEnd + 1, end), selfClosing: false };
+    tag = nextTag(xml, name, end + close.length);
+  }
+}
+
+/** The body of the first <name>…</name> element that has one, or undefined. */
+function firstBody(xml: string, name: string): string | undefined {
+  for (const element of elements(xml, name)) if (!element.selfClosing) return element.body;
+  return undefined;
+}
+
+/** The text with every <name…</name> element taken out (like /<name\b[\s\S]*?<\/name>/g replaced by ''). */
+function withoutElements(xml: string, name: string): string {
+  const close = `</${name}>`;
+  let out = '';
+  let kept = 0;
+  for (let tag = nextTag(xml, name, 0); tag; ) {
+    const end = xml.indexOf(close, tag.afterName);
+    if (end === -1) break;
+    out += xml.slice(kept, tag.start);
+    kept = end + close.length;
+    tag = nextTag(xml, name, kept);
+  }
+  return out + xml.slice(kept);
+}
+
 /** All the text in an element, joining rich-text runs (<r><t>…</t></r>) and leaving out phonetic hints (<rPh>). */
-const textOf = (xml: string) => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(m => decode(m[1])).join('');
+const textOf = (xml: string) => [...elements(withoutElements(xml, 'rPh'), 't')].map(t => decode(t.body)).join('');
 
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+
+/** Excel's own limit on a number format code. A longer one in a file is read only this far. */
+const MAX_FORMAT_CODE_LENGTH = 255;
 
 // Built-in number formats that show a date (ECMA-376 18.8.30).
 const BUILT_IN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
@@ -42,10 +125,13 @@ function dateStyles(stylesXml: string | undefined): Set<number> {
   const result = new Set<number>();
   if (!stylesXml) return result;
   const custom = new Map<number, string>();
-  for (const m of stylesXml.matchAll(/<numFmt\b[^>]*>/g)) custom.set(Number(attr(m[0], 'numFmtId')), decode(attr(m[0], 'formatCode') ?? ''));
-  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stylesXml)?.[1] ?? '';
-  [...xfs.matchAll(/<xf\b[^>]*>/g)].forEach((m, index) => {
-    const id = Number(attr(m[0], 'numFmtId') ?? 0);
+  for (const tag of openTags(stylesXml, 'numFmt')) {
+    // Capped, because the bracket pattern below rescans an unclosed "[" run from each of its positions.
+    custom.set(Number(attr(tag, 'numFmtId')), decode(attr(tag, 'formatCode') ?? '').slice(0, MAX_FORMAT_CODE_LENGTH));
+  }
+  const xfs = firstBody(stylesXml, 'cellXfs') ?? '';
+  [...openTags(xfs, 'xf')].forEach((tag, index) => {
+    const id = Number(attr(tag, 'numFmtId') ?? 0);
     // A custom format is a date if it has day, month or year codes outside quoted text and [colour] brackets.
     const code = (custom.get(id) ?? '').replace(/"[^"]*"|\[[^\]]*\]/g, '');
     if (BUILT_IN_DATE_FORMATS.has(id) || /[dy]|m{3,}/i.test(code)) result.add(index);
@@ -71,7 +157,14 @@ export function serialToDate(serial: number, date1904 = false): string {
 }
 
 /** Column letters ("A", "AB") as a 0-based index. */
-const columnIndex = (ref: string) => [...ref.replace(/\d+$/, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+const columnIndex = (ref: string) => {
+  // The row digits are trimmed off the end with a loop: /\d+$/ rescans a long digit run from each of its positions.
+  let end = ref.length;
+  while (end > 0 && ref.charCodeAt(end - 1) >= 48 && ref.charCodeAt(end - 1) <= 57) end--;
+  let n = 0;
+  for (let i = 0; i < end; i++) n = n * 26 + ref.charCodeAt(i) - 64;
+  return n - 1;
+};
 
 /** The rows of the workbook's first worksheet. Throws if the file isn't a workbook. */
 export function readXlsx(data: Uint8Array): CellValue[][] {
@@ -107,33 +200,32 @@ export function readXlsx(data: Uint8Array): CellValue[][] {
   if (!workbook) throw new Error('This file isn\'t an Excel workbook (.xlsx).');
 
   // The first sheet in the workbook's order, found through its relationship id.
-  const firstSheet = /<sheet\b[^>]*>/.exec(workbook)?.[0] ?? '';
+  const firstSheet = openTags(workbook, 'sheet').next().value ?? '';
   const relId = attr(firstSheet, 'r:id');
   const rels = read('xl/_rels/workbook.xml.rels') ?? '';
-  const target = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map(m => m[0]).find(r => attr(r, 'Id') === relId);
+  const target = [...openTags(rels, 'Relationship')].find(r => attr(r, 'Id') === relId);
   const targetPath = (target && attr(target, 'Target')) || 'worksheets/sheet1.xml';
   const sheetPath = targetPath.startsWith('/') ? targetPath.slice(1) : `xl/${targetPath.replace(/^(\.\.\/)+xl\//, '')}`;
   const sheet = read(sheetPath);
   if (!sheet) throw new Error('The workbook has no worksheet to read.');
 
-  const date1904 = /<workbookPr\b[^>]*\bdate1904="(1|true)"/.test(workbook);
-  const shared = [...(read('xl/sharedStrings.xml') ?? '').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m => textOf(m[1]));
+  const date1904 = [...openTags(workbook, 'workbookPr')].some(tag => /\bdate1904="(1|true)"/.test(tag));
+  const shared = [...elements(read('xl/sharedStrings.xml') ?? '', 'si')].map(si => textOf(si.body));
   const dates = dateStyles(read('xl/styles.xml'));
 
   const rows: CellValue[][] = [];
-  for (const rowMatch of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
-    const rowNumber = Number(attr(rowMatch[1], 'r')) || rows.length + 1;
+  for (const rowElement of elements(sheet, 'row')) {
+    const rowNumber = Number(attr(rowElement.attrs, 'r')) || rows.length + 1;
     // A row number from the file is used as an array index below; one past the cap is skipped rather
     // than forcing an array that size to exist.
     if (rowNumber < 1 || rowNumber > MAX_XLSX_ROWS) continue;
     const row: CellValue[] = [];
-    for (const cell of rowMatch[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const [, attrs, body = ''] = cell;
+    for (const { attrs, body } of elements(rowElement.body, 'c')) {
       const ref = attr(attrs, 'r');
       const col = ref ? columnIndex(ref) : row.length;
       if (col < 0 || col >= MAX_XLSX_COLUMNS) continue;
       const type = attr(attrs, 't');
-      const raw = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
+      const raw = firstBody(body, 'v');
       let value: CellValue = null;
       if (type === 'inlineStr') value = textOf(body);
       else if (raw === undefined) value = null;

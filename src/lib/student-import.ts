@@ -108,9 +108,19 @@ export function parseDate(value: CellValue): string | undefined {
   return month >= 0 && isRealDate(year, month + 1, day) ? `${year}-${pad(month + 1)}-${pad(day)}` : undefined;
 }
 
+/**
+ * The most of one piece of imported text (a goal, a service description, a PDF line) that the wording heuristics
+ * read. Many of them search with unanchored patterns (/\d+\s+…/) whose time grows with the square of a run of
+ * digits or spaces, so a cell or PDF line holding a long run would freeze the page while it imports. The longest
+ * goal in the built-in goal bank is under 500 characters, so this leaves ample room for any real text. Only the
+ * reading is limited: the goal itself is kept in full.
+ */
+export const MAX_TEXT_READ = 2_000;
+const readable = (text: string) => (text.length > MAX_TEXT_READ ? text.slice(0, MAX_TEXT_READ) : text);
+
 /** The first "N min/week|month|year" in a service description ("120 min/month Related + 240 min/year …"). */
 export function parseService(value: CellValue): Pick<StudentIep, 'serviceMinutes' | 'servicePer'> {
-  const m = /(\d+)\s*(?:min(?:ute)?s?)\.?\s*(?:\/|per|a|each)\s*(week|wk|month|mo|year|yr)/i.exec(String(value ?? ''));
+  const m = /(\d+)\s*(?:min(?:ute)?s?)\.?\s*(?:\/|per|a|each)\s*(week|wk|month|mo|year|yr)/i.exec(readable(String(value ?? '')));
   if (!m) return {};
   const unit = m[2].toLowerCase();
   const per: ServicePer = unit.startsWith('w') ? 'week' : unit.startsWith('m') ? 'month' : 'year';
@@ -170,8 +180,10 @@ export function goalTargetDate(text: string): string | undefined {
 
 /** One goal per " | " (or line) in a goal cell, without labels such as "Goal 2:" or "Speech:" (kept as the area). */
 export function splitGoals(cell: CellValue): { area?: string; text: string }[] {
+  // Split on the bar alone, not /\s*\|\s*/: that pattern rescans a run of spaces from each of its positions, which
+  // takes time growing with the square of the run. The spaces around a bar are trimmed off each part below.
   return String(cell ?? '')
-    .split(/\s*\|\s*|\r?\n+/)
+    .split(/\||\r?\n+/)
     .map(part => part.trim())
     .filter(Boolean)
     .map(part => {
@@ -188,8 +200,11 @@ const has = (text: string, ...patterns: RegExp[]) => patterns.some(p => p.test(t
 const FUNCTION_WORDS = /\b(request|reject|protest|comment|greet|socializ|share info|information exchange|info exchange|ask|answer|direct attention|regulat)/g;
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-/** Lower case, with numbers written as words as digits ("at least two functions" → "at least 2 functions"). */
-const forMatching = (text: string) => text.toLowerCase()
+/**
+ * Lower case, with numbers written as words as digits ("at least two functions" → "at least 2 functions"), and at
+ * most MAX_TEXT_READ characters long: every wording heuristic for goals reads this.
+ */
+const forMatching = (text: string) => readable(text).toLowerCase()
   .replace(new RegExp(`\\b(${NUMBER_WORDS.join('|')})\\b(?=\\s+(?:different|new|times?|functions|instances|opportunities|trials)\\b)`, 'g'), w => String(NUMBER_WORDS.indexOf(w)));
 
 /** How many communicative functions a goal asks for ("at least 4 functions", "2 different functions", "3 purposes", "3 intents"). */
@@ -491,9 +506,11 @@ export function iepGlanceRows(pages: string[][]): CellValue[][] {
   const entries: Entry[] = [];
   let current: Entry | null = null;
   let inGoals = false;
-  // A field's value runs up to the next label on the same line ("Name: … Eligibility: …").
+  // A field's value runs up to the next label on the same line ("Name: … Eligibility: …"). The lookahead for that
+  // label scans to the end of the line after every label-like word, so only the first MAX_TEXT_READ characters of
+  // a line are read: a form's line is far shorter, and a longer one would otherwise freeze the page.
   const field = (line: string, label: RegExp) => {
-    const m = new RegExp(`(?:${label.source})\\s*:?\\s*(.*?)(?=\\s+(?:eligibility|iep start date|iep end date|annual review|re-?evaluation|triennial|case manager|grade|school|dob|date of birth)\\b.*:|$)`, 'i').exec(line);
+    const m = new RegExp(`(?:${label.source})\\s*:?\\s*(.*?)(?=\\s+(?:eligibility|iep start date|iep end date|annual review|re-?evaluation|triennial|case manager|grade|school|dob|date of birth)\\b.*:|$)`, 'i').exec(readable(line));
     return m ? m[1].trim() : null;
   };
 
