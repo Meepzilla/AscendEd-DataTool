@@ -9,6 +9,17 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.8.1",
+    date: "2026-12-10",
+    title: "Student IDs Out of Web Addresses, Bigger Calendar Days on Touch Screens",
+    summary: "Student pages open at plain addresses with no student id in them, calendar days are easier to tap, and imports leave out GAS levels outside -2 to +2.",
+    changes: [
+      { category: "improved", summary: "No Student IDs in Web Addresses", detail: "A student's profile, Reports, the Progress Report and Data Entry opened from a profile now use plain addresses (such as /student-profile/view) instead of putting the student's id, and a goal's id, in the address. Addresses can end up in browser history, bookmarks and server logs; the student is now handed over on the device instead. While passcode protection is on, the open student is kept in memory only, like Reports' remembered student. Reloading a profile keeps the same student. Old links and bookmarks with an id still open that student, and the id is then taken out of the address." },
+      { category: "improved", summary: "Bigger Calendar Days on Touch Screens", detail: "On a touch screen (iPad, phone), the days and the month arrows in date pickers are 44 points, Apple's minimum size for something you tap. With a mouse they keep the compact size." },
+      { category: "fixed", summary: "GAS Levels Outside the Scale Left Out of Imports", detail: "Importing sessions from a CSV file or restoring a backup now leaves out a GAS level that isn't -2, -1, 0, +1 or +2, instead of storing it. Reports already ignored such a level, but it was kept and exported again. A restore lists what it left out." },
+    ],
+  },
+  {
     version: "4.8.0",
     date: "2026-12-03",
     title: "Notes Tab in Reports",

@@ -6,6 +6,7 @@ import { knownGoalType } from './legacy-goal-types';
 import { parseDate } from './student-import';
 import { missedReasonFromCsv } from './attendance';
 import { parseServiceMinutesByType } from './session-csv';
+import { withoutInvalidGasLevel } from './gas';
 
 // Adding sessions imported from a CSV file (Reports → Import) to the ones on this device.
 
@@ -128,7 +129,8 @@ export function parseSessionCsvRows(rows: Record<string, any>[]): ImportedSessio
         goalName: row['Goal Name'] || '',
         goalType,
         ...(dataCaptureType ? { dataCaptureType } : {}),
-        data: goalData,
+        // A GAS level outside -2 to +2 is left out: Data Entry only records the five levels.
+        data: withoutInvalidGasLevel(goalData).data,
       };
 
       // Avoid duplicating goals if they appear in multiple rows for the same session.

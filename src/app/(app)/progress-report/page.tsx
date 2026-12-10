@@ -1,7 +1,8 @@
 'use client';
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { defaultReportStudent, rememberReportStudent } from '@/lib/report-filters';
+import { onOpenStudentReport, openStudentReport } from '@/lib/student-nav';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -61,22 +62,21 @@ function ProgressReportPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const activeStudents = useMemo(() => students.filter(s => !s.isArchived), [students]);
-  // Without a student in the address: the one chosen last time on this device (shared with Reports), else the
-  // first. Read after the page has loaded, so the first paint matches the static page.
+  // The student is not kept in the address (src/lib/student-nav.ts): it is the report student remembered on
+  // this device (shared with Reports), else the first. Read after the page has loaded, so the first paint
+  // matches the static page. An old link with ?studentId= still opens that student; the id is then taken out.
   const queryStudentId = searchParams.get('studentId');
   const [rememberedId, setRememberedId] = useState<string | undefined>();
-  useEffect(() => { setRememberedId(defaultReportStudent(activeStudents.map(s => s.id))); }, [activeStudents]);
+  const rereadStudent = useCallback(() => setRememberedId(defaultReportStudent(activeStudents.map(s => s.id))), [activeStudents]);
+  useEffect(() => { rereadStudent(); return onOpenStudentReport(rereadStudent); }, [rereadStudent]);
   const validQueryStudentId = queryStudentId && activeStudents.some(s => s.id === queryStudentId) ? queryStudentId : undefined;
   const studentId = validQueryStudentId ?? rememberedId ?? activeStudents[0]?.id;
   useEffect(() => {
-    if (loading) return;
-    if (queryStudentId && !activeStudents.some(s => s.id === queryStudentId)) {
-      const fallbackId = defaultReportStudent(activeStudents.map(s => s.id));
-      router.replace(fallbackId ? `/progress-report?studentId=${fallbackId}` : '/progress-report', { scroll: false });
-      return;
-    }
+    if (loading || !queryStudentId) return;
     if (validQueryStudentId) rememberReportStudent(validQueryStudentId);
-  }, [loading, queryStudentId, validQueryStudentId, activeStudents, router]);
+    rereadStudent();
+    router.replace('/progress-report', { scroll: false });
+  }, [loading, queryStudentId, validQueryStudentId, rereadStudent, router]);
   const student = students.find(s => s.id === studentId);
   const activeGoals = useMemo(() => student?.goals.filter(g => !g.isArchived) ?? [], [student]);
 
@@ -210,7 +210,7 @@ function ProgressReportPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild>
-                <Link href={studentId ? `/analysis-report?studentId=${studentId}` : '/analysis-report'}><ArrowLeft className="mr-2 h-4 w-4" />Reports</Link>
+                <Link href="/analysis-report"><ArrowLeft className="mr-2 h-4 w-4" />Reports</Link>
               </Button>
               <Button size="sm" onClick={print} disabled={!student || goals.length === 0}>
                 <Printer className="mr-2 h-4 w-4" />Print or Save PDF
@@ -222,7 +222,7 @@ function ProgressReportPage() {
           <div className="grid gap-4 md:grid-cols-4">
             <div className="space-y-1">
               <Label htmlFor="report-student">Student</Label>
-              <Select value={studentId} onValueChange={v => router.replace(`/progress-report?studentId=${v}`, { scroll: false })}>
+              <Select value={studentId} onValueChange={openStudentReport}>
                 <SelectTrigger id="report-student"><SelectValue placeholder="Select student" /></SelectTrigger>
                 <SelectContent>
                   {activeStudents.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}

@@ -15,7 +15,7 @@ import { StudentSchema } from '@/lib/schemas';
 import { usePathname, useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
-import { studentProfilePath } from '@/lib/helpers';
+import { openStudentProfile, STUDENT_PROFILE_PATH } from '@/lib/student-nav';
 
 type AddStudentFormData = z.infer<typeof StudentSchema>;
 
@@ -53,15 +53,15 @@ export default function AddStudentModal() {
       closeAddStudentModal();
       // Next: their goals. From the dashboard or Students, go to the new profile; elsewhere (Data Entry in the
       // middle of a session) leave the page as it is and offer the way there.
-      const profile = studentProfilePath(newStudent.id);
+      const goToProfile = () => { openStudentProfile(newStudent.id); router.push(STUDENT_PROFILE_PATH); };
       if (pathname?.startsWith('/dashboard') || pathname === '/student-profile' || pathname === '/student-profile/') {
         toast({ title: `${newStudent.name} added`, description: 'Next, give them goals with Assign / Create Goal.' });
-        router.push(profile);
+        goToProfile();
       } else {
         toast({
           title: `${newStudent.name} added`,
           description: 'Give them goals on their profile.',
-          action: <ToastAction altText={`Add goals for ${newStudent.name}`} onClick={() => router.push(profile)}>Add goals</ToastAction>,
+          action: <ToastAction altText={`Add goals for ${newStudent.name}`} onClick={goToProfile}>Add goals</ToastAction>,
         });
       }
     }

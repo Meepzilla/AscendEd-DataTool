@@ -7,7 +7,8 @@ import CollapsibleCard from './CollapsibleCard';
 import ScrollingList, { VISIBLE_ROWS } from './ScrollingList';
 import { useStudentData } from '@/hooks/use-student-data';
 import { DUE_SOON_DAYS, dueSoon } from '@/lib/dashboard';
-import { formatDateOnly, plural, studentProfilePath } from '@/lib/helpers';
+import { formatDateOnly, plural } from '@/lib/helpers';
+import { studentProfileLink } from '@/lib/student-nav';
 import { DueBadge } from '@/components/student-profile/StudentOverviewCard';
 
 // The dashboard's Due Soon: annual reviews and re-evaluations that are overdue or coming up, from the IEP dates
@@ -35,7 +36,7 @@ export default function DueSoonCard() {
           <ScrollingList count={items.length} label="IEP reviews overdue or due soon">
             {items.map(item => (
               <li key={`${item.studentId}-${item.kind}`}>
-                <Link href={studentProfilePath(item.studentId)} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm">
+                <Link {...studentProfileLink(item.studentId)} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm">
                   <span className="min-w-0">
                     <span className="font-medium">{item.studentName}</span>
                     <span className="block text-xs text-muted-foreground">{item.kind}, {formatDateOnly(item.date)}</span>
