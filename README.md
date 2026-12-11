@@ -63,6 +63,16 @@ The menu bar can sit at the top or the bottom of the screen (Settings → Interf
 
 In the app, a **Getting Started** checklist on the Dashboard walks a new user through the five steps (add a student, give them goals, record a session, see their progress, back up), ticking each off as it's done (Help can bring it back after it is hidden). The **Help** page (Alt + H) explains each feature, with a screenshot of the Data Entry card for every goal type, and **What's New** (the account menu, or Alt + 6) lists what changed. Keyboard shortcut hints are hidden on touch screens until a hardware keyboard is used.
 
+## Accessibility
+
+AscendEd is built to WCAG 2.1 AA.
+
+- Screen readers: controls are named for screen readers, including icon-only buttons, dropdowns and the Data Entry counters, progress bars report their value, and every page carries its own title and main heading. A Skip to Main Content link appears on the first Tab press.
+- Keyboard: every screen works from the keyboard, including scrolling tables with the arrow keys, and Data Entry runs on single-key shortcuts. Settings → Interface can turn the single-key shortcuts off for speech input or switch users, keeping the Alt and Ctrl/Cmd shortcuts.
+- Touch: buttons and controls are at least 44 px.
+- Vision: all four themes meet WCAG AA text contrast (4.5:1 or better).
+- Motion: animations respect the device's reduced-motion setting.
+
 ## Tech stack
 
 - [Next.js 15](https://nextjs.org/) (App Router) with a static export, plus [React 19](https://react.dev/) and [TypeScript](https://www.typescriptlang.org/)
