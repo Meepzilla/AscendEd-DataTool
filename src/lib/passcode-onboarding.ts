@@ -17,7 +17,8 @@ export const PASSCODE_DECISION_KEY = 'ascended_passcode_decision_v1';
 /** Keys holding student data (same shape as the sensitive keys in secure-store). */
 const STUDENT_DATA_KEYS = /^ascended_(students_v2|sessions_v2|data_entry_draft_v1)_/;
 /** The encrypted form of a stored value (see secure-store). */
-const ENCRYPTED_PREFIX = 'enc1:';
+/** Encrypted student data, in the earlier form (`enc1:`) or bound to its place in storage (`enc2:`). */
+const ENCRYPTED_PREFIXES = ['enc1:', 'enc2:'];
 
 export type PasscodeDecisionChoice = 'passcode' | 'opted-out';
 
@@ -91,7 +92,7 @@ export function recordPasscodeDecision(choice: PasscodeDecisionChoice): Passcode
  */
 function valueHoldsData(value: string | null): boolean {
   if (!value || value === '[]' || value === '{}') return false;
-  if (value.startsWith(ENCRYPTED_PREFIX)) return true;
+  if (ENCRYPTED_PREFIXES.some(prefix => value.startsWith(prefix))) return true;
   try {
     const parsed: unknown = JSON.parse(value);
     if (Array.isArray(parsed)) return parsed.length > 0;

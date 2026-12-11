@@ -57,8 +57,8 @@ describe('an install whose lists moved to IndexedDB', () => {
   it('turning protection on before the lists are loaded encrypts every row, which still opens after unlocking', async () => {
     await store.enablePasscode('passcode1');
     const rows = await allRows();
-    expect(rows.students[0].v.startsWith('enc1:')).toBe(true);
-    expect(rows.sessions[0].v.startsWith('enc1:')).toBe(true);
+    expect(rows.students[0].v.startsWith('enc2:')).toBe(true);
+    expect(rows.sessions[0].v.startsWith('enc2:')).toBe(true);
     await load(rows);
     expect(await store.unlock('passcode1')).toBe(true);
     await dataStore.hydrateLists(keys);
@@ -69,11 +69,12 @@ describe('an install whose lists moved to IndexedDB', () => {
 
 it('rows left plaintext by the earlier bug are encrypted on the next unlock', async () => {
   await store.enablePasscode('passcode1');
+  await store.unsealForTests(); // set up by an earlier version, which could leave rows plaintext
   await load({ students: [{ k: 's1', v: '{"id":"s1","name":"Ava"}', o: 0 }] });
   storage.setItem(MIGRATION_FLAG_KEY, JSON.stringify({ [S]: true }));
   expect(await store.unlock('passcode1')).toBe(true);
   const [row] = await idb.getAllRecords('students');
-  expect(row.v.startsWith('enc1:')).toBe(true);
+  expect(row.v.startsWith('enc2:')).toBe(true);
   await dataStore.hydrateLists(keys);
   expect(store.getItem(S)).toContain('Ava');
 }, 30000);
@@ -82,6 +83,7 @@ describe('rows left plaintext, recovered with the recovery key', () => {
   async function enableWithRecoveryKey() {
     const recoveryKey = store.generateRecoveryKey();
     await store.enablePasscode('passcode1', 15, recoveryKey);
+    await store.unsealForTests(); // set up by an earlier version, which could leave rows plaintext
     await load({ students: [{ k: 's1', v: '{"id":"s1","name":"Ava"}', o: 0 }] });
     storage.setItem(MIGRATION_FLAG_KEY, JSON.stringify({ [S]: true }));
     return recoveryKey;
@@ -91,7 +93,7 @@ describe('rows left plaintext, recovered with the recovery key', () => {
     const recoveryKey = await enableWithRecoveryKey();
     expect(await store.unlockWithRecoveryKey(recoveryKey)).toBe(true);
     const [row] = await idb.getAllRecords('students');
-    expect(row.v.startsWith('enc1:')).toBe(true);
+    expect(row.v.startsWith('enc2:')).toBe(true);
     await dataStore.hydrateLists(keys);
     expect(store.getItem(S)).toContain('Ava');
   }, 30000);
@@ -101,7 +103,7 @@ describe('rows left plaintext, recovered with the recovery key', () => {
     const { quarantined } = await store.resetPasscodeWithRecoveryKey(recoveryKey, 'newpass99');
     expect(quarantined).toEqual([]);
     const [row] = await idb.getAllRecords('students');
-    expect(row.v.startsWith('enc1:')).toBe(true);
+    expect(row.v.startsWith('enc2:')).toBe(true);
     await dataStore.hydrateLists(keys);
     expect(store.getItem(S)).toContain('Ava');
     // The new passcode opens the sealed rows on a fresh start.
@@ -115,7 +117,7 @@ describe('turning protection off', () => {
     storage.setItem(S, JSON.stringify([{ id: 's1', name: 'Ava' }, { id: 's2', name: 'Ben' }]));
     await dataStore.hydrateLists(keys);
     await store.enablePasscode('passcode1');
-    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc1:')).toBe(true);
+    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc2:')).toBe(true);
   });
 
   it('when a write fails part way, protection stays on, every row still opens, and trying again works', async () => {
@@ -135,7 +137,7 @@ describe('turning protection off', () => {
 
     await store.disablePasscode('passcode1');
     expect(store.isPasscodeEnabled()).toBe(false);
-    expect((await idb.getAllRecords('students')).every(r => !r.v.startsWith('enc1:'))).toBe(true);
+    expect((await idb.getAllRecords('students')).every(r => !r.v.startsWith('enc2:'))).toBe(true);
   }, 30000);
 
   it('makes every row plaintext before the key is removed, so the lists open afterwards without it', async () => {
@@ -158,7 +160,7 @@ describe('turning protection off', () => {
     expect(store.isPasscodeEnabled()).toBe(true);
     // The intact row is still encrypted under a key that the stored configuration can still unwrap.
     const ben = (await idb.getAllRecords('students')).find(r => r.k === 's2')!;
-    expect(ben.v.startsWith('enc1:')).toBe(true);
+    expect(ben.v.startsWith('enc2:')).toBe(true);
   }, 30000);
 });
 

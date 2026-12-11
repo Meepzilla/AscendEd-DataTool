@@ -26,7 +26,7 @@ describe('passcode protection', () => {
     storage.setItem(S, '[{"name":"Ava"}]');
     storage.setItem('ascended_display_scale', '1');
     await store.enablePasscode('passcode1');
-    expect(storage.getItem(S)!.startsWith('enc1:')).toBe(true);
+    expect(storage.getItem(S)!.startsWith('enc2:')).toBe(true);
     // Encrypted text is random base64, which can contain any short run of letters and digits, but never a quote
     // or a space, so plaintext is looked for with its JSON quotes.
     expect(storage.getItem(S)).not.toContain('"Ava"');
@@ -45,7 +45,7 @@ describe('passcode protection', () => {
     const enabling = store.enablePasscode('passcode1');
     await later(5, () => { storage.setItem(S, 'v2'); storage.setItem(D, 'draft'); });
     await enabling;
-    expect(storage.getItem(D)!.startsWith('enc1:')).toBe(true);
+    expect(storage.getItem(D)!.startsWith('enc2:')).toBe(true);
     expect(store.getItem(S)).toBe('v2');
     await store.unlock('passcode1');
     expect([store.getItem(S), store.getItem(D)]).toEqual(['v2', 'draft']);
@@ -74,7 +74,7 @@ describe('passcode protection', () => {
     storage.setItem(A, '{"antecedents":["Asked to wait"],"behaviors":[],"consequences":[]}');
     await store.enablePasscode('passcode1');
     for (const k of [T, G, A]) {
-      expect(storage.getItem(k)!.startsWith('enc1:')).toBe(true);
+      expect(storage.getItem(k)!.startsWith('enc2:')).toBe(true);
     }
     expect(storage.getItem(T)).not.toContain('"Goal"');
     expect(storage.getItem(G)).not.toContain('Room 12');
@@ -146,7 +146,7 @@ describe('write durability', () => {
     await store.setItemAsync(T, JSON.stringify(templates));
     const rows = await idb.getAllRecords('goalTemplates');
     expect(rows).toHaveLength(903);
-    expect(rows.every(r => r.v.startsWith('enc1:'))).toBe(true);
+    expect(rows.every(r => r.v.startsWith('enc2:'))).toBe(true);
     expect(rows.map(r => r.v).join('')).not.toContain('My custom goal');
     const readBack = await store.readDurableList(T) as { id: string; name: string }[];
     expect(readBack).toHaveLength(903);

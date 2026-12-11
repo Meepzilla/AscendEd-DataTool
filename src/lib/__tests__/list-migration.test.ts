@@ -154,7 +154,7 @@ describe('hydrateLists with IndexedDB', () => {
     expect(results.find(r => r.key === T)?.status).toBe('migrated');
     const rows = await idb.getAllRecords('goalTemplates');
     expect(rows).toHaveLength(1);
-    expect(rows[0].v.startsWith('enc1:')).toBe(true);
+    expect(rows[0].v.startsWith('enc2:')).toBe(true);
     expect(await store.readDurableList(T)).toMatchObject([{ id: 't1' }]);
     expect(storage.getItem(T)).toBe(null);
   }, 30000);
@@ -163,12 +163,12 @@ describe('hydrateLists with IndexedDB', () => {
     await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
     await store.setItemAsync(T, templatesBlob);
     await store.enablePasscode('passcode1');
-    expect((await idb.getAllRecords('goalTemplates'))[0].v.startsWith('enc1:')).toBe(true);
+    expect((await idb.getAllRecords('goalTemplates'))[0].v.startsWith('enc2:')).toBe(true);
     await store.changePasscode('passcode1', 'passcode2');
     expect(await store.readDurableList(T)).toMatchObject([{ id: 't1', name: 'Goal' }]);
     await store.disablePasscode('passcode2');
     const rows = await idb.getAllRecords('goalTemplates');
-    expect(rows[0].v.startsWith('enc1:')).toBe(false);
+    expect(rows[0].v.startsWith('enc2:')).toBe(false);
     expect(await store.readDurableList(T)).toMatchObject([{ id: 't1', name: 'Goal' }]);
     expect(dataStore.readList(T)).toMatchObject([{ id: 't1' }]);
   }, 60000);
@@ -180,7 +180,7 @@ describe('hydrateLists with IndexedDB', () => {
     expect(results.find(r => r.key === S)?.status).toBe('migrated');
     const rows = await idb.getAllRecords('students');
     expect(rows).toHaveLength(2);
-    expect(rows[0].v.startsWith('enc1:')).toBe(true);
+    expect(rows[0].v.startsWith('enc2:')).toBe(true);
     expect(await store.readDurableList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
     expect(storage.getItem(S)).toBe(null);
   }, 30000);
@@ -200,7 +200,7 @@ describe('hydrateLists with IndexedDB', () => {
     await store.flushWrites();
     expect(await store.readDurableList(S)).toMatchObject([{ id: 's1', name: 'Ava B.' }]);
     expect(await idb.getRecordCount('students')).toBe(1);
-    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc1:')).toBe(true);
+    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc2:')).toBe(true);
   }, 60000);
 
   it('keeps a save made while turning protection off', async () => {
@@ -212,19 +212,19 @@ describe('hydrateLists with IndexedDB', () => {
     await store.flushWrites();
     expect(await store.readDurableList(S)).toMatchObject([{ id: 's1', name: 'Ava B.' }]);
     expect(await idb.getRecordCount('students')).toBe(1);
-    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc1:')).toBe(false);
+    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc2:')).toBe(false);
   }, 60000);
 
   it('re-encrypts IndexedDB rows on passcode change and stores them plain on disable', async () => {
     await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
     await store.setItemAsync(S, studentsBlob);
     await store.enablePasscode('passcode1');
-    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc1:')).toBe(true);
+    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc2:')).toBe(true);
     await store.changePasscode('passcode1', 'passcode2');
     expect(await store.readDurableList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
     await store.disablePasscode('passcode2');
     const rows = await idb.getAllRecords('students');
-    expect(rows[0].v.startsWith('enc1:')).toBe(false);
+    expect(rows[0].v.startsWith('enc2:')).toBe(false);
     expect(await store.readDurableList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
     expect(dataStore.readList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
   }, 60000);
