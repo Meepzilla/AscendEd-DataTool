@@ -7,7 +7,7 @@ import {
   goalMeasure, goalNotes, goalResponses, isLatencyGoal, meetsTarget, promptTotals, sessionMeetsTarget,
   usesPromptCounters, withoutRunningTimers,
 } from './goal-measures';
-import { formatDate, goalTypeLabel, parseDateOnly } from './helpers';
+import { compareSessionsOldestFirst, formatDate, goalTypeLabel, parseDateOnly } from './helpers';
 import { PROMPT_ABBREVIATIONS, PROMPT_COLORS, PROMPT_TYPES } from './promptConstants';
 import { aimValueAt, type AimLine } from './aim-line';
 import { pooledAccuracy } from './trial-weights';
@@ -44,6 +44,8 @@ export function collectRecordedGoalSessions(
   goal: Goal,
   sessions: SessionData[],
   includeUnansweredLatency = false,
+  /** Every session of the student (any date): a vocabulary growth goal counts the words used before `sessions` too. */
+  history?: SessionData[],
 ): RecordedGoalSession[] {
   const matched: Omit<RecordedGoalSession, 'label'>[] = [];
   for (const session of sessions) {
@@ -67,13 +69,8 @@ export function collectRecordedGoalSessions(
   }
 
   if (captureTypeOf(goal) === 'VOCABULARY_GROWTH' && matched.length > 0) {
-    const history = vocabularyGrowthHistory(
-      goal,
-      matched.map(m => ({ date: m.session.date, data: m.data })),
-    );
-    history.perSession.forEach((pt, i) => {
-      matched[i].value = pt.cumulativeTotal;
-    });
+    const totals = vocabularyTotals(goal, matched.map(m => ({ session: m.session, data: m.data })), history);
+    matched.forEach((m, i) => { m.value = totals[i]; });
   }
 
   const years = new Set(matched.map(m => m.date.getFullYear()).filter(Number.isFinite));
@@ -88,6 +85,41 @@ export function collectRecordedGoalSessions(
     seen[dayKey] = (seen[dayKey] || 0) + 1;
     return { ...item, label: seen[dayKey] > 1 ? `${day} (${seen[dayKey]})` : day };
   });
+}
+
+/**
+ * A vocabulary growth goal's running total of unique words at each of `recorded` (sessions in order, with the goal's
+ * data), counted from the goal's first session in `history` when it is given: a word first used before the report
+ * period isn't new again in it, and the total agrees with Data Entry's. Without `history`, counted from `recorded`.
+ */
+export function vocabularyTotals(
+  goal: Goal,
+  recorded: { session: SessionData; data: Record<string, any> }[],
+  history?: SessionData[],
+): number[] {
+  const inRecorded = new Set(recorded.map(r => r.session.sessionId));
+  const earlier = (history ?? [])
+    .filter(s => !inRecorded.has(s.sessionId) && !s.missed)
+    .flatMap(s => {
+      const stored = (s.goals ?? []).find(g => g.goalId === goal.id)?.data;
+      return stored ? [{ session: s, data: withoutRunningTimers(stored) }] : [];
+    });
+  const all = [...earlier, ...recorded].sort((x, y) => compareSessionsOldestFirst(x.session, y.session));
+  const totals = new Map<string, number>();
+  vocabularyGrowthHistory(goal, all.map(r => ({ date: r.session.date, data: r.data })))
+    .perSession.forEach((point, i) => totals.set(all[i].session.sessionId, point.cumulativeTotal));
+  return recorded.map(r => totals.get(r.session.sessionId) ?? 0);
+}
+
+/**
+ * Where a goal's aim line starts without a baseline date: its first session with data in `history` (every session
+ * of the student, any date), so the line doesn't restart at the start of each report period. Falls back to the
+ * first of `recorded` when there is no history.
+ */
+export function aimStartDate(goal: Goal, recordedFirstDate: string | undefined, history?: SessionData[]): string | undefined {
+  if (goal.baselineDate || !history) return recordedFirstDate;
+  const first = collectRecordedGoalSessions(goal, [...history].filter(s => !s.missed).sort(compareSessionsOldestFirst))[0]?.session.date;
+  return first ?? recordedFirstDate;
 }
 
 interface BucketMeta {

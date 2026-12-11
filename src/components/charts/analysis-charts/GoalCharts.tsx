@@ -14,7 +14,7 @@ import {
 } from '@/lib/goal-constants';
 import { goalMeasureInfo, goalResponses, goalNotes, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
 import { formatDate, formatGoalTarget, goalTypeLabel } from '@/lib/helpers';
-import { collectRecordedGoalSessions, groupGoalPoints, type RecordedGoalSession } from '@/lib/report-chart-views';
+import { aimStartDate, collectRecordedGoalSessions, groupGoalPoints, type RecordedGoalSession } from '@/lib/report-chart-views';
 import { goalCardId, readGoalChartView, type GoalChartView, type TimeGrouping } from '@/lib/report-filters';
 import BehaviorTimeCharts from './BehaviorTimeCharts';
 import { ItemMasteryCharts, LanguageSampleCharts } from './LanguageItemCharts';
@@ -35,6 +35,8 @@ import { goalHasNotes } from '@/lib/report-notes';
 
 interface GoalChartsProps {
   studentSessions: SessionData[]; // oldest first
+  /** Every session of the student, any date; aim line start and vocabulary totals. */
+  studentHistory?: SessionData[];
   goals: Goal[];
   studentName?: string;
   studentIep?: StudentIep;
@@ -55,8 +57,8 @@ export type Recorded = RecordedGoalSession;
 /**
  * The sessions where something was recorded for the goal, with its measure and a chart label.
  */
-export function recordedSessions(goal: Goal, sessions: SessionData[], unanswered = false): Recorded[] {
-  return collectRecordedGoalSessions(goal, sessions, unanswered);
+export function recordedSessions(goal: Goal, sessions: SessionData[], unanswered = false, history?: SessionData[]): Recorded[] {
+  return collectRecordedGoalSessions(goal, sessions, unanswered, history);
 }
 
 /** Horizontal bars, one row per item, optionally stacked from several series. */
@@ -285,19 +287,20 @@ const PERIOD_UNIT_LABEL: Record<TimeGrouping, string> = {
 const GoalChartCard: React.FC<{
   goal: Goal;
   sessions: SessionData[];
+  history?: SessionData[];
   studentName?: string;
   studentIep?: StudentIep;
   grouping: TimeGrouping;
   defaultView: GoalChartView;
   onViewChange?: (view: GoalChartView) => void;
   onViewNotes?: (goalId: string) => void;
-}> = ({ goal, sessions, studentName, studentIep, grouping, defaultView, onViewChange, onViewNotes }) => {
+}> = ({ goal, sessions, history, studentName, studentIep, grouping, defaultView, onViewChange, onViewNotes }) => {
   const info = goalMeasureInfo(goal);
   const type = captureTypeOf(goal);
   const direction = goalDirection(goal);
   const target = goal.sessionTargetValue;
-  const recorded = useMemo(() => recordedSessions(goal, sessions), [goal, sessions]);
-  const behaviorRecorded = useMemo(() => recordedSessions(goal, sessions, true), [goal, sessions]);
+  const recorded = useMemo(() => recordedSessions(goal, sessions, false, history), [goal, sessions, history]);
+  const behaviorRecorded = useMemo(() => recordedSessions(goal, sessions, true, history), [goal, sessions, history]);
   const hasNotes = useMemo(() => goalHasNotes(sessions, goal.id), [sessions, goal.id]);
   const gasTick = (level: number) => (level > 0 ? `+${level}` : String(level));
 
@@ -317,7 +320,9 @@ const GoalChartCard: React.FC<{
   const commByUses = isCommFunctions && measuresCommUses(goal);
   // Whether this goal counts emerging forms toward the target with spontaneous uses (off by default).
   const commCountsEmerging = isCommFunctions && countsCommEmerging(goal);
-  const aim = aimLine(goal, recorded[0]?.session.date);
+  // Without a baseline date the line starts at the goal's first session overall, not the first in the range.
+  const aimStart = useMemo(() => aimStartDate(goal, recorded[0]?.session.date, history), [goal, recorded, history]);
+  const aim = aimLine(goal, aimStart);
   const points = useMemo(() => groupGoalPoints(goal, recorded, grouping, aim), [goal, recorded, grouping, aim]);
 
   const onTrack = aimStatus(goal, aim, recorded.map(r => ({ date: r.session.date, value: r.value })));
@@ -685,6 +690,7 @@ const GoalChartCard: React.FC<{
 
 const GoalCharts: React.FC<GoalChartsProps> = ({
   studentSessions,
+  studentHistory,
   goals,
   studentName,
   studentIep,
@@ -699,6 +705,7 @@ const GoalCharts: React.FC<GoalChartsProps> = ({
         key={goal.id}
         goal={goal}
         sessions={studentSessions}
+        history={studentHistory}
         studentName={studentName}
         studentIep={studentIep}
         grouping={grouping}

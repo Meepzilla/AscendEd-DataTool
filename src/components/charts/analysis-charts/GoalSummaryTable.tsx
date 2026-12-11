@@ -28,6 +28,8 @@ interface Props {
   goals: Goal[];
   /** The sessions held in the date range, oldest first. */
   sessions: SessionData[];
+  /** Every session of the student, any date (aim line start, vocabulary totals). */
+  history?: SessionData[];
 }
 
 /** Normalizes a goal's numeric average, latest value, and target onto a 0..100 visual bar scale. */
@@ -62,8 +64,8 @@ function goalVisualScale(g: GoalProgress) {
   return { avgBarPct, latestBarPct, targetMarkerPct, metSharePct, isDecrease };
 }
 
-export default function GoalSummaryTable({ student, goals, sessions }: Props) {
-  const rows = useMemo(() => buildProgressReport({ student, goals, sessions }), [student, goals, sessions]);
+export default function GoalSummaryTable({ student, goals, sessions, history }: Props) {
+  const rows = useMemo(() => buildProgressReport({ student, goals, sessions, history }), [student, goals, sessions, history]);
   const [mode, setMode] = useState<SummaryMode>('table');
 
   if (rows.length === 0) return null;

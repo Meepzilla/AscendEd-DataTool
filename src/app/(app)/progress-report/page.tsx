@@ -117,6 +117,12 @@ function ProgressReportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions, studentId, period, customRange]);
   const heldSessions = useMemo(() => periodSessions.filter(s => !isMissed(s)), [periodSessions]);
+  // Every held session of the student, any date: the aim line starts at the goal's first session and
+  // vocabulary counts words known before the period.
+  const historySessions = useMemo(
+    () => sessions.filter(s => s.studentId === studentId && !isMissed(s)).sort(compareSessionsOldestFirst),
+    [sessions, studentId],
+  );
 
   const goals = useMemo(() => activeGoals.filter(g => !excludedGoals.has(g.id)), [activeGoals, excludedGoals]);
   // While the printed copy is on the page, printing shows only that copy (globals.css, html.has-print-copy).
@@ -127,8 +133,8 @@ function ProgressReportPage() {
     return () => document.documentElement.classList.remove('has-print-copy');
   }, [hasPrintCopy]);
   const report = useMemo(
-    () => (student ? buildProgressReport({ student, goals, sessions: heldSessions }) : []),
-    [student, goals, heldSessions],
+    () => (student ? buildProgressReport({ student, goals, sessions: heldSessions, history: historySessions }) : []),
+    [student, goals, heldSessions, historySessions],
   );
   const attendance = periodSessions.length ? attendanceText(attendanceSummary(periodSessions)) : '';
   const sessionCount = useMemo(

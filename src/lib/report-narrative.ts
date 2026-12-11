@@ -14,6 +14,7 @@ import { ITEM_MASTERY_RUN, itemHistory, listItems } from './item-mastery';
 import { VOCAB_GENERALIZED_SESSIONS, goalWordCategory, vocabUnitWord, vocabularyGrowthHistory } from './vocabulary-growth';
 import type { TaskStepScore } from './task-analysis';
 import { trendWeight } from './trial-weights';
+import { aimStartDate, vocabularyTotals } from './report-chart-views';
 import { AIM_RULE_SESSIONS, aimLine, aimStatus, aimValueAt, masterySessions, type AimLine, type AimStatus } from './aim-line';
 
 // A written summary of a student's data for a date range, built from fixed sentence patterns (no AI).
@@ -153,7 +154,7 @@ function fitTrend(goal: Goal, points: { date: string; value: number; weight?: nu
   return { kind: better ? 'improving' : 'declining', from, to };
 }
 
-function analyzeGoal(goal: Goal, number: number, sessions: SessionData[]): GoalAnalysis {
+function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], history?: SessionData[]): GoalAnalysis {
   const rawWithData = sessions
     .map(session => {
       const data = session.goals?.find(g => g.goalId === goal.id)?.data;
@@ -173,13 +174,9 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[]): GoalA
     .sort((x, y) => compareSessionsOldestFirst(x.session, y.session));
   const isVocabGrowth = captureTypeOf(goal) === 'VOCABULARY_GROWTH';
   if (isVocabGrowth && recorded.length > 0) {
-    const history = vocabularyGrowthHistory(
-      goal,
-      recorded.map(r => ({ date: r.session.date, data: r.data })),
-    );
-    history.perSession.forEach((pt, i) => {
-      recorded[i].value = pt.cumulativeTotal;
-    });
+    // Words used before the period count toward the running total but aren't new again in it.
+    const totals = vocabularyTotals(goal, recorded, history);
+    recorded.forEach((r, i) => { r.value = totals[i]; });
   }
   // Latency sessions where the student never responded have no time to average, but they are data (and a
   // target can't have been met in them).
@@ -206,8 +203,9 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[]): GoalA
   const status: GoalStatus = recorded.length === 0 ? 'no data'
     : target !== undefined && streak >= mastery ? 'met'
     : trend.kind;
-  // Without a baseline date the aim line starts at this goal's first recorded session, as on the Reports chart.
-  const aim = aimLine(goal, recorded[0]?.session.date);
+  // Without a baseline date the aim line starts at this goal's first recorded session (in the whole history, not
+  // just this period), as on the Reports chart.
+  const aim = aimLine(goal, aimStartDate(goal, recorded[0]?.session.date, history));
   const points = recorded.map(r => ({ date: r.session.date, value: r.value }));
   return {
     mastery, aim, aimStatus: aimStatus(goal, aim, points),
@@ -659,11 +657,13 @@ export interface NarrativeInput {
   student: Student;
   goals: Goal[]; // the goals to include, in order
   sessions: SessionData[]; // the student's sessions in the date range, oldest first
+  /** Every session of the student, any date: the aim line's start and vocabulary totals count from the first. */
+  history?: SessionData[];
   rangeLabel?: string; // e.g. "Oct 1, 2026 to Oct 28, 2026"; defaults to the sessions' dates
   options?: NarrativeOptions;
 }
 
-export function buildNarrative({ student, goals, sessions, rangeLabel, options = {} }: NarrativeInput): string {
+export function buildNarrative({ student, goals, sessions, history, rangeLabel, options = {} }: NarrativeInput): string {
   const settings: Required<NarrativeOptions> = { style: options.style ?? 'detailed', nextSteps: options.nextSteps ?? false };
   const name = student.name.trim().split(/\s+/)[0] || student.name;
   const sorted = [...sessions].sort(compareSessionsOldestFirst);
@@ -674,7 +674,7 @@ export function buildNarrative({ student, goals, sessions, rangeLabel, options =
     return [`Progress Summary: ${student.name}`, `No sessions were recorded for ${name} ${rangeLabel ? `from ${period}` : 'in the selected period'}.`].join('\n\n');
   }
 
-  const analyses = goals.map((goal, i) => analyzeGoal(goal, i + 1, sorted));
+  const analyses = goals.map((goal, i) => analyzeGoal(goal, i + 1, sorted, history));
   // Sessions where something was recorded for at least one of these goals (not every session in the range).
   const sessionsWithData = sorted.filter(session => goals.some(goal => {
     const data = session.goals?.find(g => g.goalId === goal.id)?.data;
@@ -750,12 +750,12 @@ function progressStatus(a: GoalAnalysis): ProgressStatus {
 }
 
 /** Per-goal figures, status and comment for the printable progress report. */
-export function buildProgressReport({ student, goals, sessions }: Omit<NarrativeInput, 'rangeLabel' | 'options'>): GoalProgress[] {
+export function buildProgressReport({ student, goals, sessions, history }: Omit<NarrativeInput, 'rangeLabel' | 'options'>): GoalProgress[] {
   const name = student.name.trim().split(/\s+/)[0] || student.name;
   const sorted = [...sessions].sort(compareSessionsOldestFirst);
   const settings: Required<NarrativeOptions> = { style: 'detailed', nextSteps: false };
   return goals.map((goal, i) => {
-    const a = analyzeGoal(goal, i + 1, sorted);
+    const a = analyzeGoal(goal, i + 1, sorted, history);
     const type = captureTypeOf(goal);
     const info = goalMeasureInfo(goal);
     const has = !!a.latest;

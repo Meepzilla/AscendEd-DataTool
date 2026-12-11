@@ -291,7 +291,7 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
             {!selectedGoalId && selectedStudent && goalsInView.length > 1 && (
               <LazyBoundary label="Goal summary table">
                 <Suspense fallback={<ChartSuspenseFallback />}>
-                  <GoalSummaryTable student={selectedStudent} goals={goalsInView} sessions={studentSessions} />
+                  <GoalSummaryTable student={selectedStudent} goals={goalsInView} sessions={studentSessions} history={studentHistory} />
                 </Suspense>
               </LazyBoundary>
             )}
@@ -311,6 +311,7 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
                   )}
                   <GoalCharts
                     studentSessions={studentSessions}
+                    studentHistory={studentHistory}
                     goals={goalsInView}
                     studentName={selectedStudent?.name}
                     studentIep={selectedStudent?.iep}
