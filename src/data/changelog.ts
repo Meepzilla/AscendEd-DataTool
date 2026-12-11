@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.1",
+    date: "2026-12-11",
+    title: "Security Updates",
+    summary: "A security update for a tool used to build the Android app, and stricter checks on the app's own pages when it is built.",
+    changes: [
+      { category: "fixed", summary: "Android Build Tool Security Update", detail: "A file-unpacking library used only when building the Android app had known security problems. It is updated to a fixed version. Nothing changes in the app itself or in your data." },
+      { category: "fixed", summary: "Stricter Build Checks", detail: "The checks that run when the app is built now catch script tags however they are written, so every script on the app's pages is sure to be covered by its security policy." },
+    ],
+  },
+  {
     version: "5.0.0",
     date: "2026-12-11",
     title: "Tamper-Evident Encrypted Data",
