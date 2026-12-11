@@ -4,7 +4,7 @@ import React from 'react';
 import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { Button } from '@/components/ui/button';
 import TallyButton from '../TallyButton';
-import { commFunctionKeysIn, commFunctionLabel, STORY_PARTS, STORY_PART_SCORE_LABELS, STORY_PART_NOT_ASSESSED, STORY_LINKING_WORDS, linkingWordField } from '@/lib/goal-constants';
+import { commFunctionKeysIn, commFunctionLabel, isUnknownCommFunction, STORY_PARTS, STORY_PART_SCORE_LABELS, STORY_PART_NOT_ASSESSED, STORY_LINKING_WORDS, linkingWordField } from '@/lib/goal-constants';
 import { FormItem, FormLabel, type GoalInputContext } from './shared';
 import { useCommFunctions } from '@/hooks/use-comm-functions';
 
@@ -18,7 +18,9 @@ export function CommunicationFunctionsInputs({ ctx }: { ctx: GoalInputContext })
   // The functions in Settings, then any other function this session already has tallies for (one removed since).
   const listed = useCommFunctions().filter(f => !f.hidden);
   const extra = commFunctionKeysIn(data).filter(key => !listed.some(f => f.key === key)).map(key => ({ key, label: commFunctionLabel(key) }));
-  const functions = [...listed, ...extra];
+  // Unknown (communication whose function couldn't be told) goes last, set apart: it is tallied but never counted.
+  const all = [...listed, ...extra];
+  const functions = [...all.filter(f => !isUnknownCommFunction(f.key)), ...all.filter(f => isUnknownCommFunction(f.key))];
   return (
     <>
       <FormItem>
@@ -27,9 +29,14 @@ export function CommunicationFunctionsInputs({ ctx }: { ctx: GoalInputContext })
           <FormLabel className="text-center" title="Spontaneous (target/symbolic form without a prompt)">Spont.</FormLabel>
           <FormLabel className="text-center" title="Emerging or alternative form used without a prompt (e.g., gesture, vocalization, approximation)">Emerg.</FormLabel>
           <FormLabel className="text-center" title="Prompted">Prompt.</FormLabel>
-          {functions.map(({ key, label }) => (
+          {functions.map(({ key, label }) => {
+            const unknown = isUnknownCommFunction(key);
+            return (
             <React.Fragment key={key}>
-              <span className="text-xs leading-tight pr-0.5">{label}</span>
+              <span className={`text-xs leading-tight pr-0.5${unknown ? ' italic' : ''}`} title={unknown ? 'Communication whose function couldn\'t be told. Recorded and charted on Reports, but not counted toward the goal.' : undefined}>
+                {label}
+                {unknown && <span className="block text-[10px] not-italic text-muted-foreground">not counted</span>}
+              </span>
               <TallyButton
                 label="S"
                 count={Number(data[`${key}Spontaneous`]) || 0}
@@ -58,7 +65,8 @@ export function CommunicationFunctionsInputs({ ctx }: { ctx: GoalInputContext })
                 onDecrement={tally(`${key}Prompted`, -1)}
               />
             </React.Fragment>
-          ))}
+            );
+          })}
         </div>
         <p className="text-[11px] text-muted-foreground">Tap S (spontaneous), E (emerging form, unprompted), or P (prompted) to add. Press and hold (or right-click) to remove.</p>
       </FormItem>

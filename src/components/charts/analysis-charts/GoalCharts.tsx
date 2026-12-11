@@ -101,6 +101,13 @@ const COMM_USES_CONFIG: ChartConfig = {
   promptedUses: { label: 'Prompted', color: 'hsl(var(--comm-prompted))' },
 };
 
+// Communication whose function couldn't be told (the Unknown row in Data Entry), by form. Not counted toward the goal.
+const COMM_UNKNOWN_CONFIG: ChartConfig = {
+  unknownSpontaneous: { label: 'Spontaneous', color: 'hsl(var(--comm-spontaneous))' },
+  unknownEmerging: { label: 'Emerging', color: 'hsl(var(--comm-emerging))' },
+  unknownPrompted: { label: 'Prompted', color: 'hsl(var(--comm-prompted))' },
+};
+
 const HBars: React.FC<{
   title: string;
   rows: Record<string, string | number>[];
@@ -319,6 +326,8 @@ const GoalChartCard: React.FC<{
   const asBars = activeView === 'bar';
   const ProgressChart = asBars ? ComposedChart : LineChart;
   const hasCommUsesChart = isCommFunctions && points.length > 0;
+  // Shown once any session in view has an Unknown use, so the chart is there whenever there is something to see.
+  const hasCommUnknownChart = hasCommUsesChart && points.some(p => (p.unknownSpontaneous ?? 0) + (p.unknownEmerging ?? 0) + (p.unknownPrompted ?? 0) > 0);
   const isLatency = toolTypeOf(type) === 'BEHAVIOR_LATENCY';
   const allSessions = isLatency ? behaviorRecorded : recorded;
   const latestUnanswered = isLatency && allSessions.length > 0 && Number.isNaN(allSessions[allSessions.length - 1].value);
@@ -628,6 +637,28 @@ const GoalChartCard: React.FC<{
                       <Bar dataKey="spontaneousUses" stackId="u" fill="var(--color-spontaneousUses)" />
                       <Bar dataKey="emergingUses" stackId="u" fill="var(--color-emergingUses)" />
                       <Bar dataKey="promptedUses" stackId="u" fill="var(--color-promptedUses)" />
+                    </BarChart>
+                  </ChartContainer>
+                </div>
+              </div>
+            )}
+            {hasCommUnknownChart && (
+              <div>
+                <p className="text-sm font-medium mb-1">
+                  {grouping === 'session' ? 'Unknown function per session' : grouping === 'week' ? 'Unknown function per week' : 'Unknown function per month'}
+                </p>
+                <p className="mb-1 text-xs text-muted-foreground">Communication whose function couldn&apos;t be told. Not counted toward the goal.</p>
+                <div className="h-[240px] w-full">
+                  <ChartContainer config={COMM_UNKNOWN_CONFIG} className="h-full w-full">
+                    <BarChart data={points} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                      <ChartTooltip content={<ChartTooltipContent formatter={unitTooltipFormatter(COMM_UNKNOWN_CONFIG, 'use', 'uses')} />} />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Bar dataKey="unknownSpontaneous" stackId="x" fill="var(--color-unknownSpontaneous)" />
+                      <Bar dataKey="unknownEmerging" stackId="x" fill="var(--color-unknownEmerging)" />
+                      <Bar dataKey="unknownPrompted" stackId="x" fill="var(--color-unknownPrompted)" />
                     </BarChart>
                   </ChartContainer>
                 </div>

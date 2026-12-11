@@ -1,6 +1,6 @@
 import type { Goal, SessionData, Student } from './types';
 import {
-  BEHAVIOR_GOAL_TYPES, INTERVAL_METHODS, captureTypeOf, toolTypeOf, goalDirection, countsCommEmerging, measuresCommUses, summarizeAbc, summarizeCommunicationFunctions,
+  BEHAVIOR_GOAL_TYPES, INTERVAL_METHODS, captureTypeOf, toolTypeOf, goalDirection, countsCommEmerging, isUnknownCommFunction, measuresCommUses, summarizeAbc, summarizeCommunicationFunctions,
   median, summarizeDuration, summarizeFrequency, summarizeIntervals, summarizeLatency,
   commFunctionsFor, STORY_PARTS, averageStoryPart, STORY_LINKING_WORDS, linkingWordField, topTied, joinWithAnd, type AbcIncident,
 } from './goal-constants';
@@ -421,7 +421,9 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     const emerging = sum(summary.map(s => s.emerging));
     const prompted = sum(summary.map(s => s.prompted));
     const countsEmerging = countsCommEmerging(goal);
-    const bySpontaneous = commFunctionsFor(data)
+    // Unknown (function couldn't be told) isn't a function the student used: it has its own sentence below.
+    const realFunctions = commFunctionsFor(data).filter(f => !isUnknownCommFunction(f.key));
+    const bySpontaneous = realFunctions
       .map(f => ({ label: f.label.toLowerCase(), u: total(`${f.key}Spontaneous`) + (countsEmerging ? total(`${f.key}Emerging`) : 0) }))
       .filter(f => f.u > 0).sort((x, y) => y.u - x.u);
     if (emerging > 0) {
@@ -430,11 +432,19 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
       lines.push(`${name} used communicative functions ${spontaneous} times spontaneously and ${prompted} times with a prompt.`);
     }
     if (bySpontaneous.length) lines.push(`The functions used most often ${countsEmerging ? 'without a prompt' : 'spontaneously'} were ${bySpontaneous.slice(0, 3).map(f => `${f.label} (${f.u})`).join(', ')}.`);
-    const emergingByFunction = commFunctionsFor(data)
+    const emergingByFunction = realFunctions
       .map(f => ({ label: f.label.toLowerCase(), e: total(`${f.key}Emerging`) }))
       .filter(f => f.e > 0).sort((x, y) => y.e - x.e);
     if (emergingByFunction.length) {
       lines.push(`Functions used in an emerging form without a prompt (${countsEmerging ? 'counted toward the goal' : 'recorded, but not counted toward the goal'}) included ${emergingByFunction.slice(0, 3).map(f => `${f.label} (${f.e})`).join(', ')}.`);
+    }
+    const unknownTotal = sum(summary.map(s => s.unknown.total));
+    if (unknownTotal > 0) {
+      const parts = ([['spontaneous', 'spontaneous'], ['emerging', 'in an emerging form'], ['prompted', 'with a prompt']] as const)
+        .map(([k, words]) => [sum(summary.map(s => s.unknown[k])), words] as const)
+        .filter(([n]) => n > 0)
+        .map(([n, words]) => `${n} ${words}`);
+      lines.push(`${name} also communicated ${plural(unknownTotal, 'time')} where the function couldn't be determined (${parts.join(', ')}); these were recorded but not counted toward the goal.`);
     }
   }
 

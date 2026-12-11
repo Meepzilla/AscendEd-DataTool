@@ -23,7 +23,26 @@ export const COMMUNICATION_FUNCTIONS = [
  */
 export interface CommFunction { key: string; label: string; hidden?: boolean }
 
-export const DEFAULT_COMM_FUNCTIONS: CommFunction[] = COMMUNICATION_FUNCTIONS.map(f => ({ key: f.key, label: f.label }));
+/**
+ * "Unknown": a communicative act whose function can't be told (the student clearly communicated, but what for is
+ * unclear). It is tallied spontaneous / emerging / prompted like any function and charted on Reports, but it is not a
+ * function the student used, so it never counts toward a goal: not toward the number of different functions, nor
+ * toward total uses. Every list has it (appended when a saved list predates it); a function the user added
+ * themselves named "Unknown" is treated the same way, so there is never a second one.
+ */
+export const UNKNOWN_COMM_FUNCTION: CommFunction = { key: 'unknown', label: 'Unknown' };
+
+const isUnknownEntry = (f: CommFunction) => f.key === UNKNOWN_COMM_FUNCTION.key || f.label.trim().toLowerCase() === 'unknown';
+
+/** The list with Unknown at the end when it has no Unknown entry yet (a list saved before Unknown existed). */
+export function withUnknownCommFunction(list: CommFunction[]): CommFunction[] {
+  return list.some(isUnknownEntry) ? list : [...list, UNKNOWN_COMM_FUNCTION];
+}
+
+export const DEFAULT_COMM_FUNCTIONS: CommFunction[] = [
+  ...COMMUNICATION_FUNCTIONS.map(f => ({ key: f.key, label: f.label })),
+  UNKNOWN_COMM_FUNCTION,
+];
 
 // The saved list is read through a loader that comm-functions.ts registers (it reads the device's storage, which
 // this module can't import without a cycle). Until then, and when it fails, the defaults apply.
@@ -34,7 +53,7 @@ export function registerCommFunctionLoader(loader: () => CommFunction[]) { commF
 export function allCommFunctions(): CommFunction[] {
   try {
     const list = commFunctionLoader?.();
-    return list && list.length ? list : DEFAULT_COMM_FUNCTIONS;
+    return list && list.length ? withUnknownCommFunction(list) : DEFAULT_COMM_FUNCTIONS;
   } catch {
     return DEFAULT_COMM_FUNCTIONS;
   }
@@ -44,6 +63,18 @@ export function allCommFunctions(): CommFunction[] {
 export function activeCommFunctions(): CommFunction[] {
   const active = allCommFunctions().filter(f => !f.hidden);
   return active.length ? active : DEFAULT_COMM_FUNCTIONS;
+}
+
+/** Whether a function key is Unknown (the built-in one, or one the user added named "Unknown"): tallied, never counted. */
+export function isUnknownCommFunction(key: string): boolean {
+  if (key === UNKNOWN_COMM_FUNCTION.key) return true;
+  const found = allCommFunctions().find(f => f.key === key);
+  return !!found && isUnknownEntry(found);
+}
+
+/** How many functions a session can count toward a goal: the shown functions, Unknown left out. */
+export function countableCommFunctionCount(): number {
+  return activeCommFunctions().filter(f => !isUnknownEntry(f)).length;
 }
 
 const TALLY_SUFFIXES = ['Spontaneous', 'Emerging', 'Prompted'] as const;
@@ -164,12 +195,21 @@ export function summarizeCommunicationFunctions(data: Record<string, any> = {}) 
   let functionsUsedEmergingOnly = 0;
   let functionsUsedUnprompted = 0;
   let functionsUsed = 0;
+  const unknown = { spontaneous: 0, emerging: 0, prompted: 0, total: 0 };
   // Every function with tallies in this session (including ones added in Settings, or since hidden), plus the defaults.
   const keys = new Set<string>([...COMMUNICATION_FUNCTIONS.map(f => f.key), ...commFunctionKeysIn(data)]);
   for (const key of keys) {
     const s = Math.max(0, Number(data[`${key}Spontaneous`]) || 0);
     const e = Math.max(0, Number(data[`${key}Emerging`]) || 0);
     const p = Math.max(0, Number(data[`${key}Prompted`]) || 0);
+    if (isUnknownCommFunction(key)) {
+      // Communication whose function couldn't be told: kept apart, never counted as a function used.
+      unknown.spontaneous += s;
+      unknown.emerging += e;
+      unknown.prompted += p;
+      unknown.total += s + e + p;
+      continue;
+    }
     spontaneous += s;
     emerging += e;
     prompted += p;
@@ -186,13 +226,18 @@ export function summarizeCommunicationFunctions(data: Record<string, any> = {}) 
     emerging,
     prompted,
     unprompted,
+    /** Uses of real functions (Unknown left out). */
     total,
+    /** Uses whose function was Unknown: recorded and charted, never counted toward the goal. */
+    unknown,
+    /** Whether anything at all was tallied, Unknown included (a session with only Unknown uses was still observed). */
+    anyTallied: total + unknown.total > 0,
     functionsUsedSpontaneously,
     functionsUsedEmerging,
     functionsUsedEmergingOnly,
     functionsUsedUnprompted,
     functionsUsed,
-    functionCount: activeCommFunctions().length,
+    functionCount: countableCommFunctionCount(),
   };
 }
 

@@ -10,7 +10,7 @@ import { useCommFunctions } from '@/hooks/use-comm-functions';
 import {
   MAX_COMM_FUNCTIONS, MAX_COMM_FUNCTION_LABEL, isCommFunctionsDamaged, newCommFunctionKey, saveCommFunctions,
 } from '@/lib/comm-functions';
-import { DEFAULT_COMM_FUNCTIONS, type CommFunction } from '@/lib/goal-constants/communication';
+import { DEFAULT_COMM_FUNCTIONS, isUnknownCommFunction, type CommFunction } from '@/lib/goal-constants/communication';
 
 // Settings → Communication Functions: the functions tallied by Communication Functions goals in Data Entry. Like the
 // ABC lists, they can be added, reordered and removed, and reset to the defaults. A removed function is hidden rather
@@ -73,7 +73,10 @@ export default function CommFunctionsCard() {
         <ul className="space-y-1">
           {shown.map((fn, index) => (
             <li key={fn.key} className="flex items-center gap-1 rounded border px-2 py-1 text-sm">
-              <span className="flex-grow min-w-0 break-words">{fn.label}</span>
+              <span className="flex-grow min-w-0 break-words">
+                {fn.label}
+                {isUnknownCommFunction(fn.key) && <span className="ml-2 text-xs text-muted-foreground">function couldn&apos;t be told · charted, never counted toward a goal</span>}
+              </span>
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7 min-h-11 min-w-11 shrink-0" title="Move up" aria-label={`Move ${fn.label} up`}
                 disabled={index === 0} onClick={() => moveUp(fn)}>
                 <ArrowUp className="h-3.5 w-3.5" />
