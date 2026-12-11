@@ -14,7 +14,10 @@ import { join } from 'node:path';
 
 const OUT = 'out';
 const version = JSON.parse(readFileSync('node_modules/next/package.json', 'utf8')).version;
-const quoted = new RegExp(`(["'])${version.replace(/\./g, '\\.')}\\1`, 'g');
+// Every character with a meaning in a pattern is escaped, backslashes included, so the version only ever
+// matches itself.
+const escaped = version.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+const quoted = new RegExp(`(["'])${escaped}\\1`, 'g');
 
 function* files(dir) {
   for (const name of readdirSync(dir)) {

@@ -56,9 +56,13 @@ for (const path of files(OUT)) {
     if (source !== "'self'" && !/^'sha256-[A-Za-z0-9+/=]+'$/.test(source)) problems.push(`${path}: script-src allows ${source}`);
   }
   const hashes = new Set(sources.filter(s => s.startsWith("'sha256-")).map(s => s.slice(8, -1)));
-  for (const [, attrs, body] of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
-    if (/\bsrc=/.test(attrs ?? '') || body === '') continue;
-    if (/\btype="application\/(?:ld\+)?json"/.test(attrs ?? '')) continue;
+  // Any letter case, any attributes, and an end tag with spaces or attributes before its ">" (browsers accept
+  // all of these), so no inline script escapes the check by how its tags are written.
+  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
+    if (/\ssrc\s*=/i.test(attrs) || body === '') continue;
+    // Data blocks (JSON and other non-JavaScript types) don't run, so they need no hash.
+    const type = /\stype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]?.toLowerCase();
+    if (type && type !== 'module' && !type.includes('javascript')) continue;
     const hash = createHash('sha256').update(body, 'utf8').digest('base64');
     if (!hashes.has(hash)) problems.push(`${path}: an inline script isn't covered by the policy (sha256-${hash})`);
   }

@@ -24,7 +24,8 @@ async function listHtml(dir) {
 }
 
 // Inline scripts the browser runs: no src, and no type, or a JavaScript type (JSON data blocks don't run).
-const INLINE_SCRIPT = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+// Any letter case and attributes, and an end tag with spaces or attributes before its ">", as browsers accept.
+const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 const runs = (attrs = '') => {
   if (/\ssrc\s*=/i.test(attrs)) return false;
   const type = /\stype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]?.toLowerCase();
