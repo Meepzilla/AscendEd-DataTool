@@ -50,7 +50,7 @@ describe('with protection on', () => {
     expect(after.x1).toBe(before.x1);
     expect(after.x3).toBe(before.x3);
     expect(after.x2).not.toBe(before.x2);
-    expect(Object.values(after).every(v => v.startsWith('enc1:'))).toBe(true);
+    expect(Object.values(after).every(v => v.startsWith('enc2:'))).toBe(true);
     expect(await store.readDurableList(X)).toEqual(list);
   });
 
@@ -62,7 +62,7 @@ describe('with protection on', () => {
   });
 
   it('rewrites a row that changed in storage behind its back (another tab), instead of trusting what it last saw', async () => {
-    const other = await store.encryptStoredValue(X, JSON.stringify(session('x2', 'from another tab')));
+    const other = await store.encryptStoredValue(X, JSON.stringify(session('x2', 'from another tab')), 'x2');
     await idb.putRecords('sessions', [{ k: 'x2', v: other, o: 1 }]);
     const list = [session('x1', 'edited'), session('x2'), session('x3')];
     await store.setItemAsync(X, JSON.stringify(list));
@@ -88,11 +88,11 @@ describe('with protection on', () => {
     const list = [session('x1'), session('x2'), session('x3')];
     expect(await store.verifyStoredList(X, list)).toBe(true);
     // The same record stored again with a new IV: decrypted and compared, and still matches.
-    const same = await store.encryptStoredValue(X, JSON.stringify(session('x2')));
+    const same = await store.encryptStoredValue(X, JSON.stringify(session('x2')), 'x2');
     await idb.putRecords('sessions', [{ k: 'x2', v: same, o: 1 }]);
     expect(await store.verifyStoredList(X, list)).toBe(true);
     // A different record under the same id: caught.
-    const other = await store.encryptStoredValue(X, JSON.stringify(session('x2', 'changed')));
+    const other = await store.encryptStoredValue(X, JSON.stringify(session('x2', 'changed')), 'x2');
     await idb.putRecords('sessions', [{ k: 'x2', v: other, o: 1 }]);
     expect(await store.verifyStoredList(X, list)).toBe(false);
     // A missing row: caught.
@@ -110,9 +110,9 @@ describe('with protection on', () => {
 it('turning protection on encrypts every row, including ones saved before as plain text', async () => {
   await dataStore.hydrateLists(keys);
   await store.setItemAsync(X, JSON.stringify([session('x1'), session('x2')]));
-  expect((await idb.getAllRecords('sessions')).every(r => !r.v.startsWith('enc1:'))).toBe(true);
+  expect((await idb.getAllRecords('sessions')).every(r => !r.v.startsWith('enc2:'))).toBe(true);
   await store.enablePasscode('passcode1');
-  expect((await idb.getAllRecords('sessions')).every(r => r.v.startsWith('enc1:'))).toBe(true);
+  expect((await idb.getAllRecords('sessions')).every(r => r.v.startsWith('enc2:'))).toBe(true);
   await store.setItemAsync(X, JSON.stringify([session('x1'), session('x2', 'edited')]));
-  expect((await idb.getAllRecords('sessions')).every(r => r.v.startsWith('enc1:'))).toBe(true);
+  expect((await idb.getAllRecords('sessions')).every(r => r.v.startsWith('enc2:'))).toBe(true);
 }, 30000);

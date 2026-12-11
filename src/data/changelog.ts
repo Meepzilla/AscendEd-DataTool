@@ -9,6 +9,17 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.0",
+    date: "2026-12-11",
+    title: "Tamper-Evident Encrypted Data",
+    summary: "With a passcode on, student data that was altered, swapped or replaced on the device is now refused instead of accepted as genuine.",
+    changes: [
+      { category: "improved", summary: "Encrypted Data Is Tied to Its Place", detail: "Each encrypted record is now locked to the exact spot it is stored in. A record moved or copied to another student, session or list no longer opens there, and is treated as damaged: left exactly as stored, never saved over, and reported so a backup can be restored." },
+      { category: "improved", summary: "Unencrypted Data Refused", detail: "Once everything on the device is in the new form, unencrypted student data found in storage is refused instead of being accepted and encrypted as if it were genuine. Data saved by earlier versions is converted automatically the next time the app is unlocked." },
+      { category: "improved", summary: "No Going Back to an Earlier Version", detail: "After the conversion, versions before 5.0.0 can't unlock this device's data (they say the passcode is wrong). The data is still safe on the device, and opening 5.0.0 or later again unlocks it as before." },
+    ],
+  },
+  {
     version: "4.9.5",
     date: "2026-12-11",
     title: "Smaller Fixes: Custom Goals, Reports, Data Entry and Updates",

@@ -28,6 +28,16 @@
 //
 // A forgotten passcode can be recovered with the recovery key (see unlockWithRecoveryKey). Without
 // either, the data can only be erased and restored from a backup.
+//
+// Integrity: each value is encrypted (`enc2:`) with its place in storage as AES-GCM additional data: the
+// localStorage key, or the IndexedDB store and record id. A value moved to another key or row, or copied
+// from one, no longer opens there, and is treated as damaged. Values written by earlier versions (`enc1:`,
+// no additional data) and plain text left from before protection was on are re-encrypted at unlock. Once
+// nothing in the older forms is left, the device is "sealed": the passcode check value itself is stored in
+// the new form (so it can't be put back without the data key), and from then on plain text in student-data
+// storage is refused as damaged instead of being accepted as genuine. `enc1:` values are then accepted only under
+// the data key (not the old passcode key): a tab still running an earlier version may write them until it reloads,
+// and without the data key nobody else can make one. They are rewritten bound on the next save or unlock.
 
 import { getLockoutRemainingMs, isLockedOut, recordAttempt } from './attempt-lockout';
 import * as idb from './indexed-db-store';
@@ -53,7 +63,12 @@ export class DamagedPasscodeSettingsError extends Error {
     this.name = 'DamagedPasscodeSettingsError';
   }
 }
+/** Values (and wrapped keys) written by earlier versions, and password-protected backups: AES-GCM, no additional data. */
 const PREFIX = 'enc1:';
+/** Values bound to their place in storage: AES-GCM with the storage key or row as additional data. */
+const BOUND_PREFIX = 'enc2:';
+/** Additional data for the passcode check value once the device is sealed (see the header). */
+const CHECK_CONTEXT = 'ascended/check';
 /** Known plaintext encrypted under the data key, to tell a right passcode or recovery key from a wrong one. Not a secret. */
 export const CHECK_TEXT = 'ascended-passcode-check';
 const SPACE_CHECK_KEY = '__ascended_space_check';
@@ -296,7 +311,7 @@ export async function refreshFromStorage(storageKey: string): Promise<boolean> {
     cache.set(storageKey, null);
     return true;
   }
-  if (!raw.startsWith(PREFIX)) return false;
+  if (!isEncryptedValue(raw)) return false;
   let plain: string;
   try {
     plain = await decryptStoredValue(storageKey, raw);
@@ -395,6 +410,17 @@ let onWriteError: ((error: unknown, storageKey?: string) => void) | null = null;
 export const PERSIST_MAX_ATTEMPTS = 3;
 export const PERSIST_RETRY_DELAYS_MS = [250, 1000];
 let persistRetryDelays = [...PERSIST_RETRY_DELAYS_MS];
+/**
+ * Test-only: puts the passcode settings back as an earlier version wrote them (the check value in the earlier,
+ * unbound form: not sealed), to test upgrading an install that earlier versions set up. Needs the app unlocked.
+ */
+export async function unsealForTests() {
+  const config = readConfig();
+  if (!config || config.v !== 2 || !key) throw new Error('Unlock first');
+  rewriteAll([], JSON.stringify({ ...config, check: await encryptWith(key, CHECK_TEXT) }));
+  sealedThisSession = false;
+}
+
 /** Test-only: shorten the wait between persist retries (module reload restores the defaults). */
 export function setPersistRetryDelaysForTests(delays: number[]) {
   persistRetryDelays = delays;
@@ -481,33 +507,98 @@ async function decryptWith(k: CryptoKey, stored: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 
+/** Encrypts `text` bound to `context` (its place in storage): it opens only with the same context. */
+async function encryptBound(k: CryptoKey, text: string, context: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = new TextEncoder().encode(context);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, k, new TextEncoder().encode(text)));
+  const all = new Uint8Array(iv.length + data.length);
+  all.set(iv);
+  all.set(data, iv.length);
+  return BOUND_PREFIX + b64Chunked(all);
+}
+
+/** Opens a value encryptBound wrote for `context`; throws for any other context, key or a changed value. */
+async function decryptBound(k: CryptoKey, stored: string, context: string): Promise<string> {
+  if (!stored.startsWith(BOUND_PREFIX)) throw new Error('Not encrypted');
+  const all = unb64(stored.slice(BOUND_PREFIX.length));
+  const additionalData = new TextEncoder().encode(context);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12), additionalData }, k, all.subarray(12));
+  return new TextDecoder().decode(plain);
+}
+
+/** Whether a stored value is encrypted, in either form. */
+const isEncryptedValue = (stored: string) => stored.startsWith(PREFIX) || stored.startsWith(BOUND_PREFIX);
+/** Additional data for a localStorage value: its key. */
+const valueContext = (storageKey: string) => `ascended/value/${storageKey}`;
+/** Additional data for an IndexedDB list row: its store and record id. */
+const rowContext = (store: string, id: string) => `ascended/row/${store}/${id}`;
+/** The context of a stored value: a list row when `rowId` is given, else the localStorage value. */
+function contextFor(storageKey: string, rowId?: string): string {
+  if (rowId === undefined) return valueContext(storageKey);
+  const info = listKeyInfo(storageKey);
+  if (!info) throw new Error(`Not a list key: ${storageKey}`);
+  return rowContext(info.store, rowId);
+}
+
+/** The passcode check value: bound (`enc2:`) once the device is sealed, else as earlier versions wrote it. */
+async function openCheck(dek: CryptoKey, check: string): Promise<string> {
+  return check.startsWith(BOUND_PREFIX) ? decryptBound(dek, check, CHECK_CONTEXT) : decryptWith(dek, check);
+}
+
+/**
+ * Whether the device is sealed (see the header): set when this session unlocked a sealed config or sealed it, and
+ * read from the stored check value too, so a tab sees a seal another tab made. Only ever turned off by turning
+ * protection off or erasing.
+ */
+let sealedThisSession = false;
+function isSealed(): boolean {
+  if (sealedThisSession) return true;
+  const check = readConfig()?.check;
+  return typeof check === 'string' && check.startsWith(BOUND_PREFIX);
+}
+
+/** A value in a form a sealed device refuses: plain text, or encrypted without its place in storage. */
+const isUnboundValue = (stored: string) => !stored.startsWith(BOUND_PREFIX);
+
 /**
  * Encrypts one stored string with the current key, exactly as the whole-blob path did: sensitive keys
  * (students, sessions, goal templates, student groups, ABC lists, the Data Entry draft) are encrypted
  * when protection is on, everything else is stored as it is.
  */
-export async function encryptStoredValue(storageKey: string, text: string): Promise<string> {
+export async function encryptStoredValue(storageKey: string, text: string, rowId?: string): Promise<string> {
   if (isSensitiveKey(storageKey) && isPasscodeEnabled()) {
     if (!key) throw new Error('Locked');
-    return encryptWith(key, text);
+    return encryptBound(key, text, contextFor(storageKey, rowId));
   }
   return text;
 }
 
-/** Decrypts one stored string; throws when it is encrypted and neither the data key nor the old passcode key opens it. */
-export async function decryptStoredValue(storageKey: string, stored: string): Promise<string> {
-  return (await decryptStoredValueWithKey(storageKey, stored)).plain;
+/**
+ * Decrypts one stored string: a localStorage value, or with `rowId` an IndexedDB list row. Throws when it is
+ * encrypted and doesn't open (damaged, or moved from another key or row), and, once the device is sealed, when it
+ * is plain text or in the earlier encrypted form.
+ */
+export async function decryptStoredValue(storageKey: string, stored: string, rowId?: string): Promise<string> {
+  return (await decryptStoredValueWithKey(storageKey, stored, rowId)).plain;
 }
 
-/** decryptStoredValue, also saying whether the current data key opened it (false: plain text or the old passcode key). */
-async function decryptStoredValueWithKey(storageKey: string, stored: string): Promise<{ plain: string; current: boolean }> {
-  if (!stored.startsWith(PREFIX)) return { plain: stored, current: false };
+/** decryptStoredValue, also saying whether it is stored as a save would store it now (bound, under the data key). */
+async function decryptStoredValueWithKey(storageKey: string, stored: string, rowId?: string): Promise<{ plain: string; current: boolean }> {
+  const protectedOn = isSensitiveKey(storageKey) && isPasscodeEnabled();
+  if (!isEncryptedValue(stored)) {
+    if (protectedOn && isSealed()) throw new Error('Not encrypted: refused on a sealed device');
+    return { plain: stored, current: false };
+  }
   if (!isSensitiveKey(storageKey) || !key) throw new Error('Locked');
+  if (stored.startsWith(BOUND_PREFIX)) return { plain: await decryptBound(key, stored, contextFor(storageKey, rowId)), current: true };
   try {
-    return { plain: await decryptWith(key, stored), current: true };
+    // The earlier form under the data key: not bound to its place, so rewritten on the next save (current false).
+    return { plain: await decryptWith(key, stored), current: false };
   } catch (error) {
-    // Still stored under the old passcode key (an interrupted migration): readable this session.
-    if (legacyKey) {
+    // Still stored under the old passcode key (an interrupted migration): readable this session. Not on a sealed
+    // device, which has nothing left under the old passcode key.
+    if (legacyKey && !(protectedOn && isSealed())) {
       try {
         return { plain: await decryptWith(legacyKey, stored), current: false };
       } catch {
@@ -529,7 +620,7 @@ function stableStringify(value: unknown): string {
 }
 
 /** The stored length of a value once encrypted (prefix + base64 of IV, ciphertext and tag). */
-const encryptedLength = (text: string) => PREFIX.length + Math.ceil((12 + new TextEncoder().encode(text).length + 16) / 3) * 4;
+const encryptedLength = (text: string) => BOUND_PREFIX.length + Math.ceil((12 + new TextEncoder().encode(text).length + 16) / 3) * 4;
 
 /** Whether replacing `key`'s stored value with one `newLength` long fits in storage (checked synchronously). */
 function fits(storageKey: string, newLength: number): boolean {
@@ -607,7 +698,7 @@ async function persistListRecords(storageKey: string): Promise<void> {
       row = { k: id, v: was.v, o: positions[i] };
       if (stored.o !== positions[i]) changed.push(row);
     } else {
-      row = { k: id, v: await encryptStoredValue(storageKey, json), o: positions[i] };
+      row = { k: id, v: await encryptStoredValue(storageKey, json, id), o: positions[i] };
       changed.push(row);
       written.add(id);
     }
@@ -624,7 +715,7 @@ async function persistListRecords(storageKey: string): Promise<void> {
     const expected = rows[i];
     if (back[i].k !== expected.k) throw new Error('Save verification failed: a stored record does not match.');
     if (written.has(expected.k)) {
-      const readBack = await decryptStoredValue(storageKey, back[i].v);
+      const readBack = await decryptStoredValue(storageKey, back[i].v, back[i].k);
       if (readBack !== jsonById.get(expected.k)) throw new Error('Save verification failed: a stored record does not match.');
     } else if (back[i].v !== expected.v) {
       throw new Error('Save verification failed: a stored record does not match.');
@@ -659,7 +750,7 @@ async function verifyKnownRows(storageKey: string, expected: unknown): Promise<b
     const was = known.rows.get(rows[i].k);
     if (was && was.v === rows[i].v && was.json === JSON.stringify(expected[i])) continue;
     try {
-      const plain = await decryptStoredValue(storageKey, rows[i].v);
+      const plain = await decryptStoredValue(storageKey, rows[i].v, rows[i].k);
       if (stableStringify(JSON.parse(plain)) !== stableStringify(expected[i])) return false;
     } catch {
       return false;
@@ -681,7 +772,7 @@ async function persistOnce(storageKey: string): Promise<void> {
     await persistListRecords(storageKey);
   } else {
     const value = cache.get(storageKey);
-    const stored = value === null || value === undefined ? null : await encryptWith(key!, value);
+    const stored = value === null || value === undefined ? null : await encryptBound(key!, value, valueContext(storageKey));
     // A damaged value put back as it was stored (restoreItem) is left alone.
     if (undecryptable.has(storageKey)) return;
     if (stored === null) localStorage.removeItem(storageKey);
@@ -965,9 +1056,9 @@ export async function readDurableListResult(storageKey: string): Promise<{ ok: t
       const protectedOn = isSensitiveKey(storageKey) && isPasscodeEnabled();
       const seen = new Map<string, { json: string; v: string }>();
       for (const row of rows) {
-        const { plain, current } = await decryptStoredValueWithKey(storageKey, row.v);
+        const { plain, current } = await decryptStoredValueWithKey(storageKey, row.v, row.k);
         values.push(JSON.parse(plain));
-        if (protectedOn ? current : !row.v.startsWith(PREFIX)) seen.set(row.k, { json: plain, v: row.v });
+        if (protectedOn ? current : !isEncryptedValue(row.v)) seen.set(row.k, { json: plain, v: row.v });
       }
       if (!protectedOn || key) rememberRows(info.store, protectedOn ? key : null, seen);
       return { ok: true, values };
@@ -1135,7 +1226,7 @@ async function keyFor(passcode: string, config: PasscodeConfig): Promise<CryptoK
   }
   try {
     const dek = await unwrapDek(config.wrappedDek, kek);
-    return (await decryptWith(dek, config.check)) === CHECK_TEXT ? dek : null;
+    return (await openCheck(dek, config.check)) === CHECK_TEXT ? dek : null;
   } catch {
     return null;
   }
@@ -1149,7 +1240,7 @@ async function dekFromRecoveryKey(input: string, config: PasscodeConfig): Promis
   try {
     const rkek = await deriveKey(normalized, unb64(config.recoverySalt), config.recoveryIterations ?? ITERATIONS);
     const dek = await unwrapDek(config.wrappedDekRecovery, rkek);
-    return (await decryptWith(dek, config.check)) === CHECK_TEXT ? dek : null;
+    return (await openCheck(dek, config.check)) === CHECK_TEXT ? dek : null;
   } catch {
     return null;
   }
@@ -1195,20 +1286,34 @@ async function loadAndMigrateValues(kek: CryptoKey | null, dek: CryptoKey, fillC
     undecryptable.clear();
   }
   legacyKeys.clear();
+  const sealed = isSealed();
   const toRewrite: [string, string][] = [];
   for (const storageKey of sensitiveKeysInStorage()) {
     const stored = localStorage.getItem(storageKey)!;
     let plain: string | null = null;
     let legacy = false;
-    if (!stored.startsWith(PREFIX)) {
+    if (stored.startsWith(BOUND_PREFIX)) {
+      // Opens only under this key: a value copied here from another key is damaged, not genuine.
+      try {
+        plain = await decryptBound(dek, stored, valueContext(storageKey));
+      } catch {
+        plain = null;
+      }
+    } else if (sealed && !stored.startsWith(PREFIX)) {
+      // A sealed device stores no plain text: plain text here was put there from outside the app, and is left
+      // exactly as stored, marked unreadable, never accepted as genuine.
+      plain = null;
+    } else if (!stored.startsWith(PREFIX)) {
       // Stored plaintext (written before protection was on): readable, needs encrypting.
       plain = stored;
       legacy = true;
     } else {
       try {
         plain = await decryptWith(dek, stored);
+        // The earlier form, without its place in storage: re-encrypted in the bound form.
+        legacy = true;
       } catch {
-        if (kek) {
+        if (kek && !sealed) {
           try {
             plain = await decryptWith(kek, stored);
             legacy = true;
@@ -1224,7 +1329,7 @@ async function loadAndMigrateValues(kek: CryptoKey | null, dek: CryptoKey, fillC
       continue;
     }
     if (fillCache) cache.set(storageKey, plain);
-    if (legacy) toRewrite.push([storageKey, await encryptWith(dek, plain)]);
+    if (legacy) toRewrite.push([storageKey, await encryptBound(dek, plain, valueContext(storageKey))]);
   }
   if (toRewrite.length) {
     try {
@@ -1277,6 +1382,8 @@ async function scanIdbLegacy(kek: CryptoKey | null, dek: CryptoKey): Promise<voi
     let legacy = false;
     let damaged = false;
     for (const row of rows) {
+      // Bound rows are under the data key by construction.
+      if (row.v.startsWith(BOUND_PREFIX)) continue;
       if (!row.v.startsWith(PREFIX)) {
         legacy = true;
         continue;
@@ -1402,14 +1509,14 @@ export async function unlock(passcode: string): Promise<boolean> {
     legacyKey = kek;
     await loadAndMigrateValues(kek, dek, true, JSON.stringify(readConfig()));
     await scanIdbLegacy(kek, dek);
-    await sealPlaintextRows();
+    await upgradeStoredData();
     return true;
   }
   const kek = await deriveKey(passcode, unb64(config.salt), config.iterations);
   let dek: CryptoKey | null = null;
   try {
     dek = await unwrapDek(config.wrappedDek, kek);
-    if ((await decryptWith(dek, config.check)) !== CHECK_TEXT) dek = null;
+    if ((await openCheck(dek, config.check)) !== CHECK_TEXT) dek = null;
   } catch {
     dek = null;
   }
@@ -1422,7 +1529,7 @@ export async function unlock(passcode: string): Promise<boolean> {
   legacyKey = kek;
   await loadAndMigrateValues(kek, dek, true, JSON.stringify(config));
   await scanIdbLegacy(kek, dek);
-  await sealPlaintextRows();
+  await upgradeStoredData();
   return true;
 }
 
@@ -1479,13 +1586,13 @@ function rewriteAll(entries: [string, string][], configValue: string | null) {
  * write meanwhile, so values that changed are encoded again until none have; the caller then stores the result
  * straight away (synchronously), so nothing written in between is lost.
  */
-async function encodeCurrent(read: () => [string, string | null][], encode: (value: string) => Promise<string>, waitForWrites: boolean) {
+async function encodeCurrent(read: () => [string, string | null][], encode: (value: string, storageKey: string) => Promise<string>, waitForWrites: boolean) {
   const done = new Map<string, { value: string; out: string }>();
   for (;;) {
     if (waitForWrites) await flushWrites();
     const changed = read().filter(([k, v]) => v !== null && done.get(k)?.value !== v) as [string, string][];
     if (!changed.length) break;
-    for (const [k, v] of changed) done.set(k, { value: v, out: await encode(v) });
+    for (const [k, v] of changed) done.set(k, { value: v, out: await encode(v, k) });
   }
   const current = new Map(read());
   return [...done].filter(([k, d]) => current.get(k) === d.value).map(([k, d]) => [k, d.out] as [string, string]);
@@ -1499,7 +1606,7 @@ async function encodeCurrent(read: () => [string, string | null][], encode: (val
  * rows are written (see rowsRewrite). Throws when a write fails; rows already
  * written stay written, so callers order their steps so that any mix of old and new rows is still readable.
  */
-async function rewriteIdbRows(transform: (stored: string) => Promise<string | null>): Promise<void> {
+async function rewriteIdbRows(transform: (stored: string, context: string) => Promise<string | null>): Promise<void> {
   if (!idb.isIndexedDbSupported()) return;
   // Pending writes finish first (a failed one was already reported; what is stored is what gets rewritten). No
   // await between the last check and taking the gate, so no write starts in between; later ones wait for it.
@@ -1514,7 +1621,7 @@ async function rewriteIdbRows(transform: (stored: string) => Promise<string | nu
     for (const store of Object.values(idb.LIST_STORES)) {
       const changed: idb.IdRecord[] = [];
       for (const row of await idb.getAllRecords(store)) {
-        const next = await transform(row.v);
+        const next = await transform(row.v, rowContext(store, row.k));
         if (next !== null && next !== row.v) changed.push({ ...row, v: next });
       }
       plan.push([store, changed]);
@@ -1526,31 +1633,99 @@ async function rewriteIdbRows(transform: (stored: string) => Promise<string | nu
   }
 }
 
-/** A stored value as plaintext: under the data key, else the passcode key of an older install. Throws if neither opens it. */
-async function decryptAny(stored: string): Promise<string> {
-  if (!stored.startsWith(PREFIX)) return stored;
+/**
+ * A stored value as plaintext: bound to `context` under the data key, else (not sealed) the earlier form under the
+ * data key or the passcode key of an older install, or plain text. Throws if it doesn't open.
+ */
+async function decryptAny(stored: string, context: string): Promise<string> {
   if (!key) throw new Error('Locked');
+  if (stored.startsWith(BOUND_PREFIX)) return decryptBound(key, stored, context);
+  const sealed = isSealed();
+  if (!stored.startsWith(PREFIX)) {
+    if (sealed) throw new Error('Not encrypted: refused on a sealed device');
+    return stored;
+  }
   try {
     return await decryptWith(key, stored);
   } catch (error) {
-    if (legacyKey) return decryptWith(legacyKey, stored);
+    if (legacyKey && !sealed) return decryptWith(legacyKey, stored);
     throw error;
   }
 }
 
 /**
- * With protection on, every IndexedDB row should be encrypted. Rows left as plaintext (an earlier version could
- * turn protection on without encrypting lists that weren't loaded yet) are encrypted under the data key. Runs
- * after unlocking, before the app loads; best effort, tried again on the next unlock.
+ * Brings every IndexedDB row into the bound form under the data key: plain text (an earlier version could turn
+ * protection on without encrypting lists that weren't loaded yet), and rows in the earlier encrypted form under the
+ * data key or the old passcode key. Rows that open under neither are damaged and left exactly as stored. Returns
+ * whether every row is now bound (damaged bound rows count: they are refused either way), which is what sealing
+ * needs. On a sealed device only `enc1:` rows under the data key are upgraded (see the header); plain text is left
+ * as stored, refused.
  */
-async function sealPlaintextRows() {
+async function upgradeRows(dek: CryptoKey): Promise<boolean> {
+  let allBound = true;
+  await rewriteIdbRows(async (stored, context) => {
+    if (stored.startsWith(BOUND_PREFIX)) return null;
+    let plain: string;
+    try {
+      plain = await decryptAny(stored, context);
+    } catch {
+      allBound = false;
+      return null;
+    }
+    return encryptBound(dek, plain, context);
+  });
+  return allBound;
+}
+
+/**
+ * Seals the device (see the header) once nothing in student-data storage is left in the older forms: the check value
+ * is rewritten bound, and from then on plain text and `enc1:` values are refused. Only after every row and value was
+ * upgraded: a value still in an older form (a write failed, or one neither key opens) leaves it unsealed, tried again
+ * on the next unlock. Best effort: a failure leaves everything readable as before.
+ */
+async function sealIfComplete(dek: CryptoKey, rowsBound: boolean): Promise<void> {
+  if (isSealed()) {
+    sealedThisSession = true;
+    return;
+  }
+  if (!rowsBound || legacyKeys.size || legacyStores.size) return;
+  try {
+    if (sensitiveKeysInStorage().some(storageKey => isUnboundValue(localStorage.getItem(storageKey) ?? ''))) return;
+    if (idb.isIndexedDbSupported()) {
+      for (const store of Object.values(idb.LIST_STORES)) {
+        if ((await idb.getAllRecords(store)).some(row => isUnboundValue(row.v))) return;
+      }
+    }
+    const config = readConfig();
+    if (!config || config.v !== 2 || key !== dek) return;
+    const sealedConfig: PasscodeConfigV2 = { ...config, check: await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT) };
+    // Through rewriteAll, which every other change to the stored settings at unlock uses too.
+    rewriteAll([], JSON.stringify(sealedConfig));
+    sealedThisSession = true;
+    legacyStores.clear();
+    try { localStorage.setItem(DEK_IDB_FLAG_KEY, '1'); } catch { /* the flag is a hint */ }
+  } catch {
+    /* not sealed this time: tried again on the next unlock */
+  }
+}
+
+/**
+ * After unlocking (or setting up protection), before the app loads: upgrades every IndexedDB row to the bound form,
+ * then seals the device if nothing is left in the older forms. Best effort, tried again on the next unlock: until
+ * sealed, values in the older forms stay readable as before.
+ */
+async function upgradeStoredData() {
   if (!key) return;
   const dek = key;
+  let rowsBound = false;
   try {
-    await rewriteIdbRows(async stored => (stored.startsWith(PREFIX) ? null : encryptWith(dek, stored)));
+    rowsBound = await upgradeRows(dek);
+    // Rows under the old passcode key were rewritten under the data key.
+    if (rowsBound) legacyStores.clear();
   } catch {
-    // Still readable (plaintext passes through decryption); sealed on a later unlock.
+    // Still readable (the older forms pass through decryption until sealed); upgraded on a later unlock.
   }
+  await sealIfComplete(dek, rowsBound);
 }
 
 /** Turns protection on: encrypts the student data with a new passcode. When a recovery key is given, it is set up too (see generateRecoveryKey). */
@@ -1563,7 +1738,7 @@ export async function enablePasscode(passcode: string, autoLockMinutes = 15, rec
     ...(recovery ? { recoverySalt: recovery.salt, recoveryIterations: recovery.iterations, wrappedDekRecovery: recovery.wrappedDek } : {}),
   };
   const readStorage = () => sensitiveKeysInStorage().map(storageKey => [storageKey, localStorage.getItem(storageKey)] as [string, string | null]);
-  const encrypted = await encodeCurrent(readStorage, value => encryptWith(dek, value), false);
+  const encrypted = await encodeCurrent(readStorage, (value, storageKey) => encryptBound(dek, value, valueContext(storageKey)), false);
   const plain = readStorage();
   rewriteAll(encrypted, JSON.stringify(config));
   key = dek;
@@ -1580,11 +1755,14 @@ export async function enablePasscode(passcode: string, autoLockMinutes = 15, rec
   // encrypted can't be read without the key it was written with, so it is left as it is (it was already unreadable).
   // If this stops part way, the rest stay plaintext and readable, and the next unlock encrypts them. The passcode
   // is on from here (the config is written), so a failure here must not be reported as the passcode not being set.
+  let rowsBound = false;
   try {
-    await rewriteIdbRows(async stored => (stored.startsWith(PREFIX) ? null : encryptWith(dek, stored)));
+    rowsBound = await upgradeRows(dek);
   } catch {
     /* the next unlock encrypts the rows left */
   }
+  // Sealed straight away when every row and value was encrypted; otherwise on the unlock that finishes the job.
+  await sealIfComplete(dek, rowsBound);
 }
 
 /** Checks the passcode for change/disable, without reloading the data the app is using. */
@@ -1651,10 +1829,10 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
   if (damaged.length) {
     throw new Error(`Passcode protection can't be turned off while some data can't be read (${damaged.map(q => q.label).join(', ')}): turning it off would remove the only key to it. Restore a backup in Settings first, then turn protection off.`);
   }
-  const toPlain = async (stored: string) => {
-    if (!stored.startsWith(PREFIX)) return null;
+  const toPlain = async (stored: string, context: string) => {
+    if (!isEncryptedValue(stored)) return null;
     try {
-      return await decryptAny(stored);
+      return await decryptAny(stored, context);
     } catch {
       throw new Error("Passcode protection can't be turned off: some saved data can't be opened with this passcode. Restore a backup in Settings first, then turn protection off.");
     }
@@ -1678,6 +1856,7 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
   const listCache = [...cache].filter(([storageKey]) => isListKey(storageKey) && getListBackend(storageKey) === 'idb');
   key = null;
   legacyKey = null;
+  sealedThisSession = false;
   legacyKeys.clear();
   legacyStores.clear();
   clearDekIdbFlag();
@@ -1701,6 +1880,7 @@ export function eraseProtectedData() {
   void deleteAllListData().catch(() => {});
   key = null;
   legacyKey = null;
+  sealedThisSession = false;
   legacyKeys.clear();
   legacyStores.clear();
   clearDekIdbFlag();
@@ -1728,21 +1908,7 @@ export async function createRecoveryKey(): Promise<string> {
   // would then lose them for good: re-encrypt every such row under the data key first, loaded or not. Rows
   // neither key opens are damaged already and are left as they are.
   const dek = key;
-  await rewriteIdbRows(async stored => {
-    if (!stored.startsWith(PREFIX)) return encryptWith(dek, stored);
-    try {
-      await decryptWith(dek, stored);
-      return null;
-    } catch {
-      /* not under the data key */
-    }
-    if (!legacyKey) return null;
-    try {
-      return await encryptWith(dek, await decryptWith(legacyKey, stored));
-    } catch {
-      return null;
-    }
-  });
+  await upgradeRows(dek);
   legacyStores.clear();
   await reencryptLegacyValues();
   const recoveryKey = generateRecoveryKey();
@@ -1782,7 +1948,7 @@ export async function unlockWithRecoveryKey(input: string): Promise<boolean> {
   await loadAndMigrateValues(null, dek, true, JSON.stringify(config));
   // Same as a passcode unlock: rows an earlier version left as plaintext in IndexedDB are
   // encrypted under the data key, so recovery does not leave them readable on disk.
-  await sealPlaintextRows();
+  await upgradeStoredData();
   return true;
 }
 
@@ -1823,7 +1989,7 @@ export async function resetPasscodeWithRecoveryKey(recoveryKey: string, next: st
   // reencryptLegacyValues covers values keyed under the old passcode; rows an earlier version
   // left as plaintext in IndexedDB are not keyed at all, so seal them under the data key too,
   // as a passcode unlock does.
-  await sealPlaintextRows();
+  await upgradeStoredData();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const newKek = await deriveKey(next, salt, ITERATIONS);
   const wrappedDek = await wrapDek(dek, newKek);

@@ -60,7 +60,7 @@ describe('student groups with passcode protection', () => {
 
     await store.enablePasscode('passcode1');
     await store.flushWrites();
-    expect(storage.getItem(GROUPS)!.startsWith('enc1:')).toBe(true);
+    expect(storage.getItem(GROUPS)!.startsWith('enc2:')).toBe(true);
     expect(storage.getItem(GROUPS)).not.toContain('Room 12');
     // Encrypted text is random base64, which can contain any short run of letters and digits, but never a quote
     // or a space, so the plaintext is looked for with its JSON quotes (a bare 's1' matched by chance in about 2% of runs).
@@ -78,7 +78,7 @@ describe('student groups with passcode protection', () => {
     await store.enablePasscode('passcode1');
     await store.changePasscode('passcode1', 'passcode2');
     await store.flushWrites();
-    expect(storage.getItem(GROUPS)!.startsWith('enc1:')).toBe(true);
+    expect(storage.getItem(GROUPS)!.startsWith('enc2:')).toBe(true);
     expect(groupsMod.getStudentGroups('u')).toEqual(groupList);
     await store.disablePasscode('passcode2');
     await store.flushWrites();
@@ -142,7 +142,7 @@ describe('ABC lists with passcode protection', () => {
 
     await store.enablePasscode('passcode1');
     await store.flushWrites();
-    expect(storage.getItem(ABC)!.startsWith('enc1:')).toBe(true);
+    expect(storage.getItem(ABC)!.startsWith('enc2:')).toBe(true);
     expect(storage.getItem(ABC)).not.toContain('Asked to wait');
     expect(abc.loadCustomAbcLists()).toEqual(customAbc);
 
@@ -157,7 +157,7 @@ describe('ABC lists with passcode protection', () => {
     await store.enablePasscode('passcode1');
     await store.changePasscode('passcode1', 'passcode2');
     await store.flushWrites();
-    expect(storage.getItem(ABC)!.startsWith('enc1:')).toBe(true);
+    expect(storage.getItem(ABC)!.startsWith('enc2:')).toBe(true);
     expect(abc.loadCustomAbcLists()).toEqual(customAbc);
     await store.disablePasscode('passcode2');
     await store.flushWrites();
@@ -223,7 +223,7 @@ describe('goal templates read back encrypted', () => {
     await store.setItemAsync(T, JSON.stringify(templates));
     const rows = await idb.getAllRecords('goalTemplates');
     expect(rows).toHaveLength(2);
-    expect(rows.every(r => r.v.startsWith('enc1:'))).toBe(true);
+    expect(rows.every(r => r.v.startsWith('enc2:'))).toBe(true);
     expect(rows.map(r => r.v).join('')).not.toContain('custom probe');
 
     const readBack = dataStore.readList<GoalTemplate>(T)!;
