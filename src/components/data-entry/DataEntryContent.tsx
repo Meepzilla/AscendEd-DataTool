@@ -120,9 +120,9 @@ export default function DataEntryContent() {
   const anyUnsaved = selectedStudentIds.some(id => !!pendingSaves[id] || hasUnsavedEntry(studentSessionStates[id], goalDefaults));
   const statesBuilt = Object.keys(studentSessionStates).length > 0;
   const {
-    sessionDate, sessionTime, sessionEndTime, chooseSessionDate, chooseSessionTime, chooseSessionEndTime, resetSessionToNow, resetSessionToBefore,
+    sessionDate, sessionDateChosen, sessionTime, sessionEndTime, chooseSessionDate, chooseSessionTime, chooseSessionEndTime, resetSessionToNow, resetSessionToBefore,
   } = useSessionTimes({
-    initial: draftHadEntries ? { date: draft?.sessionDate, time: draft?.sessionTime, endTime: draft?.sessionEndTime } : undefined,
+    initial: draftHadEntries ? { date: draft?.sessionDate, time: draft?.sessionTime, endTime: draft?.sessionEndTime, dateChosen: draft?.sessionDateChosen } : undefined,
     anyUnsaved,
     statesBuilt,
   });
@@ -144,6 +144,7 @@ export default function DataEntryContent() {
     return {
       savedAt: new Date().toISOString(),
       sessionDate: sessionDate?.toISOString(),
+      sessionDateChosen,
       sessionTime,
       sessionEndTime,
       selectedStudentIds,
@@ -154,7 +155,7 @@ export default function DataEntryContent() {
       // Until every student's state is built (first render), keep the draft's entries.
       students: Object.keys(studentSessionStates).length === 0 ? draftRef.current?.students ?? {} : studentsWithEntries,
     };
-  }, [studentSessionStates, pendingSaves, sessionDate, sessionTime, sessionEndTime, selectedStudentIds, focusedStudentSlotIndex,
+  }, [studentSessionStates, pendingSaves, sessionDate, sessionDateChosen, sessionTime, sessionEndTime, selectedStudentIds, focusedStudentSlotIndex,
     focusedGoalIndexByStudentId, isStudentAccessLocked, isHeaderCardCollapsed, goalDefaults]);
 
   // Whether a draft-save failure toast has already been shown for the current failure, so typing

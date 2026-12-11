@@ -12,11 +12,13 @@ import { defaultSessionTimes, previousSessionTimes } from '@/lib/session-time';
 // today. A past date or a time chosen in the pickers is kept: the date until it is changed back (or Reset Time
 // to Now), the times until that session is saved. Reset Time to Before marks the 30-minute chunk that just
 // ended (now minus 30 minutes to now) for recording a session that just happened, and counts as a chosen
-// time. Unsaved entries restored from another day keep their date and times until they are saved.
+// time. Unsaved entries restored from another day keep their date and times until they are saved; after that,
+// the date only stays in the past if the teacher picked it (the draft records which), not when it was simply
+// "now" on the day the entries were made.
 
 interface Options {
   /** The restored draft's date and times (when it had entries), else undefined to start now. */
-  initial?: { date?: string; time?: string; endTime?: string };
+  initial?: { date?: string; time?: string; endTime?: string; dateChosen?: boolean };
   /** Whether any student on screen has something entered that isn't saved. */
   anyUnsaved: boolean;
   /** Whether the students' card states are built yet (until then, what's entered isn't known). */
@@ -42,11 +44,12 @@ export function useSessionTimes({ initial, anyUnsaved, statesBuilt }: Options) {
     }
   }, [sessionTime]);
 
-  // A date restored from the draft that isn't today was chosen by the teacher: it stays for the next student's session
-  // too, as it did before the page was left (only the date itself was restored, so it used to become today).
+  // A past date the teacher picked, restored from the draft, stays for the next student's session too, as it did
+  // before the page was left. A restored date that was only "now" when the entries were made (yesterday's session,
+  // left unsaved) is kept for those entries but isn't a choice: the next session after they're saved is today.
   const pastDateChosenRef = useRef<boolean | null>(null);
   if (pastDateChosenRef.current === null) {
-    const restored = initial?.date ? parseDateOnly(initial.date) : null;
+    const restored = initial?.date && initial.dateChosen ? parseDateOnly(initial.date) : null;
     pastDateChosenRef.current = !!restored && !Number.isNaN(restored.getTime()) && restored.toDateString() !== new Date().toDateString();
   }
   const timeChosenRef = useRef(false);
@@ -124,5 +127,8 @@ export function useSessionTimes({ initial, anyUnsaved, statesBuilt }: Options) {
     };
   }, [sessionDate]);
 
-  return { sessionDate, sessionTime, sessionEndTime, chooseSessionDate, chooseSessionTime, chooseSessionEndTime, resetSessionToNow, resetSessionToBefore };
+  // Read at render: the choice changes only together with the date, which re-renders.
+  const sessionDateChosen = !!pastDateChosenRef.current;
+
+  return { sessionDate, sessionDateChosen, sessionTime, sessionEndTime, chooseSessionDate, chooseSessionTime, chooseSessionEndTime, resetSessionToNow, resetSessionToBefore };
 }
