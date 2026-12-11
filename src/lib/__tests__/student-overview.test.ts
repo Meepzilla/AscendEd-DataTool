@@ -204,6 +204,19 @@ describe('periodService byType', () => {
       { type: 'aac', label: 'AAC', delivered: 30, required: null, expected: null },
     ]);
   });
+  it('expects a per-year requirement in proportion to the share of the school year the period covers', () => {
+    // School year Aug 1 to Jul 31 (365 days); Oct 1-30 is 30 days of it.
+    const result = periodService([], {
+      services: [
+        { type: 'related', minutes: 60, per: 'week' },
+        { type: 'aac', minutes: 600, per: 'year' },
+      ],
+    }, new Date(2026, 9, 1), new Date(2026, 9, 30));
+    expect(result.byType.map(t => [t.type, t.expected])).toEqual([['related', 257], ['aac', 49]]);
+    const wholeYear = periodService([], { services: [{ type: 'aac', minutes: 600, per: 'year' }] }, new Date(2026, 7, 1), new Date(2027, 6, 31));
+    expect(wholeYear.expected).toBe(600);
+  });
+
   it('excludes sessions outside the [from, to] date range', () => {
     const result = periodService(
       [

@@ -117,8 +117,9 @@ const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).e
 /** Excel's own limit on a number format code. A longer one in a file is read only this far. */
 const MAX_FORMAT_CODE_LENGTH = 255;
 
-// Built-in number formats that show a date (ECMA-376 18.8.30).
-const BUILT_IN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
+// Built-in number formats that show a date (ECMA-376 18.8.30). 18-21 and 45-47 show only a time of day (h:mm,
+// mm:ss): their values are fractions of a day, not dates, so they stay numbers.
+const BUILT_IN_DATE_FORMATS = new Set([14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
 
 /** Which cell styles (by index) show a date. */
 function dateStyles(stylesXml: string | undefined): Set<number> {
@@ -234,7 +235,9 @@ export function readXlsx(data: Uint8Array): CellValue[][] {
       else if (type === 'b') value = raw === '1';
       else {
         const n = Number(raw);
-        value = Number.isFinite(n) && dates.has(Number(attr(attrs, 's') ?? 0)) ? serialToDate(n, date1904) : n;
+        // A time with no date (0 up to 1, e.g. 0.375 for 9:00) in a date-and-time format isn't a date either.
+        const isDate = Number.isFinite(n) && !(n >= 0 && n < 1) && dates.has(Number(attr(attrs, 's') ?? 0));
+        value = isDate ? serialToDate(n, date1904) : n;
       }
       row[col] = value;
     }

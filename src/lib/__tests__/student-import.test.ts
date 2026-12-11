@@ -5,6 +5,7 @@ import {
   applyStudentImport, classifyGoal, goalName, goalSimilarity, goalTarget, goalTargetDate, iepGlanceRows, importedIep, matchExistingStudents, moveIepToCurrentYear, parseDate, parseService,
   readStudentRows, splitGoals, yearLessADay,
 } from '../student-import';
+import { serviceLines } from '../student-overview';
 import type { Student } from '../types';
 
 // Made-up students; the layout follows an "IEP at a glance" sheet.
@@ -70,6 +71,28 @@ describe('reading students from the rows', () => {
     expect(students[1].goals.map(g => g.type)).toEqual(['LANGUAGE_COMPREHENSION', 'STORY_ELEMENTS']);
     expect(students[1].goals[0].target).toBe(70);
     expect(warnings).toEqual(['Row 5 was skipped: it has no student name.']);
+  });
+
+  it('reads "Annual Goals" as goals and keeps date headings that mention goals as dates', () => {
+    const { students } = readStudentRows([
+      ['Student Name', 'IEP Start Date', 'Goal Review Date', 'Annual Goals'],
+      ['Sam', '9/1/2026', '8/31/2027', 'Use 2-word phrases in 4 of 5 opportunities | Answer wh- questions with 70% accuracy'],
+    ]);
+    expect(students[0].goals).toHaveLength(2);
+    expect(students[0].iep).toMatchObject({ iepDate: '2026-09-01', annualReviewDate: '2027-08-31' });
+  });
+
+  it('takes the name from "Student Name", not a "Student ID" column before it', () => {
+    const { students } = readStudentRows([
+      ['Student ID', 'Student Name', 'Goals'],
+      ['123', 'Sam Lee', 'Use 2-word phrases in 4 of 5 opportunities'],
+    ]);
+    expect(students.map(s => s.name)).toEqual(['Sam Lee']);
+  });
+
+  it('prefers a "Name" heading over a bare "Student" one, but not a later "Case Manager Name"', () => {
+    expect(readStudentRows([['Student', 'Name', 'Goals'], ['7th', 'Sam Lee', 'Use words']]).students.map(s => s.name)).toEqual(['Sam Lee']);
+    expect(readStudentRows([['Student', 'Case Manager Name', 'Goals'], ['Sam Lee', 'Ms. Ray', 'Use words']]).students.map(s => s.name)).toEqual(['Sam Lee']);
   });
 
   it('needs a name column', () => {
@@ -349,6 +372,24 @@ describe('IEP details when importing again (review fixes)', () => {
     expect(older.savedIep).toBeUndefined();
     expect(importedIep(older, { iepDate: '2025-10-29', annualReviewDate: '2026-10-28' })).toEqual({ iepDate: '2026-10-29', annualReviewDate: '2027-10-28' });
   });
+
+  it('puts re-imported service minutes into the services an IEP edited in the app already has', () => {
+    const fromSheet = { iep: { serviceMinutes: 90, servicePer: 'week' as const } };
+    const edited = { services: [{ type: 'aac' as const, minutes: 600, per: 'year' as const }, { type: 'related' as const, minutes: 60, per: 'week' as const }] };
+    expect(serviceLines(importedIep(fromSheet, edited))).toEqual([
+      { type: 'aac', minutes: 600, per: 'year' },
+      { type: 'related', minutes: 90, per: 'week' },
+    ]);
+    // Without Related Service yet, it is added; without a services list, the single line is used as before.
+    expect(serviceLines(importedIep(fromSheet, { services: [edited.services[0]] }))).toEqual([
+      { type: 'related', minutes: 90, per: 'week' },
+      { type: 'aac', minutes: 600, per: 'year' },
+    ]);
+    expect(serviceLines(importedIep(fromSheet, {}))).toEqual([{ type: 'related', minutes: 90, per: 'week' }]);
+    // A sheet without minutes leaves the services alone.
+    expect(importedIep({ iep: {} }, edited).services).toEqual(edited.services);
+  });
+
 });
 
 describe('import target and frequency fixes', () => {

@@ -9,6 +9,19 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.9.3",
+    date: "2026-12-11",
+    title: "Import and Data Entry Fixes",
+    summary: "Student spreadsheets import more reliably, re-imported service minutes take effect, yearly service minutes are prorated on the Progress Report, and a hotkey no longer switches the student in Data Entry.",
+    changes: [
+      { category: "fixed", summary: "Spreadsheet Headings Read Correctly", detail: "Import Students read an \"Annual Goals\" column as a date and imported no goals, and a \"Student ID\" column before \"Student Name\" made the ID the student's name. Goal columns are now read as goals (a heading with \"date\" in it, like \"Goal Review Date\", is still a date), and the name comes from the name column, not an ID or number column." },
+      { category: "fixed", summary: "Re-imported Service Minutes", detail: "Re-importing a spreadsheet didn't change a student's required minutes if their IEP details had been edited in the app. The spreadsheet's minutes now replace that student's Related Service minutes; other services are kept." },
+      { category: "fixed", summary: "Time Columns in Spreadsheets", detail: "A column formatted as a time of day, such as Session Time, stopped the whole spreadsheet from importing. Times are now read as times, and the rest of the sheet imports." },
+      { category: "fixed", summary: "Yearly Service Minutes on the Progress Report", detail: "A service required per school year was expected in full in any reporting period, so a 30-day report expected all 600 of 600 minutes. It now expects the period's share of the school year (Settings → Interface → School Year), about 49 minutes for 30 days." },
+      { category: "fixed", summary: "Hotkeys Next to a Closed Student Picker", detail: "In Data Entry, a letter pressed right after closing a slot's student picker switched the slot to a student starting with that letter and scored them. With single-key shortcuts on, the letter is now a shortcut for the student already in the slot. To find a student by typing, open the picker first." },
+    ],
+  },
+  {
     version: "4.9.2",
     date: "2026-12-11",
     title: "Deleting the Open Student",
