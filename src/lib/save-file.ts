@@ -1,6 +1,6 @@
 'use client';
 
-import { toSafeErrorMessage } from './error-message';
+import { APP_UPDATED_ELSEWHERE_MESSAGE, isChunkLoadError, toSafeErrorMessage } from './error-message';
 
 /**
  * Saves a text file in the way that works on each platform:
@@ -17,7 +17,14 @@ import { toSafeErrorMessage } from './error-message';
  */
 export async function saveTextFile(fileName: string, text: string, mimeType = 'application/json'): Promise<boolean> {
   const safeFileName = (fileName.replace(/[/\\?%*:|"<>]/g, '_').replace(/^\.+/, '_') || 'export.txt');
-  const { Capacitor } = await import('@capacitor/core');
+  // Loaded on demand, so in a tab left on an earlier version after another tab updated the app this is the
+  // first thing to fail: say so plainly (every export goes through here, whatever its caller shows).
+  let Capacitor: typeof import('@capacitor/core').Capacitor;
+  try {
+    ({ Capacitor } = await import('@capacitor/core'));
+  } catch (error) {
+    throw isChunkLoadError(error) ? new Error(APP_UPDATED_ELSEWHERE_MESSAGE) : error;
+  }
   if (Capacitor.isNativePlatform()) {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
     const { Share } = await import('@capacitor/share');
@@ -79,6 +86,23 @@ export async function saveTextFile(fileName: string, text: string, mimeType = 'a
     throw new Error(`The file could not be downloaded: ${toSafeErrorMessage(error)}`);
   }
   return true;
+}
+
+/**
+ * Android app only: deletes any files left in the share cache. `saveTextFile` deletes its file when the share
+ * sheet closes, but if the app is closed or killed while the sheet is open, that cleanup never runs and the
+ * exported student data stays in the cache. Called once when the app starts, when no share can be open.
+ * Best-effort: does nothing in a browser, and a failure is ignored.
+ */
+export async function sweepShareCache(): Promise<void> {
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return;
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
+    await Filesystem.rmdir({ path: SHARE_CACHE_DIR, directory: Directory.Cache, recursive: true });
+  } catch {
+    /* no share cache yet, or it could not be removed: nothing to do */
+  }
 }
 
 /** Cache subdirectory Android shares are written to (and the only path the FileProvider exposes). */

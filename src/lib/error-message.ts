@@ -31,8 +31,26 @@ export function sanitizeErrorMessage(message: string): string {
     .replace(SESSION_REF_RE, 'for a session');
 }
 
+/**
+ * Shown when a tab still running an earlier version can't load part of the app. Once another tab puts a new
+ * version in use ("Update all tabs"), the earlier version's files are no longer cached or served, so the
+ * first thing this tab loads on demand (an export, a dialog, a reader) fails until it is reloaded.
+ */
+export const APP_UPDATED_ELSEWHERE_MESSAGE =
+  'AscendEd was updated in another tab, so this tab needs reloading before it can do that. Reload the page, then try again. Unsaved Data Entry work is kept.';
+
+const CHUNK_ERROR_RE = /Loading (CSS )?chunk [^\s]+ failed|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+
+/** Whether an error is a part of the app (a code chunk) that could not be loaded: see APP_UPDATED_ELSEWHERE_MESSAGE. */
+export function isChunkLoadError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { name, message } = error as { name?: unknown; message?: unknown };
+  return name === 'ChunkLoadError' || (typeof message === 'string' && CHUNK_ERROR_RE.test(message));
+}
+
 /** A safe one-line message for a console call or a toast: the sanitised error, or a generic fallback. */
 export function toSafeErrorMessage(error: unknown): string {
+  if (isChunkLoadError(error)) return APP_UPDATED_ELSEWHERE_MESSAGE;
   const raw = error instanceof Error ? error.message : String(error ?? '');
   const clean = sanitizeErrorMessage(raw).trim();
   return clean && clean !== '[object Object]' ? clean : 'An unexpected error occurred.';

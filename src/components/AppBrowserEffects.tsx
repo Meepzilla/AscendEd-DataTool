@@ -4,12 +4,14 @@ import { useEffect } from 'react';
 import { useErrorLog } from '@/hooks/use-error-log';
 import { installGlobalErrorHandlers } from '@/lib/global-error-handler';
 import { THEME_KEY, applyTheme, getTheme } from '@/lib/theme';
+import { sweepShareCache } from '@/lib/save-file';
 
 /**
  * Mount-only root browser effects (renders nothing):
  * 1. Captures uncaught errors and unhandled rejections into the in-memory error log.
  * 2. Keeps the status-bar theme-color meta tag and cross-tab theme changes in sync.
- * 3. Detects whether Chromium reports zoomed bounding rects in screen pixels (`zoomed-rects` class on <html>).
+ * 3. Android app: clears exported files left in the share cache by a share the app was closed during.
+ * 4. Detects whether Chromium reports zoomed bounding rects in screen pixels (`zoomed-rects` class on <html>).
  */
 export default function AppBrowserEffects() {
   const { addErrorLog } = useErrorLog();
@@ -27,6 +29,9 @@ export default function AppBrowserEffects() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  // A share interrupted by the app closing leaves its exported file in the cache (see save-file.ts).
+  useEffect(() => { void sweepShareCache(); }, []);
 
   // The page is shrunk with CSS zoom on <body> (globals.css). Browsers measure zoomed elements differently:
   // Chromium (Chrome, Edge, the Android app's WebView) reports positions in screen pixels, so a menu placed at
