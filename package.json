@@ -2,6 +2,7 @@
   "name": "nextn",
   "version": "4.9.0",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
