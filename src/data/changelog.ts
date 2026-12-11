@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.9.4",
+    date: "2026-12-11",
+    title: "Damaged Data No Longer Blocks Pages, and Unarchiving Your Own Templates",
+    summary: "One list that can't be read no longer hides students and goals that loaded fine, and your own archived goal templates can be unarchived.",
+    changes: [
+      { category: "fixed", summary: "One Damaged List No Longer Blocks Pages", detail: "If one kind of saved data couldn't be read (sessions, say), the student list in the sidebar, every student profile and the Goals page showed only an error, although everything else had loaded. They now show a warning above what could be read, so students can still be opened, edited and exported. Data that couldn't be read is still left as it is until you restore a backup." },
+      { category: "fixed", summary: "Unarchive Your Own Goal Templates", detail: "A goal template of your own archived by Find Duplicates couldn't be unarchived: with Show Archived on, its card had no Unarchive button. It has one now, and unarchiving puts the template back in the goal pickers." },
+    ],
+  },
+  {
     version: "4.9.3",
     date: "2026-12-11",
     title: "Import and Data Entry Fixes",
