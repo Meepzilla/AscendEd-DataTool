@@ -68,7 +68,7 @@ In the app, a **Getting Started** checklist on the Dashboard walks a new user th
 AscendEd is built to WCAG 2.1 AA.
 
 - Screen readers: controls are named for screen readers, including icon-only buttons, dropdowns and the Data Entry counters, progress bars report their value, and every page carries its own title and main heading. A Skip to Main Content link appears on the first Tab press.
-- Keyboard: every screen works from the keyboard, including scrolling tables with the arrow keys, and Data Entry runs on single-key shortcuts. Settings \u2192 Interface can turn the single-key shortcuts off for speech input or switch users, keeping the Alt and Ctrl/Cmd shortcuts.
+- Keyboard: every screen works from the keyboard, including scrolling tables with the arrow keys, and Data Entry runs on single-key shortcuts. Settings → Interface can turn the single-key shortcuts off for speech input or switch users, keeping the Alt and Ctrl/Cmd shortcuts.
 - Touch: buttons and controls are at least 44 px.
 - Vision: all four themes meet WCAG AA text contrast (4.5:1 or better).
 - Motion: animations respect the device's reduced-motion setting.
