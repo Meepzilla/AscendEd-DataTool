@@ -51,7 +51,7 @@ export function VocabularyGrowthCharts({ goal, recorded }: { goal: Goal; recorde
   const unitPlural = VOCAB_CATEGORY_META[targetCat].plural;
   const hasPrompted = history.perSession.some(s => s.promptedCount > 0);
   const showCategoryChart = history.byCategory.length > 1 || targetCat === 'all';
-  const generalizedCount = history.wordBank.filter(w => w.matchesGoal && w.generalized).length;
+  const generalizedCount = history.wordBank.filter(w => w.generalizedForGoal).length;
 
   const sessionRows = history.perSession.map(s => ({
     label: s.label,

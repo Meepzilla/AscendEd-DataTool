@@ -63,3 +63,35 @@ describe('vocabulary totals across report periods', () => {
     expect(row.points.map(p => p.value)).toEqual([4, 5]);
   });
 });
+
+describe('vocabulary narrative', () => {
+  const verbGoal: Goal = goal({
+    id: 'g-verb', name: 'Use new verbs', type: 'VOCABULARY_GROWTH', dataCaptureType: 'VOCABULARY_GROWTH',
+    wordCategory: 'verb', sessionTargetValue: 3,
+  });
+  const used = (date: string, words: { word: string; category: string; prompted?: boolean }[]) =>
+    session({ date, goals: [{ goalId: 'g-verb', goalName: 'Use new verbs', goalType: 'VOCABULARY_GROWTH', data: { words } }] });
+
+  it('counts only words used unprompted in the goal\'s category, as the measure does', () => {
+    // "run" unprompted as a noun, then prompted as a verb: not one of the goal's verbs.
+    const sessions = [used('2026-10-01', [{ word: 'run', category: 'noun' }]), used('2026-10-08', [{ word: 'run', category: 'verb', prompted: true }])];
+    const text = buildNarrative({ student, goals: [verbGoal], sessions });
+    expect(text).not.toMatch(/used 1 unique unprompted verb/);
+    expect(buildProgressReport({ student, goals: [verbGoal], sessions })[0].latest).toBe('0 verbs');
+  });
+
+  it('describes the running total by where it started and ended, not an average', () => {
+    const sessions = [
+      used('2026-10-01', [{ word: 'run', category: 'verb' }]),
+      used('2026-10-08', [{ word: 'jump', category: 'verb' }, { word: 'hop', category: 'verb' }]),
+      used('2026-10-15', [{ word: 'swim', category: 'verb' }]),
+    ];
+    const text = buildNarrative({ student, goals: [verbGoal], sessions });
+    expect(text).toMatch(/grew from 1 verb to 4 verbs/);
+    expect(text).not.toMatch(/averaged/);
+    expect(buildNarrative({ student, goals: [verbGoal], sessions, options: { style: 'brief' } })).toMatch(/reached 4 verbs over 3 sessions/);
+    const [row] = buildProgressReport({ student, goals: [verbGoal], sessions });
+    expect(row.average).toBeNull();
+    expect(row.range).toBe('1 verb – 4 verbs');
+  });
+});
