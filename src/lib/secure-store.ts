@@ -417,7 +417,7 @@ let persistRetryDelays = [...PERSIST_RETRY_DELAYS_MS];
 export async function unsealForTests() {
   const config = readConfig();
   if (!config || config.v !== 2 || !key) throw new Error('Unlock first');
-  localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...config, check: await encryptWith(key, CHECK_TEXT) }));
+  rewriteAll([], JSON.stringify({ ...config, check: await encryptWith(key, CHECK_TEXT) }));
   sealedThisSession = false;
 }
 
@@ -1699,7 +1699,8 @@ async function sealIfComplete(dek: CryptoKey, rowsBound: boolean): Promise<void>
     const config = readConfig();
     if (!config || config.v !== 2 || key !== dek) return;
     const sealedConfig: PasscodeConfigV2 = { ...config, check: await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT) };
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(sealedConfig));
+    // Through rewriteAll, which every other change to the stored settings at unlock uses too.
+    rewriteAll([], JSON.stringify(sealedConfig));
     sealedThisSession = true;
     legacyStores.clear();
     try { localStorage.setItem(DEK_IDB_FLAG_KEY, '1'); } catch { /* the flag is a hint */ }
