@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import GoalTemplateFilters, { type GoalTemplateSortOrder, type GridSize } from '@/components/goal-templates/GoalTemplateFilters';
+import { DataLoadWarning } from '@/components/DataLoadWarning';
 
 // Lazy load modals
 const AddGoalTemplateModal = retryableLazy(() => import('@/components/modals/add-goal-template-modal'));
@@ -131,12 +132,10 @@ export default function GoalTemplatesPage() {
     openDeleteConfirmationModal(template, 'goalTemplate');
   };
 
-  if (error) {
-    return <div className="text-destructive p-4">Error loading goal templates: {error.message}</div>;
-  }
-
   return (
     <div className="space-y-6">
+      {/* One list that can't be read doesn't stop the page: what loaded is shown. */}
+      <DataLoadWarning error={error} />
       {isAddGoalTemplateModalOpen && (
         <LazyBoundary label="Add Goal Template dialog" onDismiss={closeAddGoalTemplateModal}>
           <Suspense fallback={null}><AddGoalTemplateModal /></Suspense>
@@ -333,9 +332,17 @@ export default function GoalTemplatesPage() {
                             </Button>
                           </>
                         ) : (
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openDeleteConfirmationModal(template, 'goalTemplate')} title="Delete Template" aria-label="Delete Template">
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                          <>
+                            {/* Your own template can be archived (Find Duplicates); this puts it back in the goal pickers. */}
+                            {template.isArchived && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => void updateGoalTemplate(template.id, { isArchived: false })} title="Unarchive Template" aria-label={`Unarchive ${template.name}`}>
+                                <ArchiveRestore className="h-4 w-4 text-green-600" />
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openDeleteConfirmationModal(template, 'goalTemplate')} title="Delete Template" aria-label="Delete Template">
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </>
                         )}
                       </div>
                     </CardFooter>

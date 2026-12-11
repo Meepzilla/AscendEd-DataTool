@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { openedStudentId, studentProfileLink } from '@/lib/student-nav';
+import { DataLoadWarning } from '@/components/DataLoadWarning';
 
 
 const ConfirmationModal = retryableLazy(() => import('@/components/modals/confirmation-modal'));
@@ -118,8 +119,9 @@ export default function StudentSidebar() {
                 {[1, 2, 3].map(i => <SidebarMenuSkeleton key={i} showIcon />)}
               </div>
             )}
-            {error && <p className="p-2 text-sm text-destructive">Error loading students.</p>}
-            {!loading && !error && (
+            {/* One list that can't be read (sessions, say) doesn't hide the students that loaded. */}
+            {!loading && <DataLoadWarning error={error} compact className={cn('m-2', sidebarState === 'collapsed' && 'hidden')} />}
+            {!loading && (
               <SidebarMenu className="p-2">
                 {filteredStudents.length === 0 && !loading && (
                   <p className={cn("text-sm text-muted-foreground p-2 text-center", sidebarState === 'collapsed' && "hidden")}>No students found.</p>
