@@ -101,7 +101,24 @@ export function useDataEntryShortcuts(options: DataEntryShortcutOptions) {
       event.preventDefault();
       applyHotkeyToGoal(studentId, focusedGoal.id, key);
     };
+    // A closed picker (a slot's student, an interval method) keeps focus after it closes, and the picker jumps to the
+    // item starting with a typed letter even while closed: pressing C to score would switch the slot to "Cody" and
+    // score Cody. While single-key shortcuts are on, a letter or digit there is a shortcut, so it is stopped before
+    // it reaches the picker and handled here. Space, Enter and the arrow keys still open the picker.
+    const stopPickerTypeahead = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const closedPicker = target?.closest?.('[role="combobox"]:not([aria-expanded="true"])');
+      if (!closedPicker || event.altKey || event.ctrlKey || event.metaKey || dialogIsOpen()) return;
+      if (event.key.length !== 1 || event.key === ' ' || !singleKeyShortcutsEnabled()) return;
+      event.stopPropagation();
+      event.preventDefault();
+      handleKeyDown(event);
+    };
+    window.addEventListener('keydown', stopPickerTypeahead, true);
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', stopPickerTypeahead, true);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 }
