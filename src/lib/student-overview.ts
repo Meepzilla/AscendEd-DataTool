@@ -201,7 +201,7 @@ export interface PeriodService {
   periods: number;
   /** Delivered minutes per week or month, over a period of at least one (null when shorter, or per year). */
   averagePerPeriod: number | null;
-  /** Minutes the requirement adds up to over the period (per week/month); the yearly total for per year. */
+  /** Minutes the requirement adds up to over the period: for per year, the period's share of the school year. */
   expected: number | null;
   /** Delivered and required minutes split by service type. */
   byType: PeriodServiceByType[];
@@ -225,7 +225,10 @@ export function periodService(sessions: SessionData[], iep: StudentIep | undefin
   const required = lines.length > 0 && lines.every(l => l.per === per) ? lines.reduce((sum, l) => sum + l.minutes, 0) : null;
   // Whole days, first and last included.
   const days = Math.max(1, Math.round((toDay - fromDay) / 86_400_000) + 1);
-  const periodsFor = (p: ServicePer) => p === 'week' ? days / 7 : p === 'month' ? days / 30.44 : 1;
+  // A per-year requirement is per school year (Settings → Interface → School Year): the period gets its share of it.
+  const year = schoolYearRange(from);
+  const schoolYearDays = Math.max(1, Math.round((year.end.getTime() - year.start.getTime()) / 86_400_000));
+  const periodsFor = (p: ServicePer) => p === 'week' ? days / 7 : p === 'month' ? days / 30.44 : days / schoolYearDays;
   const periods = periodsFor(per);
   // Every type with a requirement line, plus every type that delivered minutes in the range.
   const deliveredByType = new Map<ServiceType, number>();
