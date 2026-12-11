@@ -21,6 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { dataEntryLink, onOpenStudent, openedStudentId, openStudentProfile, STUDENT_PROFILE_PATH, studentReportLink } from '@/lib/student-nav';
 
 import StudentOverviewCard from '@/components/student-profile/StudentOverviewCard';
+import { DataLoadWarning } from '@/components/DataLoadWarning';
 
 const ImportDataModal = retryableLazy(() => import('@/components/modals/import-data-modal'));
 const AssignGoalToStudentModal = retryableLazy(() => import('@/components/modals/assign-goal-to-student-modal'));
@@ -117,10 +118,6 @@ export default function StudentProfileView() {
     return <StudentProfileSkeleton />;
   }
 
-  if (error) {
-    return <div className="text-destructive p-4">Error loading student data: {error.message}</div>;
-  }
-
   if (!currentStudent && !loading) {
     return (
       <Card className="mt-4">
@@ -179,6 +176,8 @@ export default function StudentProfileView() {
 
   return (
     <div className="space-y-6">
+      {/* One list that can't be read (sessions, say) doesn't stop the profile: what loaded is shown. */}
+      <DataLoadWarning error={error} />
       {isImportModalOpen && (
         <LazyBoundary label="Import Data dialog" onDismiss={() => setIsImportModalOpen(false)}>
           <Suspense fallback={null}>
