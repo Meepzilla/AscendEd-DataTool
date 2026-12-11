@@ -92,6 +92,7 @@ const BackupGoalSchema = z.object({
   taskSteps: z.array(z.string()).optional(),
   listItems: z.array(z.string()).optional(),
   sampleUnit: z.enum(['words', 'morphemes']).optional(),
+  wordCategory: z.enum(['all', 'verb', 'noun', 'descriptive', 'preposition', 'pronoun', 'core', 'other']).optional(),
   blankFills: z.array(z.string()).optional(),
   gasLevelDescriptions: z.array(z.string()).optional(),
   customType: CustomGoalTypeSchema.optional(),
@@ -145,6 +146,7 @@ const BackupTemplateSchema = z.object({
   taskSteps: z.array(z.string()).optional(),
   listItems: z.array(z.string()).optional(),
   sampleUnit: z.enum(['words', 'morphemes']).optional(),
+  wordCategory: z.enum(['all', 'verb', 'noun', 'descriptive', 'preposition', 'pronoun', 'core', 'other']).optional(),
   gasLevelDescriptions: z.array(z.string()).optional(),
   defaultKey: z.string().optional(),
   deleted: z.boolean().optional(),
@@ -226,8 +228,8 @@ function extractSettings(raw: unknown): { settings?: BackupSettings; droppedSett
 // Fields restore knows about, for reporting fields that were present and stripped.
 const KNOWN_KEYS: Record<string, Set<string>> = {
   student: new Set(['id', 'name', 'goals', 'createdAt', 'updatedAt', 'userId', 'isArchived', 'iep']),
-  goal: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'targetDirection', 'isArchived', 'templateId', 'targetDate', 'baseline', 'baselineDate', 'masterySessions', 'taskSteps', 'listItems', 'sampleUnit', 'blankFills', 'gasLevelDescriptions', 'customType']),
-  template: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoalPrompt', 'generatedSmartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'createdAt', 'isDefault', 'userId', 'isArchived', 'category', 'source', 'bankId', 'targetDirection', 'retired', 'baseline', 'taskSteps', 'listItems', 'sampleUnit', 'defaultKey', 'deleted', 'gasLevelDescriptions', 'customType']),
+  goal: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'targetDirection', 'isArchived', 'templateId', 'targetDate', 'baseline', 'baselineDate', 'masterySessions', 'taskSteps', 'listItems', 'sampleUnit', 'wordCategory', 'blankFills', 'gasLevelDescriptions', 'customType']),
+  template: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoalPrompt', 'generatedSmartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'createdAt', 'isDefault', 'userId', 'isArchived', 'category', 'source', 'bankId', 'targetDirection', 'retired', 'baseline', 'taskSteps', 'listItems', 'sampleUnit', 'wordCategory', 'defaultKey', 'deleted', 'gasLevelDescriptions', 'customType']),
   session: new Set(['sessionId', 'studentId', 'studentName', 'date', 'time', 'endTime', 'activity', 'notes', 'goals', 'originalGoalHeaders', 'missed', 'serviceMinutes', 'userId']),
   sessionGoal: new Set(['goalId', 'goalName', 'goalType', 'data']),
   iep: new Set(['iepDate', 'annualReviewDate', 'reevaluationDate', 'serviceMinutes', 'servicePer', 'services']),
