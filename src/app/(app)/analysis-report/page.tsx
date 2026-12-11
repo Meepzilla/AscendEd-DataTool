@@ -167,6 +167,7 @@ export default function AnalysisReportPage() {
                     student={selectedStudent}
                     goals={selectedGoalId ? activeStudentGoals.filter(g => g.id === selectedGoalId) : activeStudentGoals}
                     sessions={studentSessions}
+                    history={studentHistory}
                     rangeLabel={dateRange?.from ? `${formatDate(dateRange.from)} to ${formatDate(dateRange.to ?? new Date())}` : undefined}
                     disabled={activeStudentGoals.length === 0}
                   />

@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useRef, useState, Suspense } from 'react';
 import { LazyBoundary, retryableLazy } from '@/components/ui/lazy-boundary';
 import { fillNameBlanks } from '@/lib/goal-blanks';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -95,6 +95,18 @@ export default function StudentProfileView() {
     }
   }, [openStudentRead, openStudentId, students, loading, selectedStudent, setSelectedStudent]);
 
+  // The profile's goal and archive dialogs are kept in app-wide state, so one left open when the profile is left
+  // (Back, a sidebar link) would show again on the next profile while still acting on the first student. They
+  // close when the profile closes or shows another student, and each shows only for the student on screen.
+  const shownStudentId = currentStudent?.id;
+  const deletingStudentRef = useRef(deletingStudent);
+  deletingStudentRef.current = deletingStudent;
+  useEffect(() => () => {
+    closeEditAssignedGoalModal();
+    closeDeleteAssignedGoalConfirmationModal();
+    if (deletingStudentRef.current?.type === 'student') closeDeleteConfirmationModal();
+  }, [shownStudentId, closeEditAssignedGoalModal, closeDeleteAssignedGoalConfirmationModal, closeDeleteConfirmationModal]);
+
   const studentSessions = React.useMemo(() => {
     if (!currentStudent) return [];
     return sessions.filter(s => s.studentId === currentStudent.id);
@@ -175,7 +187,7 @@ export default function StudentProfileView() {
         </LazyBoundary>
       )}
 
-      {editingAssignedGoal && currentStudent && (
+      {editingAssignedGoal && currentStudent && editingAssignedGoal.studentId === currentStudent.id && (
         <LazyBoundary label="Edit Goal dialog" onDismiss={closeEditAssignedGoalModal}>
           <Suspense fallback={null}>
             <EditAssignedGoalModal
@@ -188,7 +200,7 @@ export default function StudentProfileView() {
         </LazyBoundary>
       )}
 
-      {deletingAssignedGoal && (
+      {deletingAssignedGoal && currentStudent && deletingAssignedGoal.studentId === currentStudent.id && (
         <LazyBoundary label="Confirmation dialog" onDismiss={closeDeleteAssignedGoalConfirmationModal}>
           <Suspense fallback={null}>
             <ConfirmationModal
@@ -205,7 +217,7 @@ export default function StudentProfileView() {
       )}
 
       {/* Modal for Archiving */}
-      {deletingStudent && deletingStudent.type === 'student' && (
+      {deletingStudent && deletingStudent.type === 'student' && (deletingStudent.item as Student | null)?.id === currentStudent?.id && (
         <LazyBoundary label="Confirmation dialog" onDismiss={closeDeleteConfirmationModal}>
           <Suspense fallback={null}>
             <ConfirmationModal

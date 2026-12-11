@@ -19,6 +19,8 @@ export const dataEntryDraftKey = draftKey;
 export interface DataEntryDraft {
   savedAt: string; // ISO
   sessionDate?: string; // ISO
+  /** Whether the teacher picked sessionDate (a past date kept for later sessions too), not just "now" when it was saved. */
+  sessionDateChosen?: boolean;
   sessionTime: string;
   sessionEndTime: string;
   selectedStudentIds: string[];
