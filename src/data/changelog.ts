@@ -9,6 +9,21 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.9.1",
+    date: "2026-12-11",
+    title: "Reports, Backups and Saving Fixes",
+    summary: "Fixes found in a review of the app: reports measure against each goal's whole history, backups keep vocabulary word types, and edits are no longer lost or applied to the wrong student.",
+    changes: [
+      { category: "fixed", summary: "Backups Keep Vocabulary Word Types", detail: "A backup left out the word type (verbs, nouns and so on) of Vocabulary Growth goals and templates, so restoring it turned them into All words goals. Backups now keep it. Backups made before this update didn't store it: after restoring one, check the word type in Edit Goal." },
+      { category: "fixed", summary: "Data Entry Date After an Unsaved Draft", detail: "Reopening Data Entry the day after leaving unsaved work brought the draft back on its own date, as it should, but every session saved after it also took that date. Only a date you choose yourself stays now; otherwise new sessions are dated today." },
+      { category: "fixed", summary: "Profile Dialogs Stay With Their Student", detail: "A goal or archive dialog left open on a student's profile (for example by pressing Back) could show again on the next profile you opened while still changing the first student. Those dialogs now close when you leave the profile, and only show for the student on screen." },
+      { category: "fixed", summary: "Aim Line Across Report Periods", detail: "Without a baseline date, the aim line started at the first session of the dates shown, so each new report period restarted it at the baseline and a student behind the goal could read as on track. It now starts at the goal's first session, on Reports charts, the progress summary, narratives and the printed progress report." },
+      { category: "fixed", summary: "Vocabulary Totals Across Report Periods", detail: "A Vocabulary Growth report for part of the year started counting from zero: words first used before the period counted as new and the words learned before it were left out, so the total was too low. Totals now count every session, and the charts and progress report show the student's real total." },
+      { category: "fixed", summary: "Moving Data to Faster Storage on a Full Device", detail: "When the app moves a list to its faster storage, it could remove the old copy even though it couldn't record the move (the device's storage was full), so the next time the app opened the list looked empty. The old copy is now kept until the move is recorded." },
+      { category: "fixed", summary: "Saving While Turning a Passcode On or Off", detail: "A change saved while passcode protection was being turned on or off could be overwritten by the copy from just before it, or a deleted record could come back. Saves now wait until the data is re-encrypted." },
+    ],
+  },
+  {
     version: "4.9.0",
     date: "2026-12-11",
     title: "Unknown Communication Function, Charted on Reports",
