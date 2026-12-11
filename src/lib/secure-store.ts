@@ -508,7 +508,7 @@ async function decryptWith(k: CryptoKey, stored: string): Promise<string> {
 }
 
 /** Encrypts `text` bound to `context` (its place in storage): it opens only with the same context. */
-async function sealWith(k: CryptoKey, text: string, context: string): Promise<string> {
+async function encryptBound(k: CryptoKey, text: string, context: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const additionalData = new TextEncoder().encode(context);
   const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, k, new TextEncoder().encode(text)));
@@ -518,8 +518,8 @@ async function sealWith(k: CryptoKey, text: string, context: string): Promise<st
   return BOUND_PREFIX + b64Chunked(all);
 }
 
-/** Opens a value sealWith wrote for `context`; throws for any other context, key or a changed value. */
-async function openWith(k: CryptoKey, stored: string, context: string): Promise<string> {
+/** Opens a value encryptBound wrote for `context`; throws for any other context, key or a changed value. */
+async function decryptBound(k: CryptoKey, stored: string, context: string): Promise<string> {
   if (!stored.startsWith(BOUND_PREFIX)) throw new Error('Not encrypted');
   const all = unb64(stored.slice(BOUND_PREFIX.length));
   const additionalData = new TextEncoder().encode(context);
@@ -543,7 +543,7 @@ function contextFor(storageKey: string, rowId?: string): string {
 
 /** The passcode check value: bound (`enc2:`) once the device is sealed, else as earlier versions wrote it. */
 async function openCheck(dek: CryptoKey, check: string): Promise<string> {
-  return check.startsWith(BOUND_PREFIX) ? openWith(dek, check, CHECK_CONTEXT) : decryptWith(dek, check);
+  return check.startsWith(BOUND_PREFIX) ? decryptBound(dek, check, CHECK_CONTEXT) : decryptWith(dek, check);
 }
 
 /**
@@ -569,7 +569,7 @@ const isUnboundValue = (stored: string) => !stored.startsWith(BOUND_PREFIX);
 export async function encryptStoredValue(storageKey: string, text: string, rowId?: string): Promise<string> {
   if (isSensitiveKey(storageKey) && isPasscodeEnabled()) {
     if (!key) throw new Error('Locked');
-    return sealWith(key, text, contextFor(storageKey, rowId));
+    return encryptBound(key, text, contextFor(storageKey, rowId));
   }
   return text;
 }
@@ -591,7 +591,7 @@ async function decryptStoredValueWithKey(storageKey: string, stored: string, row
     return { plain: stored, current: false };
   }
   if (!isSensitiveKey(storageKey) || !key) throw new Error('Locked');
-  if (stored.startsWith(BOUND_PREFIX)) return { plain: await openWith(key, stored, contextFor(storageKey, rowId)), current: true };
+  if (stored.startsWith(BOUND_PREFIX)) return { plain: await decryptBound(key, stored, contextFor(storageKey, rowId)), current: true };
   try {
     // The earlier form under the data key: not bound to its place, so rewritten on the next save (current false).
     return { plain: await decryptWith(key, stored), current: false };
@@ -772,7 +772,7 @@ async function persistOnce(storageKey: string): Promise<void> {
     await persistListRecords(storageKey);
   } else {
     const value = cache.get(storageKey);
-    const stored = value === null || value === undefined ? null : await sealWith(key!, value, valueContext(storageKey));
+    const stored = value === null || value === undefined ? null : await encryptBound(key!, value, valueContext(storageKey));
     // A damaged value put back as it was stored (restoreItem) is left alone.
     if (undecryptable.has(storageKey)) return;
     if (stored === null) localStorage.removeItem(storageKey);
@@ -1295,7 +1295,7 @@ async function loadAndMigrateValues(kek: CryptoKey | null, dek: CryptoKey, fillC
     if (stored.startsWith(BOUND_PREFIX)) {
       // Opens only under this key: a value copied here from another key is damaged, not genuine.
       try {
-        plain = await openWith(dek, stored, valueContext(storageKey));
+        plain = await decryptBound(dek, stored, valueContext(storageKey));
       } catch {
         plain = null;
       }
@@ -1329,7 +1329,7 @@ async function loadAndMigrateValues(kek: CryptoKey | null, dek: CryptoKey, fillC
       continue;
     }
     if (fillCache) cache.set(storageKey, plain);
-    if (legacy) toRewrite.push([storageKey, await sealWith(dek, plain, valueContext(storageKey))]);
+    if (legacy) toRewrite.push([storageKey, await encryptBound(dek, plain, valueContext(storageKey))]);
   }
   if (toRewrite.length) {
     try {
@@ -1639,7 +1639,7 @@ async function rewriteIdbRows(transform: (stored: string, context: string) => Pr
  */
 async function decryptAny(stored: string, context: string): Promise<string> {
   if (!key) throw new Error('Locked');
-  if (stored.startsWith(BOUND_PREFIX)) return openWith(key, stored, context);
+  if (stored.startsWith(BOUND_PREFIX)) return decryptBound(key, stored, context);
   const sealed = isSealed();
   if (!stored.startsWith(PREFIX)) {
     if (sealed) throw new Error('Not encrypted: refused on a sealed device');
@@ -1672,7 +1672,7 @@ async function upgradeRows(dek: CryptoKey): Promise<boolean> {
       allBound = false;
       return null;
     }
-    return sealWith(dek, plain, context);
+    return encryptBound(dek, plain, context);
   });
   return allBound;
 }
@@ -1698,7 +1698,7 @@ async function sealIfComplete(dek: CryptoKey, rowsBound: boolean): Promise<void>
     }
     const config = readConfig();
     if (!config || config.v !== 2 || key !== dek) return;
-    const sealedConfig: PasscodeConfigV2 = { ...config, check: await sealWith(dek, CHECK_TEXT, CHECK_CONTEXT) };
+    const sealedConfig: PasscodeConfigV2 = { ...config, check: await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT) };
     localStorage.setItem(CONFIG_KEY, JSON.stringify(sealedConfig));
     sealedThisSession = true;
     legacyStores.clear();
@@ -1737,7 +1737,7 @@ export async function enablePasscode(passcode: string, autoLockMinutes = 15, rec
     ...(recovery ? { recoverySalt: recovery.salt, recoveryIterations: recovery.iterations, wrappedDekRecovery: recovery.wrappedDek } : {}),
   };
   const readStorage = () => sensitiveKeysInStorage().map(storageKey => [storageKey, localStorage.getItem(storageKey)] as [string, string | null]);
-  const encrypted = await encodeCurrent(readStorage, (value, storageKey) => sealWith(dek, value, valueContext(storageKey)), false);
+  const encrypted = await encodeCurrent(readStorage, (value, storageKey) => encryptBound(dek, value, valueContext(storageKey)), false);
   const plain = readStorage();
   rewriteAll(encrypted, JSON.stringify(config));
   key = dek;
