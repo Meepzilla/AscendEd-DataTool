@@ -35,6 +35,17 @@ describe('readXlsx', () => {
     expect(() => readXlsx(new Uint8Array([1, 2, 3]))).toThrow(/isn't an Excel workbook/);
   });
 
+  it('reads a time-of-day column as numbers, not dates, and still reads the dates', () => {
+    // Styles: 0 general, 1 built-in date (14), 2 built-in time (20, h:mm), 3 custom h:mm, 4 date and time (22).
+    const xlsx = zipSync({
+      'xl/workbook.xml': strToU8('<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S1" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      'xl/_rels/workbook.xml.rels': strToU8('<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+      'xl/styles.xml': strToU8('<styleSheet><numFmts><numFmt numFmtId="164" formatCode="h:mm AM/PM"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="20"/><xf numFmtId="164"/><xf numFmtId="22"/></cellXfs></styleSheet>'),
+      'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData><row r="1"><c r="A1" s="1"><v>45658</v></c><c r="B1" s="2"><v>0.375</v></c><c r="C1" s="3"><v>0.5</v></c><c r="D1" s="4"><v>0.25</v></c><c r="E1" s="4"><v>45658.5</v></c></row></sheetData></worksheet>'),
+    });
+    expect(readXlsx(xlsx)).toEqual([['2025-01-01', 0.375, 0.5, 0.25, '2025-01-01']]);
+  });
+
   it('replaces a bad numeric entity instead of aborting the whole import', () => {
     const xlsx = zipSync({
       'xl/workbook.xml': strToU8('<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S1" sheetId="1" r:id="rId1"/></sheets></workbook>'),
