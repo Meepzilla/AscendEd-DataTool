@@ -51,24 +51,37 @@ export interface ImportPreview {
 // --- Columns ---
 
 type Column = 'name' | 'iepDate' | 'annualReviewDate' | 'reevaluationDate' | 'service' | 'goals';
+// Tried in order; the first that matches a heading wins. Goals come before the date columns so "Annual Goals" is
+// read as goals, but a heading with "date" in it ("Goal Review Date") is still a date.
 const COLUMN_PATTERNS: [Column, RegExp][] = [
   ['reevaluationDate', /re-?eval|triennial|3[- ]?year/i],
+  ['goals', /^(?!.*\bdates?\b).*(goal|objective)/i],
   ['annualReviewDate', /\bend\b|annual|review|expir|due/i],
   ['iepDate', /start|begin|iep date|meeting date|initiat/i],
   ['service', /service|minutes/i],
-  ['goals', /goal|objective/i],
-  ['name', /student|name/i],
+  // "Student ID", "Student #" or "Student Number" is not the name.
+  ['name', /name|^(?!.*(\b(id|no|num|number|grade|dob|birth|school)\b|#)).*student/i],
 ];
 
 /** Which column holds what, from the header row. Goals can be spread over several columns. */
 function findColumns(header: CellValue[]): Map<Column, number[]> {
   const columns = new Map<Column, number[]>();
+  // A "Student Name" or "Name" heading is the name column even after a bare "Student" heading (but not, say, a
+  // later "Case Manager Name").
+  let nameSaysName = false;
   header.forEach((cell, index) => {
     const text = String(cell ?? '').trim();
     if (!text) return;
     const match = COLUMN_PATTERNS.find(([, pattern]) => pattern.test(text));
     if (!match) return;
     const [column] = match;
+    if (column === 'name') {
+      const saysName = /^(student'?s?\s*)?(full\s*)?name$/i.test(text);
+      if (columns.has('name') && (nameSaysName || !saysName)) return;
+      nameSaysName = saysName;
+      columns.set('name', [index]);
+      return;
+    }
     if (column !== 'goals' && columns.has(column)) return;
     columns.set(column, [...(columns.get(column) ?? []), index]);
   });
@@ -616,6 +629,14 @@ export function goalSimilarity(a: string, b: string): number {
  */
 export function importedIep(s: Pick<ImportStudent, 'iep' | 'annualReviewDerived' | 'savedIep'>, current?: StudentIep): StudentIep {
   const iep: StudentIep = { ...current, ...s.iep };
+  // A student whose IEP was edited in the app has a list of services, which replaces the single minutes line: the
+  // spreadsheet's minutes (Related Service) go into that list, and the other services stay as they are.
+  if (s.iep.serviceMinutes && current?.services?.length) {
+    const related = { type: 'related' as const, minutes: s.iep.serviceMinutes, per: s.iep.servicePer ?? 'week' };
+    iep.services = current.services.some(line => line.type === 'related')
+      ? current.services.map(line => (line.type === 'related' ? related : line))
+      : [related, ...current.services];
+  }
   if (s.annualReviewDerived && current?.annualReviewDate) iep.annualReviewDate = current.annualReviewDate;
   if (s.savedIep) {
     iep.iepDate = s.savedIep.iepDate;
