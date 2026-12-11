@@ -109,6 +109,44 @@ describe('hydrateLists with IndexedDB', () => {
     expect(storage.getItem(S)).toBe(null);
   });
 
+  it('keeps the blob when the migration flag cannot be stored (localStorage full)', async () => {
+    storage.setItem(S, studentsBlob);
+    const setItem = storage.setItem.bind(storage);
+    const fullForFlag = (key: string, value: string) => {
+      if (key === FLAG) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      return setItem(key, value);
+    };
+    storage.setItem = fullForFlag;
+    const results = await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
+    expect(results.find(r => r.key === S)?.status).toBe('failed');
+    expect(storage.getItem(S)).toBe(studentsBlob);
+    expect(await idb.getRecordCount('students')).toBe(0);
+    expect(dataStore.readList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
+    // An empty list stays where the next launch will look for it, too.
+    expect(store.getListBackend(T)).toBe('localstorage');
+
+    // The next launch still finds the students, and migrates once the flag can be stored.
+    storage.setItem = setItem;
+    await freshModules(true);
+    const retry = await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
+    expect(retry.find(r => r.key === S)?.status).toBe('migrated');
+    expect(dataStore.readList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
+  });
+
+  it('never stores the flag for rows that fail verification, even for a moment', async () => {
+    // A launch cut short between setting the flag and removing the rows would otherwise read partial rows.
+    storage.setItem(S, studentsBlob);
+    const setItem = storage.setItem.bind(storage);
+    const flagWrites: string[] = [];
+    storage.setItem = (key: string, value: string) => {
+      if (key === FLAG) flagWrites.push(value);
+      return setItem(key, value);
+    };
+    idb.setIndexedDbWriteFailure(true);
+    await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
+    expect(flagWrites.some(v => S in JSON.parse(v))).toBe(false);
+  });
+
   it('migrates an encrypted templates blob per record, still encrypted', async () => {
     storage.setItem(T, templatesBlob);
     await store.enablePasscode('passcode1');
@@ -146,6 +184,36 @@ describe('hydrateLists with IndexedDB', () => {
     expect(await store.readDurableList(S)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
     expect(storage.getItem(S)).toBe(null);
   }, 30000);
+
+  // A save that lands after the rows were read for re-encrypting must not be overwritten by the copy read before it.
+  const edited = JSON.stringify([{ ...JSON.parse(studentsBlob)[0], name: 'Ava B.' }]);
+  const saveDuringRewrite = () => idb.setAfterNextMemoryRead('students', async () => {
+    store.setItem(S, edited);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  });
+
+  it('keeps a save made while turning protection on, not the rows read before it', async () => {
+    await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
+    await store.setItemAsync(S, studentsBlob);
+    saveDuringRewrite();
+    await store.enablePasscode('passcode1');
+    await store.flushWrites();
+    expect(await store.readDurableList(S)).toMatchObject([{ id: 's1', name: 'Ava B.' }]);
+    expect(await idb.getRecordCount('students')).toBe(1);
+    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc1:')).toBe(true);
+  }, 60000);
+
+  it('keeps a save made while turning protection off', async () => {
+    await dataStore.hydrateLists({ students: S, templates: T, sessions: X });
+    await store.setItemAsync(S, studentsBlob);
+    await store.enablePasscode('passcode1');
+    saveDuringRewrite();
+    await store.disablePasscode('passcode1');
+    await store.flushWrites();
+    expect(await store.readDurableList(S)).toMatchObject([{ id: 's1', name: 'Ava B.' }]);
+    expect(await idb.getRecordCount('students')).toBe(1);
+    expect((await idb.getAllRecords('students'))[0].v.startsWith('enc1:')).toBe(false);
+  }, 60000);
 
   it('re-encrypts IndexedDB rows on passcode change and stores them plain on disable', async () => {
     await dataStore.hydrateLists({ students: S, templates: T, sessions: X });

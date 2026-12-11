@@ -127,15 +127,17 @@ function migrationFlags(): Record<string, boolean> {
   }
 }
 
-function setMigrationFlag(key: string, migrated: boolean) {
+/** Stores the flag and reads it back: false when it didn't stick (localStorage full or unavailable). */
+function setMigrationFlag(key: string, migrated: boolean): boolean {
   try {
     const flags = migrationFlags();
     if (migrated) flags[key] = true;
     else delete flags[key];
     localStorage.setItem(MIGRATION_FLAG_KEY, JSON.stringify(flags));
   } catch {
-    // The flag is a hint; the backend map above is what the running app uses.
+    // Checked below: the stored flag may already say this.
   }
+  return !!migrationFlags()[key] === migrated;
 }
 
 /**
@@ -151,9 +153,14 @@ export function getListBackend(key: string): 'idb' | 'localstorage' {
   return backend;
 }
 
-export function setListBackend(key: string, backend: 'idb' | 'localstorage') {
+/**
+ * Sets the backend a list key writes to. With `persist` (the default) the choice is also stored for the next
+ * launch; returns false when that didn't stick, so the caller can keep the list where the next launch will
+ * look for it. Without `persist` only this session uses it (while a migration is being verified).
+ */
+export function setListBackend(key: string, backend: 'idb' | 'localstorage', persist = true): boolean {
   listBackends.set(key, backend);
-  setMigrationFlag(key, backend === 'idb');
+  return persist ? setMigrationFlag(key, backend === 'idb') : true;
 }
 
 export function isListHydrated(key: string) {
@@ -371,6 +378,11 @@ function rememberRows(store: idb.ListStoreName, rowKey: CryptoKey | null, rows: 
 }
 const writing = new Map<string, Promise<void>>();
 const dirty = new Set<string>();
+/**
+ * Set while rewriteIdbRows has read rows it will write back: saves wait for it, so a save can't land between that
+ * read and that write and be overwritten with the copy read before it (or a deleted record come back).
+ */
+let rowsRewrite: Promise<void> | null = null;
 /** Stored student-data values that couldn't be decrypted at unlock (damaged); they are left as stored. */
 const undecryptable = new Set<string>();
 let onWriteError: ((error: unknown, storageKey?: string) => void) | null = null;
@@ -691,6 +703,7 @@ function persist(storageKey: string) {
     let lastError: unknown;
     for (let attempt = 0; attempt < PERSIST_MAX_ATTEMPTS; attempt++) {
       try {
+        while (rowsRewrite) await rowsRewrite;
         await persistOnce(storageKey);
         lastError = undefined;
         break;
@@ -1482,26 +1495,35 @@ async function encodeCurrent(read: () => [string, string | null][], encode: (val
  * Rewrites IndexedDB list rows straight from storage, whether or not their list is loaded (the lock screen can
  * turn protection on before any list is loaded): `transform` maps a stored value to the value to store, null
  * leaves the row as it is, and throwing refuses. Every row of every list is read and transformed before anything
- * is written, so a refusal changes nothing. Pending writes finish first. Throws when a write fails; rows already
+ * is written, so a refusal changes nothing. Pending writes finish first, and saves made meanwhile wait until the
+ * rows are written (see rowsRewrite). Throws when a write fails; rows already
  * written stay written, so callers order their steps so that any mix of old and new rows is still readable.
  */
 async function rewriteIdbRows(transform: (stored: string) => Promise<string | null>): Promise<void> {
   if (!idb.isIndexedDbSupported()) return;
+  // Pending writes finish first (a failed one was already reported; what is stored is what gets rewritten). No
+  // await between the last check and taking the gate, so no write starts in between; later ones wait for it.
+  while (rowsRewrite || writing.size) {
+    if (rowsRewrite) await rowsRewrite;
+    else await Promise.allSettled([...writing.values()]);
+  }
+  let release!: () => void;
+  rowsRewrite = new Promise<void>(resolve => { release = resolve; });
   try {
-    await flushWrites();
-  } catch {
-    // A failed pending write was already reported; what is stored is what gets rewritten.
-  }
-  const plan: [idb.ListStoreName, idb.IdRecord[]][] = [];
-  for (const store of Object.values(idb.LIST_STORES)) {
-    const changed: idb.IdRecord[] = [];
-    for (const row of await idb.getAllRecords(store)) {
-      const next = await transform(row.v);
-      if (next !== null && next !== row.v) changed.push({ ...row, v: next });
+    const plan: [idb.ListStoreName, idb.IdRecord[]][] = [];
+    for (const store of Object.values(idb.LIST_STORES)) {
+      const changed: idb.IdRecord[] = [];
+      for (const row of await idb.getAllRecords(store)) {
+        const next = await transform(row.v);
+        if (next !== null && next !== row.v) changed.push({ ...row, v: next });
+      }
+      plan.push([store, changed]);
     }
-    plan.push([store, changed]);
+    for (const [store, rows] of plan) if (rows.length) await idb.putRecords(store, rows);
+  } finally {
+    rowsRewrite = null;
+    release();
   }
-  for (const [store, rows] of plan) if (rows.length) await idb.putRecords(store, rows);
 }
 
 /** A stored value as plaintext: under the data key, else the passcode key of an older install. Throws if neither opens it. */

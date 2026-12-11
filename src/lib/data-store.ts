@@ -121,12 +121,16 @@ export async function hydrateLists(keys: StorageKeys): Promise<MigrationResult[]
   const migrateBlob = async (key: string, blob: string): Promise<MigrationStatus> => {
     const storeName = secureStore.listStoreName(key)!;
     const parsed = JSON.parse(blob) as Record<string, unknown>[];
-    secureStore.setListBackend(key, 'idb');
+    // Not stored yet: a migration cut short must not leave the next launch reading partial rows.
+    secureStore.setListBackend(key, 'idb', false);
     try {
       await secureStore.setItemAsync(key, blob);
       const verified = await secureStore.verifyStoredList(key, parsed);
       if (!verified) throw new Error('Migration verification failed.');
-      // Verified: the blob is no longer read, so remove it (the rows are the copy now).
+      // The next launch finds the rows only through the flag: if it can't be stored (localStorage full),
+      // the blob stays the copy it reads.
+      if (!secureStore.setListBackend(key, 'idb')) throw new Error('Migration flag could not be stored.');
+      // Verified and flagged: the blob is no longer read, so remove it (the rows are the copy now).
       try {
         localStorage.removeItem(key);
       } catch {
@@ -155,7 +159,9 @@ export async function hydrateLists(keys: StorageKeys): Promise<MigrationResult[]
     }
     secureStore.clearEraseMarker();
     for (const key of listKeys) {
-      secureStore.setListBackend(key, idb.isIndexedDbSupported() ? 'idb' : 'localstorage');
+      if (!secureStore.setListBackend(key, idb.isIndexedDbSupported() ? 'idb' : 'localstorage')) {
+        secureStore.setListBackend(key, 'localstorage');
+      }
       secureStore.setCachedValue(key, '[]');
       secureStore.markListHydrated(key);
       results.push({ key, status: 'empty' });
@@ -207,7 +213,8 @@ export async function hydrateLists(keys: StorageKeys): Promise<MigrationResult[]
     await secureStore.refreshFromStorage(key);
     const blob = secureStore.getItem(key);
     if (!blob) {
-      secureStore.setListBackend(key, 'idb');
+      // Without the stored flag the next launch would look in localStorage, not at rows written here.
+      if (!secureStore.setListBackend(key, 'idb')) secureStore.setListBackend(key, 'localstorage');
       secureStore.setCachedValue(key, '[]');
       secureStore.markListHydrated(key);
       results.push({ key, status: 'empty' });

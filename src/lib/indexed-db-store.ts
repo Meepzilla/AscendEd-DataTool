@@ -59,6 +59,7 @@ export function resetMemoryIndexedDb() {
   memoryMeta.clear();
   failWrites = false;
   failReads = 0;
+  afterNextRead = null;
 }
 
 /** Makes writes throw a QuotaExceededError until turned off (tests only). */
@@ -70,6 +71,13 @@ export function setIndexedDbWriteFailure(fail: boolean) {
 let failReads = 0;
 export function setIndexedDbReadFailures(count: number) {
   failReads = count;
+}
+
+// Test hook (in-memory store only): runs once, after the next full read of a store and before it returns, so a
+// test can make a save land between a read and the write that follows it.
+let afterNextRead: { store: string; run: () => Promise<void> } | null = null;
+export function setAfterNextMemoryRead(store: ListStoreName, run: () => Promise<void>) {
+  afterNextRead = { store, run };
 }
 
 export function isIndexedDbSupported(): boolean {
@@ -248,7 +256,15 @@ export async function getAllRecords(storeName: ListStoreName): Promise<IdRecord[
     failReads--;
     throw new Error('Connection to Indexed Database server lost. Refresh the page to try again');
   }
-  if (memoryMode) return [...memoryStore(storeName).values()].sort((a, b) => a.o - b.o);
+  if (memoryMode) {
+    const rows = [...memoryStore(storeName).values()].sort((a, b) => a.o - b.o);
+    if (afterNextRead?.store === storeName) {
+      const { run } = afterNextRead;
+      afterNextRead = null;
+      await run();
+    }
+    return rows;
+  }
   const rows = await withStore(storeName, 'readonly', store => runRequest(store.getAll() as IDBRequest<IdRecord[]>));
   return [...rows].sort((a, b) => a.o - b.o);
 }
