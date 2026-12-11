@@ -94,7 +94,7 @@ export function collectRecordedGoalSessions(
  */
 export function vocabularyTotals(
   goal: Goal,
-  recorded: { session: SessionData; data: Record<string, any> }[],
+  recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
   history?: SessionData[],
 ): number[] {
   const inRecorded = new Set(recorded.map(r => r.session.sessionId));
