@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.9.2",
+    date: "2026-12-11",
+    title: "Deleting the Open Student",
+    summary: "Deleting the student whose profile is open, from the sidebar, now goes back to the Students list instead of showing Student Not Found.",
+    changes: [
+      { category: "fixed", summary: "Deleting the Open Student", detail: "Deleting a student from the sidebar while their profile was open left the page showing Student Not Found. It now goes back to the Students list. Deleting any other student leaves the open profile as it is." },
+    ],
+  },
+  {
     version: "4.9.1",
     date: "2026-12-11",
     title: "Reports, Backups and Saving Fixes",

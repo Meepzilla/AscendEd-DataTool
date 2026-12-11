@@ -22,7 +22,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
-import { studentProfileLink } from '@/lib/student-nav';
+import { openedStudentId, studentProfileLink } from '@/lib/student-nav';
 
 
 const ConfirmationModal = retryableLazy(() => import('@/components/modals/confirmation-modal'));
@@ -212,10 +212,12 @@ export default function StudentSidebar() {
               description="Are you sure you want to permanently delete this student and all their associated session data? This action cannot be undone."
               onConfirm={async () => {
                 const deleted = studentToDelete;
+                // The profile shows the student handed over on the device (student-nav), not one in the address;
+                // read it before deleting, in case deleting forgets it.
+                const openId = openedStudentId();
                 if (!(await deleteStudent(deleted.id))) return false;
                 setStudentToDelete(null);
-                // Leave the deleted student's own pages rather than show "Student Not Found".
-                const openId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('id') : null;
+                // Leave the deleted student's own profile rather than show "Student Not Found".
                 if (pathname.startsWith('/student-profile/view') && openId === deleted.id) router.push('/student-profile');
               }}
               confirmText="Yes, Delete Permanently"
