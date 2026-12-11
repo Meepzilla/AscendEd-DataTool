@@ -72,17 +72,19 @@ export function goalAccuracyText(
     case 'COMMUNICATION_FUNCTIONS': {
       const summary = summarizeCommunicationFunctions(data);
       const goal = typeof captureTypeOrGoal === 'object' ? captureTypeOrGoal : null;
+      // Uses whose function was Unknown are listed after the counted result; they never count toward the goal.
+      const unknownNote = summary.unknown.total > 0 ? ` · ${summary.unknown.total} ${summary.unknown.total === 1 ? 'use' : 'uses'} with an unknown function, not counted` : '';
       if (countsCommEmerging(goal)) {
         // This goal counts emerging forms toward the target, with spontaneous uses.
         const uses = commCountedUses(summary, goal);
         const functions = commCountedFunctions(summary, goal);
-        if (measuresCommUses(goal)) return `${uses} ${uses === 1 ? 'use' : 'uses'} without a prompt across ${functions} ${functions === 1 ? 'function' : 'functions'} (${summary.spontaneous} spontaneous, ${summary.emerging} emerging; ${summary.prompted} prompted, not counted)`;
-        return `${functions} of ${summary.functionCount} used without a prompt (${summary.spontaneous} spontaneous, ${summary.emerging} emerging; ${summary.prompted} prompted, not counted)`;
+        if (measuresCommUses(goal)) return `${uses} ${uses === 1 ? 'use' : 'uses'} without a prompt across ${functions} ${functions === 1 ? 'function' : 'functions'} (${summary.spontaneous} spontaneous, ${summary.emerging} emerging; ${summary.prompted} prompted, not counted)${unknownNote}`;
+        return `${functions} of ${summary.functionCount} used without a prompt (${summary.spontaneous} spontaneous, ${summary.emerging} emerging; ${summary.prompted} prompted, not counted)${unknownNote}`;
       }
       if (goal && measuresCommUses(goal)) {
-        return `${summary.spontaneous} spontaneous ${summary.spontaneous === 1 ? 'use' : 'uses'} across ${summary.functionsUsedSpontaneously} ${summary.functionsUsedSpontaneously === 1 ? 'function' : 'functions'} (also ${summary.emerging} emerging, ${summary.prompted} prompted, not counted)`;
+        return `${summary.spontaneous} spontaneous ${summary.spontaneous === 1 ? 'use' : 'uses'} across ${summary.functionsUsedSpontaneously} ${summary.functionsUsedSpontaneously === 1 ? 'function' : 'functions'} (also ${summary.emerging} emerging, ${summary.prompted} prompted, not counted)${unknownNote}`;
       }
-      return `${summary.functionsUsedSpontaneously} of ${summary.functionCount} used spontaneously (${summary.spontaneous} spontaneous, ${summary.emerging} emerging, ${summary.prompted} prompted; only spontaneous counts)`;
+      return `${summary.functionsUsedSpontaneously} of ${summary.functionCount} used spontaneously (${summary.spontaneous} spontaneous, ${summary.emerging} emerging, ${summary.prompted} prompted; only spontaneous counts)${unknownNote}`;
     }
     case 'STORY_ELEMENTS': {
       const story = scoreStory(data);

@@ -1,6 +1,6 @@
 import { BUILT_IN_GOAL_TYPE_VALUES, type BuiltInGoalType, type CustomGoalType, type GoalType, type TargetDirection, type TrialStatus } from '../types';
 import {
-  BEHAVIOR_GOAL_TYPES, activeCommFunctions, GOAL_TYPE_FIELDS, GOAL_TYPES_WITHOUT_PROMPT_COUNTERS,
+  BEHAVIOR_GOAL_TYPES, countableCommFunctionCount, GOAL_TYPE_FIELDS, GOAL_TYPES_WITHOUT_PROMPT_COUNTERS,
   behaviorMeasure, captureTypeOf, finalizeBehaviorData, goalDirection, measuresCommUses, scoreStory, summarizeCommunicationFunctions, commCountedFunctions, commCountedUses, countsCommEmerging, toolTypeOf,
 } from '../goal-constants';
 import { gasLevelLabel } from '../gas';
@@ -79,11 +79,11 @@ function builtInMeasureInfo(type: BuiltInGoalType, goal: MeasuredGoal): GoalMeas
       if (countsCommEmerging(goal)) {
         return measuresCommUses(goal)
           ? { label: 'Uses without a prompt (all functions)', unit: '' }
-          : { label: 'Functions used without a prompt', unit: '', max: Math.max(activeCommFunctions().length, 1) };
+          : { label: 'Functions used without a prompt', unit: '', max: Math.max(countableCommFunctionCount(), 1) };
       }
       return measuresCommUses(goal)
         ? { label: 'Spontaneous uses (all functions)', unit: '' }
-        : { label: 'Functions used spontaneously', unit: '', max: Math.max(activeCommFunctions().length, 1) };
+        : { label: 'Functions used spontaneously', unit: '', max: Math.max(countableCommFunctionCount(), 1) };
     case 'QUALITATIVE_OBSERVATION':
     case 'COGNITIVE': return { label: 'Rating (1-5)', unit: '', max: 5 };
     case 'GOAL_ATTAINMENT_SCALE': return { label: 'Attainment level', unit: '', max: 2, min: -2 };
@@ -148,7 +148,7 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
     case 'COMMUNICATION_FUNCTIONS': {
       const summary = summarizeCommunicationFunctions(data);
       // Spontaneous uses count toward the goal, and emerging forms too when the goal says so; prompted uses never do.
-      if (summary.total > 0) return Math.max(0, measuresCommUses(goal) ? commCountedUses(summary, goal) : commCountedFunctions(summary, goal));
+      if (summary.anyTallied) return Math.max(0, measuresCommUses(goal) ? commCountedUses(summary, goal) : commCountedFunctions(summary, goal));
       return data.recorded === true ? 0 : null;
     }
     case 'PROMPTING': {

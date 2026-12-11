@@ -1,6 +1,6 @@
 import * as secureStore from './secure-store';
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
-import { DEFAULT_COMM_FUNCTIONS, isSafeCommFunctionKey, registerCommFunctionLoader, type CommFunction } from './goal-constants/communication';
+import { DEFAULT_COMM_FUNCTIONS, isSafeCommFunctionKey, registerCommFunctionLoader, withUnknownCommFunction, type CommFunction } from './goal-constants/communication';
 
 // The communicative functions offered for Communication Functions goals, editable in Settings (like the ABC lists).
 // Only a list the user changed is stored; it goes through secure-store, so with passcode protection on it is
@@ -65,7 +65,9 @@ export function loadCustomCommFunctions(): CommFunction[] | null {
 }
 
 export function loadCommFunctions(): CommFunction[] {
-  return loadCustomCommFunctions() ?? DEFAULT_COMM_FUNCTIONS;
+  // A list saved before Unknown existed gets it at the end (see UNKNOWN_COMM_FUNCTION).
+  const custom = loadCustomCommFunctions();
+  return custom ? withUnknownCommFunction(custom) : DEFAULT_COMM_FUNCTIONS;
 }
 
 // Report charts, narratives and Data Entry read the list through goal-constants.

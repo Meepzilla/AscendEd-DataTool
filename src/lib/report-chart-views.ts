@@ -148,6 +148,10 @@ export interface GoalChartPoint {
   spontaneousUses?: number;
   emergingUses?: number;
   promptedUses?: number;
+  /** Communication Functions: uses whose function was Unknown (not counted toward the goal), by form. */
+  unknownSpontaneous?: number;
+  unknownEmerging?: number;
+  unknownPrompted?: number;
   aim?: number;
   promptsSummary: string;
   notes: string;
@@ -229,6 +233,9 @@ export function groupGoalPoints(
           spontaneousUses: comm.spontaneous,
           emergingUses: comm.emerging,
           promptedUses: comm.prompted,
+          unknownSpontaneous: comm.unknown.spontaneous,
+          unknownEmerging: comm.unknown.emerging,
+          unknownPrompted: comm.unknown.prompted,
         } : {}),
         ...(aim ? { aim: round(aimValueAt(aim, r.session.date)) } : {}),
         promptsSummary: usesPromptCounters(goal) ? compactPromptSummary(promptTotals(r.data)) : '',
@@ -276,6 +283,7 @@ export function groupGoalPoints(
       let spontaneousUses = 0;
       let emergingUses = 0;
       let promptedUses = 0;
+      const unknown = { spontaneous: 0, emerging: 0, prompted: 0 };
       const aggPrompts = promptTotals();
       const noteEntries: string[] = [];
 
@@ -295,6 +303,9 @@ export function groupGoalPoints(
           spontaneousUses += comm.spontaneous;
           emergingUses += comm.emerging;
           promptedUses += comm.prompted;
+          unknown.spontaneous += comm.unknown.spontaneous;
+          unknown.emerging += comm.unknown.emerging;
+          unknown.prompted += comm.unknown.prompted;
         }
         if (usesPromptCounters(goal)) {
           const pt = promptTotals(r.data);
@@ -331,6 +342,9 @@ export function groupGoalPoints(
           spontaneousUses,
           emergingUses,
           promptedUses,
+          unknownSpontaneous: unknown.spontaneous,
+          unknownEmerging: unknown.emerging,
+          unknownPrompted: unknown.prompted,
         } : {}),
         ...(aim ? { aim: round(aimValueAt(aim, lastSessionDate)) } : {}),
         promptsSummary: usesPromptCounters(goal) ? compactPromptSummary(aggPrompts) : '',

@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.9.0",
+    date: "2026-12-11",
+    title: "Unknown Communication Function, Charted on Reports",
+    summary: "Communication Functions goals have an Unknown row for communication whose function you can't tell, charted on Reports and never counted toward the goal.",
+    changes: [
+      { category: "added", summary: "Unknown Communication Function", detail: "Communication Functions goals on Data Entry have an Unknown row, last in the list, for times the student clearly communicated but you can't tell what for. Tally it spontaneous, emerging or prompted like any function. It isn't a function the student used, so it never counts toward the goal: not toward the number of different functions, nor toward total uses. The result line notes it separately, and a session with only Unknown uses still counts as a session with data. If you already added your own function named Unknown in Settings → Communication Functions, it works the same way and no second one is added." },
+      { category: "added", summary: "Unknown Function Chart on Reports", detail: "On Reports, a Communication Functions goal with any Unknown uses shows an Unknown function per session chart (per week or month when dates are grouped), split into spontaneous, emerging and prompted. Unknown also appears in Uses by function and the Functions by session table, and the written narrative says how many times the function couldn't be determined." },
+    ],
+  },
+  {
     version: "4.8.2",
     date: "2026-12-10",
     title: "Damaged Spreadsheets and Long Imports No Longer Freeze the App",
