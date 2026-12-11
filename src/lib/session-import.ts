@@ -1,4 +1,5 @@
-import type { Goal, GoalType, SessionData, SessionGoalData, Student } from './types';
+import type { CustomGoalType, Goal, GoalType, SessionData, SessionGoalData, Student } from './types';
+import { isValidStoredCustomGoalType } from './custom-goal-types';
 import { generateUUID, parseDateOnly } from './helpers';
 import { byDateDesc, byName } from './data-store';
 import { GOAL_TYPE_FIELDS } from './goal-constants';
@@ -11,7 +12,7 @@ import { withoutInvalidGasLevel } from './gas';
 // Adding sessions imported from a CSV file (Reports → Import) to the ones on this device.
 
 /** A goal row read from a CSV file, optionally carrying its separate Data Capture Type. */
-export type ImportedSessionGoal = SessionGoalData & { dataCaptureType?: GoalType };
+export type ImportedSessionGoal = SessionGoalData & { dataCaptureType?: GoalType; customType?: CustomGoalType };
 
 /** A session read from a CSV file: the Session ID it had in the file, without a new one yet. */
 export type ImportedSession = Omit<SessionData, 'sessionId' | 'goals'> & {
@@ -124,11 +125,20 @@ export function parseSessionCsvRows(rows: Record<string, any>[]): ImportedSessio
         }
       }
 
+      // A custom-type goal's definition (see customTypeColumn in session-csv), checked like a stored one.
+      let customType: CustomGoalType | undefined;
+      if (goalType === 'CUSTOM' && row['Custom Goal Type']) {
+        try {
+          const parsed: unknown = JSON.parse(String(row['Custom Goal Type']));
+          if (isValidStoredCustomGoalType(parsed)) customType = parsed;
+        } catch { /* left out: the goal reads as a generic custom goal, as before */ }
+      }
       const sessionGoal: ImportedSessionGoal = {
         goalId: row['Goal ID'] || '',
         goalName: row['Goal Name'] || '',
         goalType,
         ...(dataCaptureType ? { dataCaptureType } : {}),
+        ...(customType ? { customType } : {}),
         // A GAS level outside -2 to +2 is left out: Data Entry only records the five levels.
         data: withoutInvalidGasLevel(goalData).data,
       };
@@ -201,7 +211,7 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
     // imported session exported again lost a capture type that differs from the goal type.
     const headers: Goal[] = [];
     const goals: SessionGoalData[] = (s.goals || []).map(g => {
-      const { dataCaptureType, ...goalFields } = g;
+      const { dataCaptureType, customType, ...goalFields } = g;
       const gNameKey = nameKey(goalFields.goalName);
       let goal = student.goals.find(sg => sg.id === goalFields.goalId)
         ?? (gNameKey ? student.goals.find(sg => nameKey(sg.name) === gNameKey && sg.type === goalFields.goalType) : undefined);
@@ -213,6 +223,7 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
           name: fallbackName,
           type: goalFields.goalType,
           ...(dataCaptureType && dataCaptureType !== goalFields.goalType ? { dataCaptureType } : {}),
+          ...(customType ? { customType } : {}),
           smartGoal: '',
         };
         pendingGoals.set(key, goal);

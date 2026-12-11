@@ -34,7 +34,7 @@ export interface BackupSettings {
   abcLists?: AbcLists; // only when edited on the device
   commFunctions?: CommFunction[]; // the communication functions list, only when edited on the device
   studentGroups?: { id: string; name: string; studentIds: string[] }[]; // saved Data Entry groups, when there are any
-  customGoalTypes?: CustomGoalType[]; // user-made custom goal types, when there are any
+  customGoalTypes?: CustomGoalType[]; // user-made custom goal types (empty when there are none; missing in older backups)
 }
 
 export interface AppBackup {
@@ -266,7 +266,9 @@ export function createBackup(data: BackupData, settings: BackupSettings = {}): A
     ...(settings.abcLists ? { abcLists: settings.abcLists } : {}),
     ...(settings.commFunctions?.length ? { commFunctions: settings.commFunctions } : {}),
     ...(settings.studentGroups?.length ? { studentGroups: settings.studentGroups } : {}),
-    ...(settings.customGoalTypes?.length ? { customGoalTypes: settings.customGoalTypes } : {}),
+    // Written even when empty: a Replace restore leaves this device's custom goal types alone only for a backup
+    // made before they existed (no list at all), and must clear them for a backup that had none.
+    ...(settings.customGoalTypes ? { customGoalTypes: settings.customGoalTypes } : {}),
   };
   if (Object.keys(kept).length) backup.settings = kept;
   return backup;
