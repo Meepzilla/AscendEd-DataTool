@@ -188,3 +188,7 @@ This regenerates these files:
 After changing `tidy_text`, run `python3 scripts/import-goal-bank.py --tidy` to apply it without the CSV.
 
 Devices add new templates automatically, matched by name. Stored templates still in an earlier built-in wording are updated to the current one; templates the user edited, and goals already assigned to students, keep their text.
+
+## License
+
+Copyright (c) 2025-2026 Devin L. Lewis. All rights reserved. This is proprietary software. See LICENSE for the full terms. No permission is granted to use, copy, modify, or distribute this code beyond the viewing GitHub's Terms of Service allow.
