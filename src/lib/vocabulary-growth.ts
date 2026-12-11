@@ -283,6 +283,14 @@ export interface VocabWordRecord {
   acquired: boolean;
   generalized: boolean;
   matchesGoal: boolean;
+  /**
+   * Used unprompted in the goal's category at least once: the words the goal's total counts. `acquired` is any
+   * unprompted use, in any category, so a word used as a noun but only prompted as a verb is acquired but doesn't
+   * count toward a verb goal.
+   */
+  countsForGoal: boolean;
+  /** Used unprompted in the goal's category in at least VOCAB_GENERALIZED_SESSIONS sessions. */
+  generalizedForGoal: boolean;
 }
 
 export interface VocabCategoryBreakdown {
@@ -317,6 +325,8 @@ export function vocabularyGrowthHistory(
 ): VocabularyGrowthHistory {
   const targetCategory = goalWordCategory(goal);
   const acquiredKeys = new Set<string>();
+  /** Unprompted uses in the goal's category, per word. */
+  const goalUnprompted = new Map<string, number>();
   const wordRecords = new Map<string, VocabWordRecord>();
 
   const perSession: VocabSessionPoint[] = sessions.map((s, idx) => {
@@ -341,6 +351,8 @@ export function vocabularyGrowthHistory(
           acquired: false,
           generalized: false,
           matchesGoal: matches,
+          countsForGoal: false,
+          generalizedForGoal: false,
         };
         wordRecords.set(key, rec);
       } else {
@@ -357,6 +369,9 @@ export function vocabularyGrowthHistory(
         rec.acquired = true;
         rec.generalized = rec.unpromptedSessions >= VOCAB_GENERALIZED_SESSIONS;
         if (matches) {
+          goalUnprompted.set(key, (goalUnprompted.get(key) ?? 0) + 1);
+          rec.countsForGoal = true;
+          rec.generalizedForGoal = goalUnprompted.get(key)! >= VOCAB_GENERALIZED_SESSIONS;
           if (!acquiredKeys.has(key)) {
             acquiredKeys.add(key);
             newWords.push(entry.word);
@@ -386,8 +401,8 @@ export function vocabularyGrowthHistory(
   );
 
   const matchingBank = wordBank.filter(r => r.matchesGoal);
-  const totalUnique = matchingBank.filter(r => r.acquired).length;
-  const totalPromptedOnly = matchingBank.filter(r => !r.acquired && r.promptedSessions > 0).length;
+  const totalUnique = matchingBank.filter(r => r.countsForGoal).length;
+  const totalPromptedOnly = matchingBank.filter(r => !r.countsForGoal && r.promptedSessions > 0).length;
 
   const byCategory: VocabCategoryBreakdown[] = VOCAB_WORD_CATEGORIES.map(category => {
     const items = wordBank.filter(r => r.category === category);

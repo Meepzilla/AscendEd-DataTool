@@ -14,9 +14,11 @@ const PRECACHE_URLS = __PRECACHE_URLS__;
 // Files under /_next/static/ have content hashes in their names and never change, so they share one
 // cache across versions. Known limitation: on activate, chunks the new version doesn't use are pruned
 // (below, so storage doesn't grow with every deploy), so a page still running the previous version can
-// no longer load a chunk it hasn't fetched yet — e.g. a lazily loaded modal — while offline. Online, the
-// fetch handler below falls back to the network and re-caches it. The passcode screens are not lazy, so
-// unlocking is never blocked by this.
+// no longer load a chunk it hasn't fetched yet — e.g. a lazily loaded modal. That fails online too: the
+// fetch handler below does try the network, but the host serves only the current deploy's files, so the
+// old chunk is a 404. This happens only to a tab left open after another tab chose "Update all tabs";
+// the error boundary ((app)/error.tsx) and toSafeErrorMessage recognise the failed chunk and ask for a
+// reload. The passcode screens are not lazy, so unlocking is never blocked by this.
 const STATIC_CACHE = 'ascended-static';
 const PAGES_CACHE = `ascended-pages-${VERSION}`;
 const MATCH_OPTIONS = { ignoreSearch: true, ignoreVary: true };
@@ -71,7 +73,7 @@ self.addEventListener('activate', (event) => {
       if (key.startsWith('ascended-pages-') && key !== PAGES_CACHE) await caches.delete(key);
     }
     // Chunks from earlier versions that this one doesn't use, so storage doesn't grow with every deploy.
-    // This is the pruning the header comment describes: an old, not-yet-reloaded tab loses offline access
+    // This is the pruning the header comment describes: an old, not-yet-reloaded tab loses access
     // to lazy chunks it hasn't loaded yet. Accepted trade-off, not removed: keeping every version's chunks
     // would grow storage on every deploy.
     const current = new Set(PRECACHE_URLS.filter(isStaticAsset));

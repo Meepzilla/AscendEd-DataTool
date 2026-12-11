@@ -86,10 +86,20 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
         'Goal Name': goalData.goalName,
         'Goal Type': goalData.goalType,
         'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType),
+        ...customTypeColumn(session, goalData.goalId),
         ...goalFields,
       };
     });
   });
+}
+
+/**
+ * A custom-type goal's type definition, as JSON: the import on another device needs it to read the goal's data
+ * (without it the goal falls back to a generic counter). It holds only the type's labels and settings.
+ */
+function customTypeColumn(session: SessionData, goalId: string): Record<string, string> {
+  const customType = (session.originalGoalHeaders ?? []).find(h => h.id === goalId)?.customType;
+  return customType ? { 'Custom Goal Type': JSON.stringify(customType) } : {};
 }
 
 export interface SessionCsvOptions {

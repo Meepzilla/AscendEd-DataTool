@@ -158,3 +158,34 @@ describe('planSessionImport dedup', () => {
     expect(toRows(buildSessionsCsv([imported], 'Ava', { deidentified: true }).csv)[0]['Data Capture Type']).toBe('GOAL_ATTAINMENT_SCALE');
   });
 });
+
+describe('custom goal types in a session CSV', () => {
+  it('carries the custom type, so the goal added on another device reads its data the same way', async () => {
+    const Papa = (await import('papaparse')).default;
+    const { buildSessionsCsv, unescapeCsvFormula } = await import('../session-csv');
+    const { parseSessionCsvRows } = await import('../session-import');
+    const { defaultCustomGoalType } = await import('../goal-types/custom');
+    const { goalMeasureInfo } = await import('../goal-measures');
+    const customType = { ...defaultCustomGoalType('ct-hand'), name: 'Hand raises', kind: 'counter' as const, counter: { label: 'Raises', perMinute: false } };
+    const goalHeader = { id: 'g-hand', name: 'Raise hand', type: 'CUSTOM' as const, customType, smartGoal: '' };
+    const exported = session({
+      sessionId: 'sess-custom-1', studentId: 'other-device-id', studentName: 'Ava', date: '2026-10-09', time: '10:00', endTime: '10:30',
+      originalGoalHeaders: [goalHeader],
+      goals: [{ goalId: 'g-hand', goalName: 'Raise hand', goalType: 'CUSTOM', data: { count: 4 } }],
+    });
+    const { csv } = buildSessionsCsv([exported], 'Ava');
+    const rows = Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true, transform: unescapeCsvFormula }).data;
+    const plan = planSessionImport(structuredClone(students), [], parseSessionCsvRows(rows), 'u');
+    const added = plan.students[0].goals.find(g => g.name === 'Raise hand');
+    expect(added?.customType).toEqual(customType);
+    expect(plan.sessions[0].originalGoalHeaders?.[0].customType).toEqual(customType);
+    // Measured as the type says (a count of raises), as on the device it came from.
+    expect(goalMeasureInfo(added!)).toEqual(goalMeasureInfo(goalHeader));
+  });
+
+  it('ignores a custom type cell that is not a valid definition', async () => {
+    const { parseSessionCsvRows } = await import('../session-import');
+    const [parsed] = parseSessionCsvRows([{ 'Session ID': 's1', 'Student Name': 'Ava', Date: '2026-10-09', 'Start Time': '10:00', 'Goal ID': 'g', 'Goal Name': 'x', 'Goal Type': 'CUSTOM', 'Custom Goal Type': '{"id":"x"}' }]);
+    expect(parsed.goals[0]).not.toHaveProperty('customType');
+  });
+});

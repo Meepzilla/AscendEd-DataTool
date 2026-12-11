@@ -230,6 +230,16 @@ describe('report-chart-views data transformations', () => {
     expect(groups[1].firstHalfAccuracyPct).toBe(50);
     expect(groups[1].secondHalfAccuracyPct).toBe(100);
   });
+
+  it('counts Sequenced Trials\' older counters with the grid, as the goal accuracy does', async () => {
+    const { goalMeasure } = await import('../goal-measures');
+    const seqGoal: Goal = goal({ id: 'g-seq', name: 'Sequence', type: 'SEQUENCED_TRIALS', sessionTargetValue: 80 });
+    // An older counts-only session later edited on the grid: 2 correct on the grid, 8 failed in the counter.
+    const data = { trials: ['correct', 'correct', 'untouched'], failedAttempts: 8 };
+    const [group] = buildGoalTrialSequences([makeSession('s1', '2026-10-05', [{ goalId: 'g-seq', data }])], [seqGoal]);
+    expect(group.sessions[0]).toMatchObject({ correct: 2, incorrect: 8, total: 10, accuracyPct: 20 });
+    expect(goalMeasure(seqGoal, data)).toBe(20);
+  });
 });
 
 describe('reports accuracy fixes (C1, C2, C5)', () => {

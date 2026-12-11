@@ -9,6 +9,21 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "4.9.5",
+    date: "2026-12-11",
+    title: "Smaller Fixes: Custom Goals, Reports, Data Entry and Updates",
+    summary: "Custom goals keep their type in session spreadsheets and restores, vocabulary and trial reports agree with the goal's numbers, Data Entry keeps its student slots in order, and a tab left open during an update says how to recover.",
+    changes: [
+      { category: "fixed", summary: "Custom Goals in Session Spreadsheets", detail: "Importing a sessions spreadsheet on another device created a custom-type goal without its type, so its data couldn't be read. The spreadsheet now carries the type, and the goal is created with it." },
+      { category: "fixed", summary: "Restoring a Backup With No Custom Goal Types", detail: "Replace restore kept this device's custom goal types when the backup had none. It now matches the backup, as it does for everything else." },
+      { category: "fixed", summary: "Vocabulary Growth Wording", detail: "The narrative could count a word toward the goal although its uses in the goal's word category were all prompted, and it \"averaged\" a running word total. It now counts the same words the goal does and says how far the total grew." },
+      { category: "fixed", summary: "Sequenced Trials Charts", detail: "For a sequenced-trials goal recorded with both the grid and the counters, the Trials chart left out the counters, so it didn't match the goal's accuracy. It now counts both." },
+      { category: "fixed", summary: "Data Entry Student Slots", detail: "Deleting a student who was open in Data Entry left an empty slot that put Pick Student and Alt+E out of step. A student archived while you were away no longer drops their unsaved entries either." },
+      { category: "fixed", summary: "Android Share Files Cleared", detail: "If the Android app was closed while the share sheet was open, the exported file stayed in the app's cache. Leftover files are now deleted when the app starts." },
+      { category: "fixed", summary: "Tabs Left Open During an Update", detail: "After Update all tabs, a tab still on the earlier version showed a general error when it opened something new, such as an export. It now says the app was updated in another tab and offers Reload. Unsaved Data Entry work is kept." },
+    ],
+  },
+  {
     version: "4.9.4",
     date: "2026-12-11",
     title: "Damaged Data No Longer Blocks Pages, and Unarchiving Your Own Templates",

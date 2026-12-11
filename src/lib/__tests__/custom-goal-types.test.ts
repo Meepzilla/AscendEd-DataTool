@@ -351,6 +351,19 @@ describe('Copy isolation, versioning, storage, export/import, backup and narrati
     expect(getCustomGoalTypes('u-restore')).toEqual([ct]);
   });
 
+  it('a Replace restore of a backup made with no custom goal types clears them, but one made before they existed keeps them', () => {
+    const ct = sampleCustomType({ id: 'ct-keep', name: 'Device only type' });
+    const empty = { students: [], goalTemplates: [], sessions: [] };
+    const errors: unknown[] = [];
+    saveCustomGoalTypes('u-rep', [ct]);
+    restoreBackupSettings(parseBackup(JSON.stringify(createBackup(empty, { customGoalTypes: [] }))), 'replace', 'u-rep', e => errors.push(e));
+    expect(getCustomGoalTypes('u-rep')).toEqual([]);
+    saveCustomGoalTypes('u-rep', [ct]);
+    restoreBackupSettings(parseBackup(JSON.stringify(createBackup(empty))), 'replace', 'u-rep', e => errors.push(e));
+    expect(getCustomGoalTypes('u-rep')).toEqual([ct]);
+    expect(errors).toEqual([]);
+  });
+
   it('builds progress report and narrative sentences for custom goals', () => {
     const ct = sampleCustomType({
       id: 'ct-nar',

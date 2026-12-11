@@ -911,9 +911,11 @@ export function buildGoalTrialSequences(
 
       const rawTrials: TrialStatus[] = [];
       const hasTouchedGrid = Array.isArray(entry.data.trials) && entry.data.trials.some((t: TrialStatus) => t !== 'untouched');
-      if (hasTouchedGrid) {
-        rawTrials.push(...entry.data.trials);
-      } else if (tool === 'SEQUENCED_TRIALS') {
+      if (hasTouchedGrid) rawTrials.push(...entry.data.trials);
+      const gridCount = rawTrials.length;
+      // Sequenced Trials' older counters (sessions from before the grid, or edited on it since) count alongside the
+      // grid, as in the goal's accuracy (builtInResponses), so this tab and the accuracy agree.
+      if (tool === 'SEQUENCED_TRIALS') {
         const successful = Math.max(0, Number(entry.data.successfulAttempts) || 0);
         const approximate = Math.max(0, Number(entry.data.approximate) || 0);
         const failed = Math.max(0, Number(entry.data.failedAttempts) || 0);
@@ -943,7 +945,8 @@ export function buildGoalTrialSequences(
       totalTrials += total;
 
       // Within-session split when at least 4 trials were run in sequence on a trial grid
-      if (hasTouchedGrid && total >= 4) {
+      // Counted responses have no order, so only a session entered wholly on the grid is split.
+      if (hasTouchedGrid && rawTrials.length === gridCount && total >= 4) {
         const mid = Math.floor(total / 2);
         const firstSlice = trials.slice(0, mid);
         const secondSlice = trials.slice(mid);

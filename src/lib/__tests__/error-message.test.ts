@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GENERIC_ERROR_MESSAGE, sanitizeErrorMessage, toSafeErrorMessage } from '../error-message';
+import { APP_UPDATED_ELSEWHERE_MESSAGE, GENERIC_ERROR_MESSAGE, isChunkLoadError, sanitizeErrorMessage, toSafeErrorMessage } from '../error-message';
 
 describe('sanitizeErrorMessage', () => {
   it('strips a UUID wherever it appears', () => {
@@ -47,5 +47,28 @@ describe('toSafeErrorMessage', () => {
 describe('GENERIC_ERROR_MESSAGE', () => {
   it('reassures that data stays saved', () => {
     expect(GENERIC_ERROR_MESSAGE).toContain('still saved');
+  });
+});
+
+describe('chunk load errors (a tab left on an earlier version)', () => {
+  it('recognises webpack, CSS and native dynamic-import failures', () => {
+    const webpack = Object.assign(new Error('Loading chunk 4821 failed.\n(missing: https://example.test/_next/static/chunks/4821.abc.js)'), { name: 'ChunkLoadError' });
+    expect(isChunkLoadError(webpack)).toBe(true);
+    expect(isChunkLoadError(new Error('Loading CSS chunk 12 failed.'))).toBe(true);
+    expect(isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: https://example.test/x.js'))).toBe(true);
+    expect(isChunkLoadError(new TypeError('Importing a module script failed.'))).toBe(true);
+    expect(isChunkLoadError({ name: 'ChunkLoadError', message: '' })).toBe(true);
+  });
+
+  it('leaves other errors alone', () => {
+    expect(isChunkLoadError(new Error('Failed to fetch'))).toBe(false);
+    expect(isChunkLoadError(new Error('The file could not be written on this device'))).toBe(false);
+    expect(isChunkLoadError('Loading chunk 1 failed')).toBe(false);
+    expect(isChunkLoadError(null)).toBe(false);
+  });
+
+  it('tells the person to reload instead of showing the raw error', () => {
+    expect(toSafeErrorMessage(Object.assign(new Error('Loading chunk 7 failed.'), { name: 'ChunkLoadError' }))).toBe(APP_UPDATED_ELSEWHERE_MESSAGE);
+    expect(APP_UPDATED_ELSEWHERE_MESSAGE).toMatch(/Reload/);
   });
 });

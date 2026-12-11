@@ -108,8 +108,11 @@ export default function DataEntryContent() {
   // What each save in progress is saving, by student. The card is cleared as its save starts, so anything entered
   // while the save runs counts toward the next session instead of being wiped when the save ends (see startSave).
   const [pendingSaves, setPendingSaves] = useState<Record<string, StudentSessionState>>({});
+  // An archived student's slot is left out, unless the draft holds entries for them that weren't saved (archived
+  // from their profile mid-session, say): those stay on screen to save or remove, rather than being dropped unseen.
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(() =>
-    (draft?.selectedStudentIds ?? []).filter(id => students.some(s => s.id === id && !s.isArchived)));
+    (draft?.selectedStudentIds ?? []).filter(id => students.some(s => s.id === id
+      && (!s.isArchived || hasUnsavedEntry(draft?.students[id], goalDefaults)))));
   const [focusedStudentSlotIndex, setFocusedStudentSlotIndex] = useState<number>(() =>
     Math.max(0, Math.min(draft?.focusedStudentSlotIndex ?? 0, selectedStudentIds.length - 1)));
 
@@ -130,6 +133,17 @@ export default function DataEntryContent() {
   useEffect(() => {
     setStudentSessionStates(prev => syncSessionStates(prev, students, draftRef.current?.students));
   }, [students]);
+  // A student deleted while in a slot (from the sidebar) leaves the slots: otherwise the slots after it no longer
+  // line up with Pick Student, Alt+E and the focus, which skip students that don't exist.
+  useEffect(() => {
+    const gone = selectedStudentIds.filter(id => !students.some(s => s.id === id));
+    if (gone.length === 0) return;
+    const focusedId = selectedStudentIds[focusedStudentSlotIndex];
+    const remaining = selectedStudentIds.filter(id => !gone.includes(id));
+    setSelectedStudentIds(remaining);
+    const stillFocused = focusedId ? remaining.indexOf(focusedId) : -1;
+    setFocusedStudentSlotIndex(stillFocused >= 0 ? stillFocused : Math.max(0, Math.min(focusedStudentSlotIndex, remaining.length - 1)));
+  }, [students, selectedStudentIds, focusedStudentSlotIndex]);
 
   // The draft as it stands now, for the autosave below and for retrying a failed save by hand.
   const buildDraft = useCallback((): DataEntryDraft => {

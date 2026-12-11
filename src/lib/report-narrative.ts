@@ -334,8 +334,9 @@ function vocabularyGrowthSentence(name: string, goal: Goal, data: Record<string,
   );
   if (history.wordBank.length === 0) return null;
   const targetCat = goalWordCategory(goal);
-  const acquired = history.wordBank.filter(w => w.matchesGoal && w.acquired);
-  const generalized = acquired.filter(w => w.generalized);
+  // The words the goal's measure counts: used unprompted in the goal's category (see countsForGoal).
+  const acquired = history.wordBank.filter(w => w.countsForGoal);
+  const generalized = acquired.filter(w => w.generalizedForGoal);
   const lines: string[] = [];
   if (acquired.length > 0) {
     const sample = acquired.slice(-6).map(w => `"${w.word}"`).join(', ');
@@ -585,6 +586,12 @@ function goalParagraph(name: string, a: GoalAnalysis, options: Required<Narrativ
   const capitalized = measure.charAt(0).toUpperCase() + measure.slice(1);
   if (a.values.length === 1) {
     sentences.push(`Data were recorded in 1 session (${formatDateOnly(a.latest.date)}). ${capitalized} was ${formatValue(goal, a.latest.value)}.`);
+  } else if (type === 'VOCABULARY_GROWTH') {
+    // A running total: its average means nothing, so say where it started and ended.
+    const first = a.values[0];
+    sentences.push(round(first) === round(a.latest.value)
+      ? `Across ${a.values.length} sessions with data, ${measure} stayed at ${formatValue(goal, first)}.`
+      : `Across ${a.values.length} sessions with data, ${measure} grew from ${formatValue(goal, first)} to ${formatValue(goal, a.latest.value)}.`);
   } else {
     const range = round(a.low) === round(a.high) ? 'the same in every session' : `range ${formatValueShort(goal, a.low)} to ${formatValueShort(goal, a.high)}`;
     sentences.push(`Across ${a.values.length} sessions with data, ${measure} averaged ${formatValue(goal, a.average)} (${range}).`);
@@ -620,7 +627,11 @@ function briefLine(a: GoalAnalysis, options: Required<NarrativeOptions>): string
   if (!a.latest) return `${label}: no data this period.${options.nextSteps ? ` ${nextStep(a)}` : ''}`;
   const goal = a.goal;
   const parts = [
-    a.values.length > 1 ? `averaged ${formatValue(goal, a.average)} over ${plural(a.values.length, 'session')}` : `${formatValue(goal, a.latest.value)} in 1 session`,
+    a.values.length > 1
+      ? (captureTypeOf(goal) === 'VOCABULARY_GROWTH'
+        ? `reached ${formatValue(goal, a.latest.value)} over ${plural(a.values.length, 'session')}`
+        : `averaged ${formatValue(goal, a.average)} over ${plural(a.values.length, 'session')}`)
+      : `${formatValue(goal, a.latest.value)} in 1 session`,
     a.values.length > 1 ? `latest ${formatValue(goal, a.latest.value)}` : null,
     a.target !== undefined ? `target met in ${a.metCount} of ${a.values.length + a.unmeasured.length}${a.streak >= a.mastery ? ` (last ${a.streak} in a row)` : ''}` : null,
     a.aimStatus === 'behind' ? 'behind the aim line' : a.aimStatus === 'on-track' ? 'on track with the aim line' : null,
@@ -777,7 +788,9 @@ export function buildProgressReport({ student, goals, sessions, history }: Omit<
         }
         return { date: r.session.date, value: r.value };
       }),
-      average: has && a.values.length > 1 ? formatValue(goal, a.average) : has ? formatValue(goal, a.latest!.value) : null,
+      // A vocabulary total is a running total: no average (its range is where it started and ended).
+      average: captureTypeOf(goal) === 'VOCABULARY_GROWTH' ? null
+        : has && a.values.length > 1 ? formatValue(goal, a.average) : has ? formatValue(goal, a.latest!.value) : null,
       range: has && a.values.length > 1 && round(a.low) !== round(a.high) ? `${formatValue(goal, a.low)} – ${formatValue(goal, a.high)}` : null,
       latest: has ? formatValue(goal, a.latest!.value) : null,
       latestDate: a.latest?.date ?? null,
