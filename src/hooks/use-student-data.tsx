@@ -56,10 +56,25 @@ interface StudentDataContextType {
   /** Adds one goal, or several in one save. */
   assignGoalToStudent: (studentId: string, goal: Goal | Goal[]) => Promise<boolean>;
   removeGoalFromStudent: (studentId: string, goalId: string) => Promise<boolean>;
-  updateStudentGoal: (studentId: string, goalId: string, updatedGoalData: Partial<Goal>) => Promise<boolean>;
+  /**
+   * `data` may be a function of the goal as it is stored when the change is written (not as it was rendered), for
+   * changes worked out from the goal itself. False when the student or goal is gone or the save failed. `quiet`: no
+   * success or "not found" message (the caller reports the result; a storage error is still shown).
+   */
+  updateStudentGoal: (
+    studentId: string,
+    goalId: string,
+    updatedGoalData: Partial<Goal> | ((current: Goal) => Partial<Goal>),
+    options?: { quiet?: boolean },
+  ) => Promise<boolean>;
 
   addGoalTemplate: (templateData: Omit<GoalTemplate, 'id' | 'createdAt' | 'userId' | 'isDefault'>) => Promise<GoalTemplate | null>;
-  updateGoalTemplate: (templateId: string, data: Partial<GoalTemplate>) => Promise<boolean>;
+  /** `data` and `quiet` as for updateStudentGoal. */
+  updateGoalTemplate: (
+    templateId: string,
+    data: Partial<GoalTemplate> | ((current: GoalTemplate) => Partial<GoalTemplate>),
+    options?: { quiet?: boolean },
+  ) => Promise<boolean>;
   deleteGoalTemplate: (templateId: string) => Promise<void>;
   /** Archives several templates in one save (hidden from pickers; goals already assigned are kept). */
   archiveGoalTemplates: (templateIds: string[]) => Promise<void>;
@@ -234,10 +249,26 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return false;
       }
       const updatedData = { ...data, updatedAt: new Date().toISOString() };
-      if (!(await commitStudents(studentsRef.current.map(s => s.id === studentId ? { ...s, ...updatedData } : s).sort(byName)))) return false;
+      const nextStudents = studentsRef.current.map(s => s.id === studentId ? { ...s, ...updatedData } : s).sort(byName);
+      // Sessions keep the student's name (Manage Sessions, session details, CSV export and the name-matched CSV
+      // import read it), so a rename rewrites it on their sessions in the same transaction as the student.
+      const newName = typeof data.name === 'string' ? data.name : undefined;
+      const renamesSessions = newName !== undefined
+        && sessionsRef.current.some(s => s.studentId === studentId && s.studentName !== newName);
+      if (renamesSessions) {
+        const next = {
+          students: nextStudents,
+          goalTemplates: templatesRef.current,
+          sessions: sessionsRef.current.map(s => (s.studentId === studentId && s.studentName !== newName ? { ...s, studentName: newName } : s)),
+        };
+        if (!(await applyTransaction(next))) return false;
+        applyLists(next);
+      } else if (!(await commitStudents(nextStudents))) {
+        return false;
+      }
       toast({ title: "Success", description: "Student updated." });
       return true;
-  }, [currentUser, toast, commitStudents]);
+  }, [currentUser, toast, commitStudents, applyTransaction, applyLists]);
 
   /**
    * Writes one student's goals, worked out from the ref-backed records at the moment of the
@@ -305,16 +336,24 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return templateWithId;
   }, [currentUser, toast, commitTemplates]);
 
-  const updateGoalTemplate = useCallback(async (templateId: string, data: any): Promise<boolean> => {
+  const updateGoalTemplate = useCallback(async (
+    templateId: string,
+    data: Partial<GoalTemplate> | ((current: GoalTemplate) => Partial<GoalTemplate>),
+    options?: { quiet?: boolean },
+  ): Promise<boolean> => {
       if (!currentUser) return false;
       if (!templatesRef.current.some(t => t.id === templateId)) {
-        toast({ title: "Error", description: "Goal template not found.", variant: "destructive" });
+        if (!options?.quiet) toast({ title: "Error", description: "Goal template not found.", variant: "destructive" });
         return false;
       }
       // A built-in template keeps the name it was added under (defaultKey) when it is renamed.
-      const update = (t: GoalTemplate) => ({ ...t, ...(t.isDefault && !t.defaultKey ? { defaultKey: t.name } : {}), ...data });
+      const update = (t: GoalTemplate) => ({
+        ...t,
+        ...(t.isDefault && !t.defaultKey ? { defaultKey: t.name } : {}),
+        ...(typeof data === 'function' ? data(t) : data),
+      });
       if (!(await commitTemplates(templatesRef.current.map(t => t.id === templateId ? update(t) : t).sort(byName)))) return false;
-      toast({ title: "Success", description: "Goal template updated." });
+      if (!options?.quiet) toast({ title: "Success", description: "Goal template updated." });
       return true;
   }, [currentUser, toast, commitTemplates]);
 
@@ -725,12 +764,30 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return true;
   }, [commitStudentGoals, toast, studentStillThere]);
 
-  const updateStudentGoal = useCallback(async (studentId: string, goalId: string, data: Partial<Goal>): Promise<boolean> => {
-      if (!studentStillThere(studentId)) return false;
-      if (!(await commitStudentGoals(studentId, goals => goalsWithUpdated(goals, goalId, data), new Date().toISOString()))) return false;
-      toast({ title: "Success", description: "Student updated." });
+  const updateStudentGoal = useCallback(async (
+    studentId: string,
+    goalId: string,
+    data: Partial<Goal> | ((current: Goal) => Partial<Goal>),
+    options?: { quiet?: boolean },
+  ): Promise<boolean> => {
+      const student = studentsRef.current.find(s => s.id === studentId);
+      if (!student) {
+        if (!options?.quiet) toast({ title: "Error", description: "Student not found.", variant: "destructive" });
+        return false;
+      }
+      const current = (student.goals || []).find(g => g.id === goalId);
+      if (!current) {
+        // Removed meanwhile (e.g. in another tab): saving would change nothing, so don't report it as saved.
+        if (!options?.quiet) {
+          toast({ title: "Couldn't save", description: "This goal was removed, maybe in another tab, so the changes weren't saved.", variant: "destructive" });
+        }
+        return false;
+      }
+      const change = typeof data === 'function' ? data(current) : data;
+      if (!(await commitStudentGoals(studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString()))) return false;
+      if (!options?.quiet) toast({ title: "Success", description: "Student updated." });
       return true;
-  }, [commitStudentGoals, toast, studentStillThere]);
+  }, [commitStudentGoals, toast]);
 
   // The data-changing actions, queued (see oneAtATime). Memoized, so components that depend on them keep the
   // same functions from render to render.

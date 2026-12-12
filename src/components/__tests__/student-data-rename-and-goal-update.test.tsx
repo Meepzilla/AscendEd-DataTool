@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Goal, SessionData, Student } from '@/lib/types';
+
+// Two fixes in the data provider (use-student-data.tsx):
+// - Renaming a student rewrote only the student record. Sessions keep studentName, so Manage Sessions, the CSV export
+//   and the name-matched CSV import kept the old name. The sessions are now renamed in the same transaction.
+// - Saving an edit to a goal that was removed meanwhile (another tab) changed nothing but reported success, losing
+//   the edits. It now fails with "This goal was removed".
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const stored = new Map<string, unknown>();
+const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+const KEYS = { students: 'students_u1', templates: 'templates_u1', sessions: 'sessions_u1' };
+
+vi.mock('@/hooks/use-data-storage', async () => {
+  const { useCallback } = await import('react');
+  return {
+    useDataStorage: () => ({
+      keys: KEYS,
+      save: useCallback(async (key: string | null, data: unknown) => { if (!key) return false; stored.set(key, copy(data)); return true; }, []),
+      read: useCallback(<T,>(key: string | null): T[] => (key ? (copy(stored.get(key)) as T[]) ?? [] : []), []),
+      resetUnreadable: useCallback(() => {}, []),
+      isUnreadable: useCallback(() => false, []),
+      unmark: useCallback(() => {}, []),
+      mark: useCallback(() => {}, []),
+      hydrate: useCallback(async () => [], []),
+    }),
+  };
+});
+vi.mock('@/lib/secure-store', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/secure-store')>()),
+  snapshotItemAsync: async (key: string) => copy(stored.get(key)),
+  restoreItemAsync: async (key: string, snapshot: unknown) => { stored.set(key, copy(snapshot)); },
+  readDurableList: async (key: string) => copy(stored.get(key)),
+  isListReadFailed: () => false,
+}));
+vi.mock('@/lib/storage-size', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/storage-size')>()),
+  requestPersistentStorage: () => {},
+}));
+vi.mock('@/lib/data-migrations', () => ({
+  prepareLoadedData: (students: Student[], templates: unknown[]) => ({
+    students, templates, templatesChanged: false, studentsChanged: false, linkedStudents: null,
+  }),
+}));
+const auth = { currentUser: { uid: 'u1' }, loading: false };
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }));
+const toast = vi.fn();
+const toaster = { toast };
+vi.mock('@/hooks/use-toast', () => ({ useToast: () => toaster }));
+const errorLog = { addErrorLog: () => {} };
+vi.mock('@/hooks/use-error-log', () => ({ useErrorLog: () => errorLog }));
+
+import { StudentDataProvider, useStudentData } from '@/hooks/use-student-data';
+
+const goal: Goal = { id: 'g1', name: 'Follow directions', type: 'DISCRETE_TRIALS', smartGoal: 'Student will follow 2-step directions.' } as Goal;
+const student: Student = { id: 's1', name: 'Jonathan Smith', goals: [goal], createdAt: '2026-01-01', updatedAt: '2026-01-01', userId: 'u1', isArchived: false } as Student;
+const other: Student = { ...student, id: 's2', name: 'Ava Jones', goals: [] } as Student;
+const session = (id: string, studentId: string, studentName: string): SessionData =>
+  ({ sessionId: id, studentId, studentName, date: '2026-03-01', goals: [], userId: 'u1' }) as unknown as SessionData;
+
+let api: ReturnType<typeof useStudentData>;
+function Probe() {
+  api = useStudentData();
+  return null;
+}
+
+async function mount() {
+  const root = createRoot(document.createElement('div'));
+  await act(async () => { root.render(<StudentDataProvider><Probe /></StudentDataProvider>); });
+  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  expect(api.loading).toBe(false);
+  return root;
+}
+
+beforeEach(() => {
+  stored.clear();
+  toast.mockClear();
+  stored.set(KEYS.students, copy([other, student]));
+  stored.set(KEYS.templates, []);
+  stored.set(KEYS.sessions, copy([session('a', 's1', 'Jonathan Smith'), session('b', 's2', 'Ava Jones'), session('c', 's1', 'Jonathan Smith')]));
+});
+
+describe('renaming a student', () => {
+  it('rewrites studentName on that student\'s sessions, stored and shown, and leaves others alone', async () => {
+    const root = await mount();
+    let ok = false;
+    await act(async () => { ok = await api.updateStudent('s1', { name: 'J.S.' }); });
+    expect(ok).toBe(true);
+    const storedSessions = stored.get(KEYS.sessions) as SessionData[];
+    expect(storedSessions.filter(s => s.studentId === 's1').map(s => s.studentName)).toEqual(['J.S.', 'J.S.']);
+    expect(storedSessions.find(s => s.studentId === 's2')!.studentName).toBe('Ava Jones');
+    expect(api.sessions.filter(s => s.studentId === 's1').every(s => s.studentName === 'J.S.')).toBe(true);
+    expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.name).toBe('J.S.');
+    act(() => root.unmount());
+  });
+
+  it('keeps sessions as they are when the name does not change', async () => {
+    const root = await mount();
+    const before = JSON.stringify(stored.get(KEYS.sessions));
+    await act(async () => { await api.updateStudent('s1', { isArchived: true }); });
+    expect(JSON.stringify(stored.get(KEYS.sessions))).toBe(before);
+    act(() => root.unmount());
+  });
+});
+
+describe('updating a goal that was removed meanwhile', () => {
+  it('returns false and says the goal was removed instead of reporting success', async () => {
+    const root = await mount();
+    await act(async () => { await api.removeGoalFromStudent('s1', 'g1'); });
+    toast.mockClear();
+    let ok = true;
+    await act(async () => { ok = await api.updateStudentGoal('s1', 'g1', { name: 'Edited name' }); });
+    expect(ok).toBe(false);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0][0]).toMatchObject({ variant: 'destructive', description: expect.stringContaining('This goal was removed') });
+    expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.goals).toEqual([]);
+    act(() => root.unmount());
+  });
+
+  it('still updates a goal that is there, applying a function of the stored goal', async () => {
+    const root = await mount();
+    let ok = false;
+    await act(async () => { ok = await api.updateStudentGoal('s1', 'g1', current => ({ name: `${current.name} (edited)` }), { quiet: true }); });
+    expect(ok).toBe(true);
+    expect(toast).not.toHaveBeenCalled();
+    expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.goals[0].name).toBe('Follow directions (edited)');
+    act(() => root.unmount());
+  });
+});

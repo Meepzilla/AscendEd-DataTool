@@ -1,6 +1,7 @@
 import * as secureStore from './secure-store';
-import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, type CustomGoalType, type Goal, type GoalTemplate } from './types';
-import { cloneCustomGoalType } from './goal-types/custom';
+import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, type CustomGoalType, type Goal, type GoalTemplate, type TargetDirection } from './types';
+import { cloneCustomGoalType, makeCustomDef } from './goal-types/custom';
+import type { MeasuredGoal } from './goal-types/definition';
 
 const KEY_BASE = 'ascended_custom_goal_types_v1_';
 export const customGoalTypesKey = (userId: string | undefined) => KEY_BASE + (userId || 'guest');
@@ -151,15 +152,75 @@ export function findNewerCustomGoalType(
   return latest.version > (goalOrTemplate.customType.version || 1) ? latest : null;
 }
 
-/** Returns a copy of a goal or template updated to the latest version of its custom goal type. */
-export function applyCustomGoalTypeUpdate<T extends { type: string; customType?: CustomGoalType }>(
+/** The parts of a custom goal type that decide what a session's number means: kind, scale and direction. */
+function customMeasureKey(ct: CustomGoalType | undefined): string {
+  if (!ct) return '';
+  const scale = ct.kind === 'rating'
+    ? `${ct.rating?.min ?? 1}-${ct.rating?.max ?? 5}`
+    : ct.kind === 'counter' ? (ct.counter?.perMinute ? 'per-minute' : 'count') : '';
+  return `${ct.kind}|${scale}|${ct.direction}`;
+}
+
+/**
+ * Whether updating a goal or template to `latest` changes how it is measured (the kind, the rating scale or counting
+ * per minute, or the direction). Its past sessions are then read the new way, so they can change or drop off the
+ * charts, and the update needs an explicit "I understand" (as changing a goal's method in Edit Goal does).
+ */
+export function customGoalTypeUpdateChangesMeasure(
+  item: { customType?: CustomGoalType },
+  latest: CustomGoalType,
+): boolean {
+  return customMeasureKey(item.customType) !== customMeasureKey(latest);
+}
+
+type CustomTypedItem = {
+  type: string;
+  customType?: CustomGoalType;
+  targetDirection?: TargetDirection;
+  sessionTargetValue?: number;
+  baseline?: number;
+};
+
+/**
+ * The fields to change to bring a goal or template to the latest version of its custom goal type. When the way it is
+ * measured changed, the direction follows the type, and a target or baseline that no longer fits is fixed so the goal
+ * can be saved in Edit Goal and its target can be met: a new kind takes the type's default target (or none), a
+ * target outside a changed scale moves to the nearest end of it, and a baseline that no longer fits is cleared.
+ * A cleared field is present with the value undefined, so spreading the result over the goal clears it.
+ */
+export type CustomGoalTypeUpdateFields = Partial<Omit<CustomTypedItem, 'type'>>;
+
+export function customGoalTypeUpdateFields(item: CustomTypedItem, latest: CustomGoalType): CustomGoalTypeUpdateFields {
+  const fields: CustomGoalTypeUpdateFields = { customType: cloneCustomGoalType(latest) };
+  if (!customGoalTypeUpdateChangesMeasure(item, latest)) return fields;
+  fields.targetDirection = latest.direction;
+  const info = makeCustomDef(latest).measureInfo({ type: 'CUSTOM', customType: latest } as MeasuredGoal);
+  const min = info.min ?? 0;
+  const max = info.max;
+  const fits = (v: number) => v >= min && (max === undefined || v <= max);
+  const kindChanged = item.customType?.kind !== latest.kind;
+  const target = item.sessionTargetValue;
+  if (typeof target === 'number') {
+    if (kindChanged) {
+      const fallback = latest.defaultTarget;
+      const next = typeof fallback === 'number' && fits(fallback) ? fallback : undefined;
+      if (next !== target) fields.sessionTargetValue = next;
+    } else if (!fits(target)) {
+      fields.sessionTargetValue = Math.min(max ?? target, Math.max(min, target));
+    }
+  }
+  if (typeof item.baseline === 'number' && (kindChanged || !fits(item.baseline))) {
+    fields.baseline = undefined;
+  }
+  return fields;
+}
+
+/** Returns a copy of a goal or template updated to the latest version of its custom goal type (see customGoalTypeUpdateFields). */
+export function applyCustomGoalTypeUpdate<T extends CustomTypedItem>(
   item: T,
   latest: CustomGoalType,
 ): T {
-  return {
-    ...item,
-    customType: cloneCustomGoalType(latest),
-  };
+  return { ...item, ...customGoalTypeUpdateFields(item, latest) };
 }
 
 /** Formats custom goal types as a shareable JSON file. */
