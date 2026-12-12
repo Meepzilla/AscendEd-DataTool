@@ -7,6 +7,7 @@ import {
   rememberGoalChoice, rememberRangeChoice, rememberReportStudent, rememberReportTab, type QuickRange, type RangeChoice, type ReportTab,
 } from '@/lib/report-filters';
 import { useStudentData } from '@/hooks/use-student-data';
+import IepDatesStrip from '@/components/reports/IepDatesStrip';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -234,6 +235,7 @@ export default function AnalysisReportPage() {
               </Button>
             ))}
           </div>
+          {selectedStudent && <IepDatesStrip student={selectedStudent} />}
           {selectedStudent && attendance.missed > 0 && (
             <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">Attendance:</span> {attendanceText(attendance)}. Missed sessions aren&apos;t included in the progress charts —{' '}

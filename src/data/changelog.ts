@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.2.0",
+    date: "2026-12-12",
+    title: "IEP Dates on Analysis & Reports",
+    summary: "Shows each student's IEP dates on the Analysis & Reports page, so you can see an approaching annual review or re-evaluation while reviewing progress.",
+    changes: [
+      { category: "added", summary: "IEP Dates on Analysis & Reports", detail: "Analysis & Reports now shows the selected student's IEP meeting, annual review and re-evaluation dates under the date range buttons. Annual review and re-evaluation dates carry the same badge as the dashboard's Due Soon: red when overdue and amber when due within 30 days. Add or change the dates on the student's profile with Edit IEP Details." },
+    ],
+  },
+  {
     version: "5.1.0",
     date: "2026-12-12",
     title: "Optional One Tab at a Time Mode",
