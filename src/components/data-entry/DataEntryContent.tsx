@@ -151,7 +151,7 @@ export default function DataEntryContent() {
   // Each student's card state follows the students and their goals (see syncSessionStates).
   useEffect(() => {
     setStudentSessionStates(prev => syncSessionStates(prev, students, draftForCards));
-  }, [students]);
+  }, [students, draftForCards]);
   // A student deleted while in a slot (from the sidebar) leaves the slots: otherwise the slots after it no longer
   // line up with Pick Student, Alt+E and the focus, which skip students that don't exist.
   useEffect(() => {
