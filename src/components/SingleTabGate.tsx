@@ -31,6 +31,17 @@ export default function SingleTabGate({
   children,
 }: SingleTabGateProps) {
   const { status, takeOver } = useSingleTab(scope);
+  // "Use this tab instead" disappears with the notice; focus then goes to the screen's main heading (else the
+  // main area) rather than falling to the page body (WCAG 2.4.3).
+  const tookOver = React.useRef(false);
+  React.useEffect(() => {
+    if (status !== 'active' || !tookOver.current) return;
+    tookOver.current = false;
+    const target = document.querySelector<HTMLElement>('main h1, main [role="heading"][aria-level="1"]') ?? document.querySelector<HTMLElement>('main');
+    if (!target) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus();
+  }, [status]);
 
   if (status === 'active') return <>{children}</>;
   if (status === 'checking') return null;
@@ -47,7 +58,7 @@ export default function SingleTabGate({
         </div>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-2">
-        <Button type="button" onClick={takeOver}>
+        <Button type="button" onClick={() => { tookOver.current = true; takeOver(); }}>
           Use this tab instead
         </Button>
         {showDashboardLink && (
