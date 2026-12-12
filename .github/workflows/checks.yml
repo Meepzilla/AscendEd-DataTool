@@ -38,3 +38,12 @@ jobs:
 
       - name: Build (static export)
         run: npm run build:static
+
+      # Attacks the built app in a real browser (scripts/security-e2e.mjs): hostile stored data and addresses on
+      # every page, framing from another site, the policy as the browser applies it, and the build's own files.
+      # The browser is the one made for the exact Playwright version pinned in package.json.
+      - name: Install the browser for the security test
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser security test
+        run: npm run test:security-e2e
