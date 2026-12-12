@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { compareSessionsOldestFirst, formatDate, sessionInDateRange } from '@/lib/helpers';
 import NarrativeDialog from '@/components/charts/NarrativeDialog';
 import { attendanceSummary, attendanceText, isMissed } from '@/lib/attendance';
+import { studentHeldHistory } from '@/lib/report-chart-views';
 import { markReportViewed } from '@/lib/onboarding';
 import { useAuth } from '@/hooks/use-auth';
 import { LazyBoundary, retryableLazy } from '@/components/ui/lazy-boundary';
@@ -114,10 +115,7 @@ export default function AnalysisReportPage() {
   // Charts and the narrative use the sessions that took place; missed sessions are shown as attendance.
   const studentSessions = useMemo(() => periodSessions.filter(s => !isMissed(s)), [periodSessions]);
   // Every session of the student, whatever the date range: GAS levels carry forward from before the range.
-  const studentHistory = useMemo(
-    () => (selectedStudentId ? sessions.filter(s => s.studentId === selectedStudentId && !isMissed(s)).reverse().sort(compareSessionsOldestFirst) : []),
-    [sessions, selectedStudentId],
-  );
+  const studentHistory = useMemo(() => studentHeldHistory(sessions, selectedStudentId), [sessions, selectedStudentId]);
   const attendance = useMemo(() => attendanceSummary(periodSessions), [periodSessions]);
 
   const handleStudentChange = (value: string) => {

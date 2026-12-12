@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { activateForLock, applyWaitingUpdate, pageHasOpenWork, reloadFromUpdateNotice, shouldApplyUpdateNow, type ActivationResult, type ApplyUpdateState } from '../service-worker-update';
+import { activateForLock, applyWaitingUpdate, markUnsavedWork, pageHasOpenWork, reloadFromUpdateNotice, shouldApplyUpdateNow, type ActivationResult, type ApplyUpdateState } from '../service-worker-update';
 
 const base: ApplyUpdateState = {
   visible: true,
@@ -296,5 +296,22 @@ describe('pageHasOpenWork', () => {
     expect(pageHasOpenWork(doc(false, { tagName: 'INPUT', type: 'checkbox' }))).toBe(false);
     expect(pageHasOpenWork(doc(false, { tagName: 'BUTTON' }))).toBe(false);
     expect(pageHasOpenWork(doc(false, { tagName: 'BODY' }))).toBe(false);
+  });
+
+  it('counts unsaved work a page registered, with nothing focused and no dialog open', () => {
+    expect(pageHasOpenWork(doc(false, { tagName: 'BODY' }))).toBe(false);
+    markUnsavedWork('report', true);
+    markUnsavedWork('notes', true);
+    try {
+      expect(pageHasOpenWork(doc(false, { tagName: 'BODY' }))).toBe(true);
+      expect(shouldApplyUpdateNow({ ...base, passcodeOn: false, unlocked: true, returningToForeground: true, workOpen: pageHasOpenWork(doc(false, null)) })).toBe(false);
+      markUnsavedWork('report', false);
+      expect(pageHasOpenWork(doc(false, null))).toBe(true);
+      markUnsavedWork('notes', false);
+      expect(pageHasOpenWork(doc(false, null))).toBe(false);
+    } finally {
+      markUnsavedWork('report', false);
+      markUnsavedWork('notes', false);
+    }
   });
 });

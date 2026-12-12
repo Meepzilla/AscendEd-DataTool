@@ -174,6 +174,7 @@ export function vocabularyPeriodHistory(
  * An item mastery goal's items for the report period: whether each is mastered (and its tries and correct) counts
  * the goal's sessions in `history` up to the period's last session, as the aim line does, so an item mastered before
  * the period isn't "not mastered" in it. `results` and `masteredBySession` line up with `recorded` (the period).
+ * Only items on the goal's list or tried in the period are returned.
  */
 export function itemMasteryThroughPeriod(
   goal: Goal,
@@ -181,7 +182,12 @@ export function itemMasteryThroughPeriod(
   history?: SessionData[],
 ): { items: ItemHistory[]; masteredBySession: number[] } {
   const { rows, periodIndexes } = goalRowsThroughPeriod(goal, recorded, history);
-  const whole = itemHistory(rows.map(r => r.data), listItems(goal));
+  const current = listItems(goal);
+  const onList = new Set(current.map(item => item.toLowerCase()));
+  // The history decides whether an item is mastered, but an item dropped from the goal's list (and not tried in
+  // the period) isn't reported, so a list change months ago doesn't bring the old items back.
+  const whole = itemHistory(rows.map(r => r.data), current)
+    .filter(h => onList.has(h.label.trim().toLowerCase()) || periodIndexes.some(i => (h.results[i] ?? null) !== null));
   const overTime = masteredOverTime(whole, rows.length);
   return {
     items: whole.map(h => ({
@@ -198,6 +204,16 @@ export function itemsNeedingPractice(items: ItemHistory[]): ItemHistory[] {
   return items
     .filter(h => !h.mastered && h.tries > 0 && h.correct < h.tries)
     .sort((a, b) => a.correct / a.tries - b.correct / b.tries);
+}
+
+/**
+ * Every held (not missed) session of one student, any date, oldest first: the history Reports and the Progress
+ * Report count from. Stored sessions are newest first, so they are reversed before sorting: sessions with the same
+ * date and start time stay in saved order (the last saved is the latest), and both reports agree.
+ */
+export function studentHeldHistory(sessions: SessionData[], studentId: string | undefined): SessionData[] {
+  if (!studentId) return [];
+  return sessions.filter(s => s.studentId === studentId && !s.missed).reverse().sort(compareSessionsOldestFirst);
 }
 
 /**

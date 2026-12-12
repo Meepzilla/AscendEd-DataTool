@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNarrative, buildProgressReport } from '../report-narrative';
 import {
-  aimStartDate, collectRecordedGoalSessions, itemMasteryThroughPeriod, vocabularyPeriodHistory, vocabularyTotalBefore, vocabularyTotals,
+  aimStartDate, collectRecordedGoalSessions, itemMasteryThroughPeriod, studentHeldHistory, vocabularyPeriodHistory, vocabularyTotalBefore, vocabularyTotals,
 } from '../report-chart-views';
 import { goalStatExplanations } from '../report-formulas';
 import { goal, session } from './helpers';
@@ -178,5 +178,44 @@ describe('item mastery across report periods', () => {
     expect(text).toMatch(/Items that most need practice: "dog"\./);
     expect(text).not.toMatch(/need practice:[^.]*"sun"/);
     expect(text).not.toMatch(/need practice:[^.]*"cat"/);
+  });
+
+  it('leaves out items dropped from the list before the period', () => {
+    // September's list was "the, was"; in October it became "dog, sun".
+    const swapped: Goal = { ...items, listItems: ['dog', 'sun'] };
+    const old = [scored('2026-09-01', { the: 'correct', was: 'incorrect' }), scored('2026-09-08', { the: 'incorrect', was: 'incorrect' })];
+    const dec = [scored('2026-12-01', { dog: 'correct', sun: 'incorrect' }), scored('2026-12-08', { dog: 'correct', sun: 'correct' })];
+    const all = [...old, ...dec];
+    const recorded = collectRecordedGoalSessions(swapped, dec, false, all);
+    const result = itemMasteryThroughPeriod(swapped, recorded, all);
+    expect(result.items.map(h => h.label)).toEqual(['dog', 'sun']);
+    const text = buildNarrative({ student, goals: [swapped], sessions: dec, history: all });
+    expect(text).toMatch(/has mastered 0 of 2 items/);
+    expect(text).toMatch(/Items that most need practice: "sun"\./);
+    // An item off the list but tried in the period is still reported.
+    const extra = [scored('2026-12-15', { dog: 'correct', was: 'incorrect' })];
+    const withExtra = collectRecordedGoalSessions(swapped, [...dec, ...extra], false, [...all, ...extra]);
+    expect(itemMasteryThroughPeriod(swapped, withExtra, [...all, ...extra]).items.map(h => h.label)).toEqual(['dog', 'sun', 'was']);
+  });
+});
+
+describe('the student history both reports count from', () => {
+  const dog: Goal = goal({ id: 'g-dog', name: 'Name dog', type: 'ITEM_MASTERY', dataCaptureType: 'ITEM_MASTERY', listItems: ['dog'] });
+  const scored = (sessionId: string, date: string, result: 'correct' | 'incorrect') =>
+    session({ sessionId, date, time: '09:00', goals: [{ goalId: 'g-dog', goalName: 'Name dog', goalType: 'ITEM_MASTERY', data: { items: [{ label: 'dog', result }] } }] });
+  // Two sessions on Sep 15 at the same time: "a" was saved first (missed), "b" after it (right). Stored newest first.
+  const stored = [
+    scored('d', '2026-09-29', 'correct'), scored('c', '2026-09-22', 'correct'),
+    scored('b', '2026-09-15', 'correct'), scored('a', '2026-09-15', 'incorrect'),
+    session({ sessionId: 'other', studentId: 'st2', date: '2026-09-01' }),
+    session({ sessionId: 'missed', date: '2026-09-02', missed: { reason: 'student-absent' } }),
+  ];
+
+  it('keeps same-time sessions in saved order, so item mastery matches between Reports and the Progress Report', () => {
+    const history = studentHeldHistory(stored, 'st1');
+    expect(history.map(s => s.sessionId)).toEqual(['a', 'b', 'c', 'd']);
+    const recorded = collectRecordedGoalSessions(dog, history, false, history);
+    expect(itemMasteryThroughPeriod(dog, recorded, history).items[0].mastered).toBe(true);
+    expect(studentHeldHistory(stored, undefined)).toEqual([]);
   });
 });
