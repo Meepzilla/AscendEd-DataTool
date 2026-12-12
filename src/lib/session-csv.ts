@@ -65,10 +65,12 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
       'Start Time': session.time,
       'End Time': session.endTime || 'N/A',
       'Minutes': sessionMinutes(session),
-      'Service Minutes by Type': SERVICE_TYPES
+      // Only a session with its own split: one without has its minutes worked out from its times, and writing
+      // that out would make the import store it as a fixed split that no longer follows the times.
+      'Service Minutes by Type': session.serviceMinutes ? SERVICE_TYPES
         .filter(type => allocation[type])
         .map(type => `${SERVICE_TYPE_LABELS[type]}: ${allocation[type]}`)
-        .join('; '),
+        .join('; ') : '',
       'Activity': session.activity,
       'Session Notes': session.notes,
       'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',

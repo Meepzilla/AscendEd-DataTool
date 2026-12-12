@@ -3,11 +3,11 @@ import { knownGoalType } from './legacy-goal-types';
 import { reviveGoalTypes } from './legacy-goal-types';
 import type { CustomGoalType, GoalTemplate, SessionData, Student } from './types';
 import { CustomGoalTypeSchema } from './schemas';
-import { parseAbcLists, type AbcLists, loadCustomAbcLists } from './abc-lists';
-import { parseCommFunctions, loadCustomCommFunctions } from './comm-functions';
+import { parseAbcLists, type AbcLists, loadCustomAbcLists, isAbcListsDamaged } from './abc-lists';
+import { parseCommFunctions, loadCustomCommFunctions, isCommFunctionsDamaged } from './comm-functions';
 import type { CommFunction } from './goal-constants/communication';
-import { getStudentGroups } from './student-groups';
-import { getCustomGoalTypes } from './custom-goal-types';
+import { getStudentGroups, isStudentGroupsDamaged } from './student-groups';
+import { getCustomGoalTypes, isCustomGoalTypesDamaged } from './custom-goal-types';
 import { hydrateLists, readList, storageKeys } from './data-store';
 import { defaultTemplateKey } from './goal-constants';
 import { decryptWithPassword, encryptWithPassword, type PasswordProtected } from './secure-store';
@@ -35,7 +35,16 @@ export interface BackupSettings {
   commFunctions?: CommFunction[]; // the communication functions list, only when edited on the device
   studentGroups?: { id: string; name: string; studentIds: string[] }[]; // saved Data Entry groups, when there are any
   customGoalTypes?: CustomGoalType[]; // user-made custom goal types (empty when there are none; missing in older backups)
+  /**
+   * Settings that couldn't be read on the device when the backup was made, so they aren't in it. A Replace
+   * restore leaves the device's own alone for these, rather than clearing them as if the backup had none.
+   */
+  notBackedUp?: SettingName[];
 }
+
+/** The settings blocks a backup can hold. */
+export const SETTING_NAMES = ['abcLists', 'commFunctions', 'studentGroups', 'customGoalTypes'] as const;
+export type SettingName = typeof SETTING_NAMES[number];
 
 export interface AppBackup {
   app: typeof BACKUP_APP;
@@ -64,6 +73,8 @@ export interface ParsedBackup extends AppBackup {
   droppedRecords: DroppedRecord[];
   /** Whether any field outside the known shapes was present and stripped. */
   strippedUnknownFields: boolean;
+  /** Settings a restore couldn't save on this device (filled in by restoreBackupSettings), for the restore's message. */
+  settingsNotRestored?: { name: SettingName; message: string }[];
 }
 
 export type RestoreMode = 'merge' | 'replace';
@@ -95,7 +106,9 @@ const BackupGoalSchema = z.object({
   wordCategory: z.enum(['all', 'verb', 'noun', 'descriptive', 'preposition', 'pronoun', 'core', 'other']).optional(),
   blankFills: z.array(z.string()).optional(),
   gasLevelDescriptions: z.array(z.string()).optional(),
-  customType: CustomGoalTypeSchema.optional(),
+  // Checked after parsing (see withCheckedCustomType): a damaged definition is left out with a warning, keeping
+  // the goal, instead of rejecting the whole backup.
+  customType: z.unknown().optional(),
 });
 
 const BackupStudentSchema = z.object({
@@ -150,7 +163,9 @@ const BackupTemplateSchema = z.object({
   gasLevelDescriptions: z.array(z.string()).optional(),
   defaultKey: z.string().optional(),
   deleted: z.boolean().optional(),
-  customType: CustomGoalTypeSchema.optional(),
+  // Checked after parsing (see withCheckedCustomType): a damaged definition is left out with a warning, keeping
+  // the goal, instead of rejecting the whole backup.
+  customType: z.unknown().optional(),
 });
 
 const BackupSessionSchema = z.object({
@@ -222,6 +237,10 @@ function extractSettings(raw: unknown): { settings?: BackupSettings; droppedSett
     if (parsed.success) settings.customGoalTypes = parsed.data;
     else droppedSettings.push('customGoalTypes');
   }
+  if (Array.isArray(record.notBackedUp)) {
+    const names = SETTING_NAMES.filter(name => (record.notBackedUp as unknown[]).includes(name));
+    if (names.length) settings.notBackedUp = names;
+  }
   return { settings: Object.keys(settings).length ? settings : undefined, droppedSettings };
 }
 
@@ -270,8 +289,34 @@ export function createBackup(data: BackupData, settings: BackupSettings = {}): A
     // made before they existed (no list at all), and must clear them for a backup that had none.
     ...(settings.customGoalTypes ? { customGoalTypes: settings.customGoalTypes } : {}),
   };
+  // A setting that couldn't be read is left out (not written as "none") and named, so Replace leaves it alone.
+  const notBackedUp = SETTING_NAMES.filter(name => settings.notBackedUp?.includes(name));
+  for (const name of notBackedUp) delete kept[name];
+  if (notBackedUp.length) kept.notBackedUp = notBackedUp;
   if (Object.keys(kept).length) backup.settings = kept;
   return backup;
+}
+
+/** The settings stored on this device that couldn't be read (damaged, or not readable just now). */
+export function unreadableSettings(uid: string | undefined): SettingName[] {
+  return SETTING_NAMES.filter(name =>
+    name === 'abcLists' ? isAbcListsDamaged()
+      : name === 'commFunctions' ? isCommFunctionsDamaged()
+        : name === 'studentGroups' ? isStudentGroupsDamaged(uid)
+          : isCustomGoalTypesDamaged(uid));
+}
+
+/**
+ * A backup without the settings this device couldn't read: they read as "none" here, and a backup saying so
+ * would make a Replace restore clear them. `unreadable` names them, so the backup can be reported as incomplete.
+ */
+export function withoutUnreadableSettings(backup: AppBackup, uid: string | undefined): { backup: AppBackup; unreadable: SettingName[] } {
+  const unreadable = unreadableSettings(uid);
+  if (unreadable.length === 0) return { backup, unreadable };
+  const { settings, ...rest } = backup;
+  const notBackedUp = [...new Set([...(settings?.notBackedUp ?? []), ...unreadable])];
+  const next = createBackup(rest.data, { ...settings, notBackedUp });
+  return { backup: { ...rest, ...(next.settings ? { settings: next.settings } : {}) }, unreadable };
 }
 
 /**
@@ -288,11 +333,11 @@ export async function buildBackupFromStorage(uid: string | undefined): Promise<{
   const students = readList<Student>(keys.students);
   const goalTemplates = readList<GoalTemplate>(keys.templates);
   const sessions = readList<SessionData>(keys.sessions);
-  const backup = createBackup(
+  const { backup, unreadable } = withoutUnreadableSettings(createBackup(
     { students: students ?? [], goalTemplates: goalTemplates ?? [], sessions: sessions ?? [] },
     { abcLists: loadCustomAbcLists() ?? undefined, commFunctions: loadCustomCommFunctions() ?? undefined, studentGroups: getStudentGroups(uid), customGoalTypes: getCustomGoalTypes(uid) },
-  );
-  return { backup, incomplete: students === undefined || goalTemplates === undefined || sessions === undefined };
+  ), uid);
+  return { backup, incomplete: students === undefined || goalTemplates === undefined || sessions === undefined || unreadable.length > 0 };
 }
 
 export function backupFileName(date = new Date()): string {
@@ -499,16 +544,26 @@ export function parseBackup(text: string): ParsedBackup {
     }
   }
   const droppedRecords: DroppedRecord[] = [];
+  // A custom goal type definition that isn't valid (made by another version, or edited by hand) is left off its goal
+  // or template, with a warning: the goal is kept and reads as a generic custom goal, and the rest restores.
+  const withCheckedCustomType = <G extends { customType?: unknown }>(item: G, kind: DroppedRecord['kind'], id: string): G => {
+    if (item.customType === undefined) return item;
+    const parsed = CustomGoalTypeSchema.safeParse(item.customType);
+    if (parsed.success) return { ...item, customType: parsed.data };
+    droppedRecords.push({ kind, id, reason: 'its custom goal type is damaged, so it was kept without it' });
+    const { customType: _damaged, ...rest } = item;
+    return rest as G;
+  };
   // A goal whose type (or data capture type) this app doesn't know is left out and reported: it can't be measured,
   // charted or entered, and a type from an earlier version is read as its current key.
-  const knownGoals = <G extends { id: string; type: string; dataCaptureType?: string }>(goals: G[], owner: string): G[] => goals.flatMap(goal => {
+  const knownGoals = <G extends { id: string; type: string; dataCaptureType?: string; customType?: unknown }>(goals: G[], owner: string): G[] => goals.flatMap(goal => {
     const type = knownGoalType(goal.type);
     const capture = goal.dataCaptureType === undefined ? undefined : knownGoalType(goal.dataCaptureType);
     if (type === undefined || (goal.dataCaptureType !== undefined && capture === undefined)) {
       droppedRecords.push({ kind: 'goal', id: `${goal.id}, on ${owner}`, reason: `goal type "${goal.dataCaptureType !== undefined && capture === undefined ? goal.dataCaptureType : goal.type}" is not known` });
       return [];
     }
-    return [{ ...goal, type, ...(capture !== undefined ? { dataCaptureType: capture } : {}) }];
+    return [withCheckedCustomType<G>({ ...goal, type, ...(capture !== undefined ? { dataCaptureType: capture } : {}) }, 'goal', `${goal.id}, on ${owner}`)];
   });
   const students = result.data.data.students.filter(s => {
     if (s.createdAt === undefined || s.createdAt === null) return true;
@@ -537,7 +592,7 @@ export function parseBackup(text: string): ParsedBackup {
       return false;
     }
     return true;
-  }).map(t => ({
+  }).map(t => withCheckedCustomType(t, 'goalTemplate', t.id)).map(t => ({
     ...t,
     type: knownGoalType(t.type)!,
     ...(t.dataCaptureType !== undefined ? { dataCaptureType: knownGoalType(t.dataCaptureType)! } : {}),
@@ -599,12 +654,17 @@ export interface RestoreSummary {
   leftOut?: string[];
 }
 
+function settingLabel(name: string): string {
+  return `the ${name === 'abcLists' ? 'ABC lists' : name === 'commFunctions' ? 'communication functions' : name === 'studentGroups' ? 'student groups' : name === 'customGoalTypes' ? 'custom goal types' : name} settings`;
+}
+
 /** What a backup's parsing left out, in words (empty when nothing was). */
-export function describeLeftOut(backup: Partial<Pick<ParsedBackup, 'droppedSettings' | 'droppedRecords'>>): string[] {
-  const settings = (backup.droppedSettings ?? []).map(name => `the ${name === 'abcLists' ? 'ABC lists' : name === 'commFunctions' ? 'communication functions' : name === 'studentGroups' ? 'student groups' : name === 'customGoalTypes' ? 'custom goal types' : name} settings`);
+export function describeLeftOut(backup: Partial<Pick<ParsedBackup, 'droppedSettings' | 'droppedRecords' | 'settingsNotRestored'>>): string[] {
+  const settings = (backup.droppedSettings ?? []).map(settingLabel);
   const records = (backup.droppedRecords ?? []).map(r =>
     `${r.kind === 'goalTemplate' ? 'a goal template' : r.kind === 'sessionGoal' ? 'a goal in a session' : `a ${r.kind}`} (${r.id}: ${r.reason})`);
-  return [...settings, ...records];
+  const notSaved = (backup.settingsNotRestored ?? []).map(f => `${settingLabel(f.name)} (they couldn't be saved on this device: ${f.message})`);
+  return [...settings, ...records, ...notSaved];
 }
 
 /**

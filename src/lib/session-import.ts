@@ -1,5 +1,5 @@
 import type { CustomGoalType, Goal, GoalType, SessionData, SessionGoalData, Student } from './types';
-import { isValidStoredCustomGoalType } from './custom-goal-types';
+import { CustomGoalTypeSchema } from './schemas';
 import { generateUUID, parseDateOnly } from './helpers';
 import { byDateDesc, byName } from './data-store';
 import { GOAL_TYPE_FIELDS } from './goal-constants';
@@ -125,12 +125,13 @@ export function parseSessionCsvRows(rows: Record<string, any>[]): ImportedSessio
         }
       }
 
-      // A custom-type goal's definition (see customTypeColumn in session-csv), checked like a stored one.
+      // A custom-type goal's definition (see customTypeColumn in session-csv), checked with the schema a backup
+      // checks it with, so a definition imported here never makes a later backup fail to restore.
       let customType: CustomGoalType | undefined;
       if (goalType === 'CUSTOM' && row['Custom Goal Type']) {
         try {
-          const parsed: unknown = JSON.parse(String(row['Custom Goal Type']));
-          if (isValidStoredCustomGoalType(parsed)) customType = parsed;
+          const parsed = CustomGoalTypeSchema.safeParse(JSON.parse(String(row['Custom Goal Type'])));
+          if (parsed.success) customType = parsed.data;
         } catch { /* left out: the goal reads as a generic custom goal, as before */ }
       }
       const sessionGoal: ImportedSessionGoal = {
@@ -210,25 +211,44 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
     // these (originalGoalHeaders), and the CSV export reads each goal's capture type from them. Without them an
     // imported session exported again lost a capture type that differs from the goal type.
     const headers: Goal[] = [];
-    const goals: SessionGoalData[] = (s.goals || []).map(g => {
+    // Each goal on the device (or waiting to be added) is matched at most once per session: two goals with the
+    // same name in one session are different goals, and filing both under the first would mix their data.
+    // Matches by id are made first, so a goal whose id matches isn't taken by an earlier goal's name.
+    const sessionGoals = s.goals || [];
+    const used = new Set<Goal>();
+    const byId = sessionGoals.map(g => {
+      const match = g.goalId ? student.goals.find(sg => sg.id === g.goalId && !used.has(sg)) : undefined;
+      if (match) used.add(match);
+      return match;
+    });
+    const goals: SessionGoalData[] = sessionGoals.map((g, index) => {
       const { dataCaptureType, customType, ...goalFields } = g;
       const gNameKey = nameKey(goalFields.goalName);
-      let goal = student.goals.find(sg => sg.id === goalFields.goalId)
-        ?? (gNameKey ? student.goals.find(sg => nameKey(sg.name) === gNameKey && sg.type === goalFields.goalType) : undefined);
+      let goal = byId[index]
+        ?? (gNameKey ? student.goals.find(sg => !used.has(sg) && nameKey(sg.name) === gNameKey && sg.type === goalFields.goalType) : undefined);
       if (!goal) {
-        const key = pendingKey(student.id, g);
-        const fallbackName = (goalFields.goalName || '').trim() || goalFields.goalType;
-        goal = pendingGoals.get(key) ?? {
-          id: goalFields.goalId || generateUUID(),
-          name: fallbackName,
-          type: goalFields.goalType,
-          ...(dataCaptureType && dataCaptureType !== goalFields.goalType ? { dataCaptureType } : {}),
-          ...(customType ? { customType } : {}),
-          smartGoal: '',
-        };
-        pendingGoals.set(key, goal);
+        const baseKey = pendingKey(student.id, g);
+        // A pending goal this session already uses: the file's goal id tells this one apart.
+        const pending = pendingGoals.get(baseKey);
+        const key = pending && used.has(pending) ? `${baseKey}\u0000${goalFields.goalId}` : baseKey;
+        goal = pendingGoals.get(key);
+        if (!goal || used.has(goal)) {
+          const fallbackName = (goalFields.goalName || '').trim() || goalFields.goalType;
+          const idTaken = (id: string) => student.goals.some(sg => sg.id === id)
+            || [...pendingGoals].some(([k, pg]) => k.startsWith(`${student.id}\u0000`) && pg.id === id);
+          goal = {
+            id: goalFields.goalId && !idTaken(goalFields.goalId) ? goalFields.goalId : generateUUID(),
+            name: fallbackName,
+            type: goalFields.goalType,
+            ...(dataCaptureType && dataCaptureType !== goalFields.goalType ? { dataCaptureType } : {}),
+            ...(customType ? { customType } : {}),
+            smartGoal: '',
+          };
+          pendingGoals.set(key, goal);
+        }
         needed.push(goal);
       }
+      used.add(goal);
       headers.push(dataCaptureType && dataCaptureType !== goal.dataCaptureType ? { ...goal, dataCaptureType } : { ...goal });
       return { ...goalFields, goalId: goal.id, goalName: goal.name };
     });

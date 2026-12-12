@@ -13,6 +13,14 @@ import {
   saveCustomGoalTypes,
 } from '@/lib/custom-goal-types';
 
+const MAX_NAME_LENGTH = 60;
+const COPY_SUFFIX = ' (Copy)';
+
+/** A copy's name: the original's with " (Copy)", the original cut short if needed so it fits the name limit. */
+export function copyName(name: string): string {
+  return `${name.trim().slice(0, MAX_NAME_LENGTH - COPY_SUFFIX.length).trimEnd()}${COPY_SUFFIX}`;
+}
+
 /** React hook for reading and updating the user's custom goal types across the app. */
 export function useCustomGoalTypes(userId: string | undefined) {
   const [customTypes, setCustomTypes] = useState<CustomGoalType[]>([]);
@@ -64,11 +72,13 @@ export function useCustomGoalTypes(userId: string | undefined) {
       ...cloneCustomGoalType(source),
       id: generateUUID(),
       version: 1,
-      name: `${source.name} (Copy)`,
+      name: copyName(source.name),
       isArchived: false,
       createdAt: now,
       updatedAt: now,
     };
+    // Checked before saving: an invalid copy would be dropped the next time the list is read, after "Created" was shown.
+    if (!isValidStoredCustomGoalType(copy)) return null;
     saveCustomGoalTypes(userId, [...all, copy]);
     return copy;
   }, [userId]);

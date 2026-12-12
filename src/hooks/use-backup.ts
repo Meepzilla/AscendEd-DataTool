@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useStudentData } from './use-student-data';
+import { useAuth } from './use-auth';
 import { useToast } from './use-toast';
 import { useErrorLog } from './use-error-log';
 import { LAST_BACKUP_KEY } from '@/lib/backup-constants';
@@ -26,6 +27,7 @@ const readLastBackup = (): Date | null => {
  */
 export function useBackup() {
   const { exportBackup, error: dataError } = useStudentData();
+  const { currentUser } = useAuth();
   const { toast } = useToast();
   const { addErrorLog } = useErrorLog();
   const [lastBackupAt, setLastBackupAt] = useState<Date | null>(null);
@@ -43,13 +45,15 @@ export function useBackup() {
   const backUpNow = useCallback(async (password?: string): Promise<boolean> => {
     setIsBackingUp(true);
     try {
-      const [{ backupFileName, backupFileText }, backup] = await Promise.all([
+      const [{ backupFileName, backupFileText, withoutUnreadableSettings }, exported] = await Promise.all([
         import('@/lib/backup'),
         exportBackup(),
       ]);
+      // Settings that couldn't be read are left out (not saved as "none"), and make the backup incomplete.
+      const { backup, unreadable } = withoutUnreadableSettings(exported, currentUser?.uid);
       const saved = await saveTextFile(backupFileName(), await backupFileText(backup, password));
       if (!saved) return false;
-      if (dataError) {
+      if (dataError || unreadable.length > 0) {
         // Part of the stored data couldn't be read, so this backup is incomplete: the reminder stays on, and an
         // older full backup should be kept rather than replaced by this one.
         toast({
@@ -75,7 +79,7 @@ export function useBackup() {
     } finally {
       setIsBackingUp(false);
     }
-  }, [exportBackup, dataError, toast, addErrorLog]);
+  }, [exportBackup, dataError, currentUser, toast, addErrorLog]);
 
   return { lastBackupAt, backUpNow, isBackingUp };
 }
