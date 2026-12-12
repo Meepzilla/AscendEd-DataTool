@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback, Suspense, useMemo, useRef, use
 import { useStudentData } from '@/hooks/use-student-data';
 import { useAuth } from '@/hooks/use-auth';
 import { SessionDateProvider } from '@/components/forms/session-date-context';
-import { loadDataEntryDraft, saveDataEntryDraft, hasUnsavedEntry, type DataEntryDraft } from '@/lib/data-entry-draft';
+import { draftEntryOf, forgetSavedDraftEntry, loadDataEntryDraft, saveDataEntryDraft, hasUnsavedEntry, type DataEntryDraft } from '@/lib/data-entry-draft';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
@@ -153,7 +153,7 @@ export default function DataEntryContent() {
       Object.values(studentSessionStates)
         .map(state => pendingSaves[state.studentId] ?? state)
         .filter(state => selectedStudentIds.includes(state.studentId) && hasUnsavedEntry(state, goalDefaults))
-        .map(state => [state.studentId, { activity: state.activity, notes: state.notes, goalData: state.goalData, ...(state.serviceMinutes ? { serviceMinutes: state.serviceMinutes } : {}) }]),
+        .map(state => [state.studentId, draftEntryOf(state)]),
     );
     return {
       savedAt: new Date().toISOString(),
@@ -267,6 +267,9 @@ export default function DataEntryContent() {
       const { [job.studentId]: _done, ...rest } = prev;
       return rest;
     });
+    // Straight from storage, not only through the state change above: if the screen was left while this save ran,
+    // the state change goes nowhere and the saved entry would otherwise come back as unsaved work.
+    if (saved) forgetSavedDraftEntry(uid, job.studentId, job.snapshot);
     if (saved) return;
     const { lost } = restoreAfterFailedSave(statesRef.current[job.studentId], job.cleared, job.snapshot);
     setStudentSessionStates(prev => ({ ...prev, [job.studentId]: restoreAfterFailedSave(prev[job.studentId], job.cleared, job.snapshot).state }));

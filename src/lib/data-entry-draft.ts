@@ -65,6 +65,28 @@ export function saveDataEntryDraft(uid: string | undefined, draft: DataEntryDraf
   }
 }
 
+type DraftEntry = DataEntryDraft['students'][string];
+
+/** A student's entry as the draft stores it. */
+export function draftEntryOf(state: Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes'>): DraftEntry {
+  return { activity: state.activity, notes: state.notes, goalData: state.goalData, ...(state.serviceMinutes ? { serviceMinutes: state.serviceMinutes } : {}) };
+}
+
+/**
+ * Takes a student's entry out of the stored draft once their session is saved, if it is still exactly what was
+ * saved. The Data Entry screen keeps a saving student's entry in the draft until the save lands (so closing the app
+ * mid-save loses nothing) and normally rewrites the draft when it does; but if the screen was left while the save
+ * ran, nothing would, and the saved entry came back as unsaved work the next time (saving it again made a
+ * duplicate session). An entry that changed since (new work typed in) is left alone.
+ */
+export function forgetSavedDraftEntry(uid: string | undefined, studentId: string, saved: DraftEntry): void {
+  const draft = loadDataEntryDraft(uid);
+  const stored = draft?.students[studentId];
+  if (!draft || !stored || JSON.stringify(draftEntryOf(stored)) !== JSON.stringify(draftEntryOf(saved))) return;
+  const { [studentId]: _saved, ...rest } = draft.students;
+  saveDataEntryDraft(uid, { ...draft, students: rest });
+}
+
 /**
  * Whether a student has anything entered that hasn't been saved: activity, notes, or goal data that
  * differs from the goal type's starting values (`defaultsFor`).
