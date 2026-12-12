@@ -94,6 +94,11 @@ const goalSignature = (goals: Goal[]) =>
  * one), a student whose goals changed keeps what was entered for goals that still fit, and students no longer
  * on the device are dropped. Returns `prev` itself when nothing changed.
  */
+/** The object's own entry for the key, or undefined: never a property every object has (`constructor`...). */
+function ownEntry<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+}
+
 export function syncSessionStates(
   prev: Record<string, StudentSessionState>,
   students: Student[],
@@ -102,7 +107,8 @@ export function syncSessionStates(
   const next: Record<string, StudentSessionState> = {};
   let changed = false;
   for (const student of students) {
-    const existing = prev[student.id];
+    // Read as own entries only: an id like `constructor` must find nothing, not a built-in (see isReservedKey).
+    const existing = ownEntry(prev, student.id);
     let goals = student.goals || [];
     if (existing && goalSignature(existing.originalGoalHeaders) === goalSignature(goals)) {
       // The same goals, but one may have been edited in a way that keeps its data (its text, blanks, target
@@ -130,7 +136,7 @@ export function syncSessionStates(
       goals = [...goals].sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity));
     }
     // A student's first state comes from the unsaved draft, if it has one.
-    const draft = existing ? undefined : drafted?.[student.id];
+    const draft = existing || !drafted ? undefined : ownEntry(drafted, student.id);
     const goalData = { ...(existing?.goalData || draft?.goalData || {}) };
     const previousGoals = new Map((existing?.originalGoalHeaders || []).map(g => [g.id, g]));
     for (const goal of goals) {
@@ -166,7 +172,7 @@ export function sessionFromState(
       goalId: goal.id,
       goalName: goal.name,
       goalType: goal.type,
-      data: getGoalTypeDef(goal).finalizeData(state.goalData[goal.id] || freshGoalData(goal)),
+      data: getGoalTypeDef(goal).finalizeData(ownEntry(state.goalData, goal.id) || freshGoalData(goal)),
     }));
   return {
     studentId: state.studentId,

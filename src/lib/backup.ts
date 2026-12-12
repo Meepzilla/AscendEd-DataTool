@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { knownGoalType } from './legacy-goal-types';
 import { reviveGoalTypes } from './legacy-goal-types';
 import type { CustomGoalType, GoalTemplate, SessionData, Student } from './types';
-import { CustomGoalTypeSchema } from './schemas';
+import { CustomGoalTypeSchema, SafeIdSchema } from './schemas';
 import { parseAbcLists, type AbcLists, loadCustomAbcLists, isAbcListsDamaged } from './abc-lists';
 import { parseCommFunctions, loadCustomCommFunctions, isCommFunctionsDamaged } from './comm-functions';
 import type { CommFunction } from './goal-constants/communication';
@@ -12,7 +12,7 @@ import { hydrateLists, readList, storageKeys } from './data-store';
 import { defaultTemplateKey } from './goal-constants';
 import { decryptWithPassword, encryptWithPassword, type PasswordProtected } from './secure-store';
 import { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged } from './backup-constants';
-import { isRealDate } from './helpers';
+import { isRealDate, isReservedKey } from './helpers';
 import { withoutInvalidGasLevel } from './gas';
 
 export { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged };
@@ -89,7 +89,7 @@ export type RestoreMode = 'merge' | 'replace';
 // (below) is checked over this stripped payload, and settings are validated block by
 // block in parseBackup so a damaged block is reported instead of silently dropped.
 const BackupGoalSchema = z.object({
-  id: z.string().min(1),
+  id: SafeIdSchema,
   name: z.string(),
   type: z.string(),
   dataCaptureType: z.string().optional(),
@@ -117,7 +117,7 @@ const BackupGoalSchema = z.object({
 });
 
 const BackupStudentSchema = z.object({
-  id: z.string().min(1),
+  id: SafeIdSchema,
   name: z.string(),
   goals: z.array(BackupGoalSchema),
   // Checked after parsing: a present-but-invalid createdAt drops the student, with a warning.
@@ -140,7 +140,7 @@ const BackupStudentSchema = z.object({
 });
 
 const BackupTemplateSchema = z.object({
-  id: z.string().min(1),
+  id: SafeIdSchema,
   name: z.string(),
   type: z.string(),
   dataCaptureType: z.string().optional(),
@@ -174,8 +174,8 @@ const BackupTemplateSchema = z.object({
 });
 
 const BackupSessionSchema = z.object({
-  sessionId: z.string().min(1),
-  studentId: z.string().min(1),
+  sessionId: SafeIdSchema,
+  studentId: SafeIdSchema,
   studentName: z.string().optional(),
   // Checked after parsing: a date that is not a real date drops the session, with a warning.
   date: z.string(),
@@ -184,7 +184,7 @@ const BackupSessionSchema = z.object({
   activity: z.string().optional(),
   notes: z.string().optional(),
   goals: z.array(z.object({
-    goalId: z.string(),
+    goalId: z.string().refine(id => !isReservedKey(id), 'That id is a reserved name.'),
     goalName: z.string(),
     goalType: z.string(),
     data: z.record(z.string(), z.any()).optional(),
@@ -210,7 +210,7 @@ const BackupSchema = z.object({
   settings: z.unknown().optional(),
 });
 
-const StudentGroupSchema = z.array(z.object({ id: z.string(), name: z.string(), studentIds: z.array(z.string()) }));
+const StudentGroupSchema = z.array(z.object({ id: SafeIdSchema, name: z.string(), studentIds: z.array(z.string()) }));
 const CustomGoalTypesListSchema = z.array(CustomGoalTypeSchema);
 
 /** Pulls the settings blocks out of a parsed backup, naming the ones too damaged to keep. */

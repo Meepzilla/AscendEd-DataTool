@@ -1,6 +1,6 @@
 import type { CustomGoalType, Goal, GoalType, SessionData, SessionGoalData, Student } from './types';
 import { CustomGoalTypeSchema } from './schemas';
-import { generateUUID, parseDateOnly } from './helpers';
+import { generateUUID, isReservedKey, parseDateOnly } from './helpers';
 import { byDateDesc, byName } from './data-store';
 import { GOAL_TYPE_FIELDS } from './goal-constants';
 import { knownGoalType } from './legacy-goal-types';
@@ -42,14 +42,38 @@ function cellValue(raw: string, goalType: string, key: string): unknown {
  * Supports both identified exports and de-identified exports (where Student Name and Goal Name are omitted),
  * and reads the optional "Data Capture Type" column so goals with a custom capture tool round-trip cleanly.
  */
+/**
+ * The most rows a sessions file may have. A school year of sessions for a full caseload is a few thousand rows;
+ * the cap keeps a crafted file (10 MB holds about 200,000 short rows) from tying up the page.
+ */
+export const MAX_SESSION_IMPORT_ROWS = 50_000;
+
 export function parseSessionCsvRows(rows: Record<string, any>[]): ImportedSession[] {
   if (rows.length === 0) {
     throw new Error('CSV file is empty or contains no data rows.');
   }
 
+  if (rows.length > MAX_SESSION_IMPORT_ROWS) {
+    throw new Error(`This file has more than ${MAX_SESSION_IMPORT_ROWS.toLocaleString('en-US')} rows, so it can't be imported. Split it into smaller files.`);
+  }
   const sessionsMap = new Map<string, ImportedSession>();
+  // Each session's goals already read (by Goal ID, else by name and type): checked in one step, not by searching
+  // the session's goal list for every row (a file of many goal rows took seconds).
+  const seenGoals = new Map<ImportedSession, Set<string>>();
+  const reservedSessionIds = new Map<string, string>();
 
-  for (const row of rows) {
+  for (const sourceRow of rows) {
+    // An id that is a name every object already has (`__proto__`, `constructor`...) is read as no id: the
+    // session gets a new id, and the student and goal are matched by name (see isReservedKey).
+    const row: typeof sourceRow = { ...sourceRow };
+    for (const column of ['Session ID', 'Student ID', 'Goal ID']) {
+      if (typeof row[column] !== 'string' || !isReservedKey(row[column])) continue;
+      if (column !== 'Session ID') { row[column] = ''; continue; }
+      // One new id per reserved value, so the rows of that session stay one session.
+      let replacement = reservedSessionIds.get(row[column]);
+      if (!replacement) { replacement = `imported-${generateUUID()}`; reservedSessionIds.set(row[column], replacement); }
+      row[column] = replacement;
+    }
     const sessionId = row['Session ID'];
     if (!sessionId) {
       // No row content here: a row is one student's session data, including their name.
@@ -145,10 +169,11 @@ export function parseSessionCsvRows(rows: Record<string, any>[]): ImportedSessio
       };
 
       // Avoid duplicating goals if they appear in multiple rows for the same session.
-      const duplicateGoal = sessionGoal.goalId
-        ? sessionEntry.goals.some(g => g.goalId === sessionGoal.goalId)
-        : sessionEntry.goals.some(g => g.goalName === sessionGoal.goalName && g.goalType === sessionGoal.goalType);
-      if (!duplicateGoal) {
+      let seen = seenGoals.get(sessionEntry);
+      if (!seen) { seen = new Set(); seenGoals.set(sessionEntry, seen); }
+      const goalKey = sessionGoal.goalId ? `id\u0000${sessionGoal.goalId}` : `name\u0000${sessionGoal.goalName}\u0000${sessionGoal.goalType}`;
+      if (!seen.has(goalKey)) {
+        seen.add(goalKey);
         sessionEntry.goals.push(sessionGoal);
       }
     }
@@ -221,6 +246,30 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
   // different file Goal IDs with the same name never claim the same device goal in different sessions.
   const claimedBy = new Map<Goal, string>();
   const resolvedByFileId = new Map<Student, Map<string, Goal>>();
+  // Lookups into each student's goals (and the goals this import adds for them), kept up to date as goals are
+  // added, so a file with many goals isn't slowed by searching the whole list for each one.
+  interface GoalIndex { all: Set<Goal>; ids: Set<string>; byId: Map<string, Goal[]>; byName: Map<string, Goal[]> }
+  const indexes = new Map<Student, GoalIndex>();
+  const nameTypeKey = (name: string, type: string) => `${nameKey(name)}\u0000${type}`;
+  const indexOf = (student: Student): GoalIndex => {
+    let index = indexes.get(student);
+    if (!index) {
+      index = { all: new Set(), ids: new Set(), byId: new Map(), byName: new Map() };
+      for (const g of student.goals) addToIndex(index, g);
+      indexes.set(student, index);
+    }
+    return index;
+  };
+  const push = (map: Map<string, Goal[]>, key: string, goal: Goal) => {
+    const list = map.get(key);
+    if (list) list.push(goal); else map.set(key, [goal]);
+  };
+  function addToIndex(index: GoalIndex, goal: Goal) {
+    index.all.add(goal);
+    index.ids.add(goal.id);
+    push(index.byId, goal.id, goal);
+    push(index.byName, nameTypeKey(goal.name, goal.type), goal);
+  }
   for (const { sourceSessionId, ...s } of toImport) {
     const student = findStudent(s as ImportedSession);
     if (!student) { unmatchedCount++; continue; }
@@ -236,11 +285,12 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
     const used = new Set<Goal>();
     let resolved = resolvedByFileId.get(student);
     if (!resolved) { resolved = new Map<string, Goal>(); resolvedByFileId.set(student, resolved); }
+    const goalIndex = indexOf(student);
     const byId = sessionGoals.map(g => {
       if (!g.goalId) return undefined;
       const prev = resolved.get(g.goalId);
       const match = (prev && !used.has(prev) ? prev : undefined)
-        ?? student.goals.find(sg => sg.id === g.goalId && !used.has(sg));
+        ?? (goalIndex.byId.get(g.goalId) ?? []).find(sg => goalIndex.all.has(sg) && !used.has(sg));
       if (match) used.add(match);
       return match;
     });
@@ -255,7 +305,7 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
       const { dataCaptureType, customType, ...goalFields } = g;
       const gNameKey = nameKey(goalFields.goalName);
       let goal = byId[index]
-        ?? (gNameKey ? student.goals.find(sg => !used.has(sg) && nameKey(sg.name) === gNameKey && sg.type === goalFields.goalType
+        ?? (gNameKey ? (goalIndex.byName.get(nameTypeKey(goalFields.goalName, goalFields.goalType)) ?? []).find(sg => goalIndex.all.has(sg) && !used.has(sg)
           && !isOtherFileGoal(sg, goalFields.goalId)) : undefined);
       if (!goal) {
         const baseKey = pendingKey(student.id, g);
@@ -265,8 +315,8 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
         goal = pendingGoals.get(key);
         if (!goal || used.has(goal)) {
           const fallbackName = (goalFields.goalName || '').trim() || goalFields.goalType;
-          const idTaken = (id: string) => student.goals.some(sg => sg.id === id)
-            || [...pendingGoals].some(([k, pg]) => k.startsWith(`${student.id}\u0000`) && pg.id === id);
+          // Ids of the student's goals and of the goals this import is adding for them.
+          const idTaken = (id: string) => goalIndex.ids.has(id);
           goal = {
             id: goalFields.goalId && !idTaken(goalFields.goalId) ? goalFields.goalId : generateUUID(),
             name: fallbackName,
@@ -276,9 +326,10 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
             smartGoal: '',
           };
           pendingGoals.set(key, goal);
+          goalIndex.ids.add(goal.id);
         }
       }
-      if (!student.goals.includes(goal)) needed.push(goal);
+      if (!goalIndex.all.has(goal)) needed.push(goal);
       if (goalFields.goalId) {
         if (!resolved.has(goalFields.goalId)) resolved.set(goalFields.goalId, goal);
         if (!claimedBy.has(goal)) claimedBy.set(goal, goalFields.goalId);
@@ -290,8 +341,9 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
     const session = { ...s, studentId: student.id, studentName: student.name, goals, ...(headers.length ? { originalGoalHeaders: headers } : {}) };
     if ((sourceSessionId && ids.has(sourceSessionId)) || contents.has(contentKey(session))) { duplicateCount++; continue; }
     for (const goal of needed) {
-      if (student.goals.includes(goal)) continue;
+      if (goalIndex.all.has(goal)) continue;
       student.goals.push(goal);
+      addToIndex(goalIndex, goal);
       addedGoalCount++;
     }
     const sessionId = sourceSessionId && !ids.has(sourceSessionId) ? sourceSessionId : generateUUID();
