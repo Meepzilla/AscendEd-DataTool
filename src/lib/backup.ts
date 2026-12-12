@@ -75,6 +75,11 @@ export interface ParsedBackup extends AppBackup {
   strippedUnknownFields: boolean;
   /** Settings a restore couldn't save on this device (filled in by restoreBackupSettings), for the restore's message. */
   settingsNotRestored?: { name: SettingName; message: string }[];
+  /**
+   * Damaged settings (droppedSettings) a Replace restore left alone, keeping this device's own (filled in by
+   * restoreBackupSettings), so the restore's message says so.
+   */
+  settingsKept?: string[];
 }
 
 export type RestoreMode = 'merge' | 'replace';
@@ -655,12 +660,14 @@ export interface RestoreSummary {
 }
 
 function settingLabel(name: string): string {
-  return `the ${name === 'abcLists' ? 'ABC lists' : name === 'commFunctions' ? 'communication functions' : name === 'studentGroups' ? 'student groups' : name === 'customGoalTypes' ? 'custom goal types' : name} settings`;
+  return `the ${name === 'abcLists' ? 'ABC lists' : name === 'commFunctions' ? 'communication functions' : name === 'studentGroups' ? 'student groups' : name === 'customGoalTypes' ? 'custom goal types' : name === 'settings' ? 'all' : name} settings`;
 }
 
 /** What a backup's parsing left out, in words (empty when nothing was). */
-export function describeLeftOut(backup: Partial<Pick<ParsedBackup, 'droppedSettings' | 'droppedRecords' | 'settingsNotRestored'>>): string[] {
-  const settings = (backup.droppedSettings ?? []).map(settingLabel);
+export function describeLeftOut(backup: Partial<Pick<ParsedBackup, 'droppedSettings' | 'droppedRecords' | 'settingsNotRestored' | 'settingsKept'>>): string[] {
+  const kept = new Set(backup.settingsKept ?? []);
+  const settings = (backup.droppedSettings ?? []).map(name =>
+    kept.has(name) ? `${settingLabel(name)} (damaged in the backup; this device's own were kept)` : settingLabel(name));
   const records = (backup.droppedRecords ?? []).map(r =>
     `${r.kind === 'goalTemplate' ? 'a goal template' : r.kind === 'sessionGoal' ? 'a goal in a session' : `a ${r.kind}`} (${r.id}: ${r.reason})`);
   const notSaved = (backup.settingsNotRestored ?? []).map(f => `${settingLabel(f.name)} (they couldn't be saved on this device: ${f.message})`);

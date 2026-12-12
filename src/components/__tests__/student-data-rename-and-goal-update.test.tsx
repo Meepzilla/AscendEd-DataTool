@@ -15,13 +15,21 @@ import type { Goal, SessionData, Student } from '@/lib/types';
 const stored = new Map<string, unknown>();
 const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const KEYS = { students: 'students_u1', templates: 'templates_u1', sessions: 'sessions_u1' };
+// Lists that couldn't be read: the real save refuses to write over them.
+const unreadable = new Set<string>();
+const writes: string[] = [];
 
 vi.mock('@/hooks/use-data-storage', async () => {
   const { useCallback } = await import('react');
   return {
     useDataStorage: () => ({
       keys: KEYS,
-      save: useCallback(async (key: string | null, data: unknown) => { if (!key) return false; stored.set(key, copy(data)); return true; }, []),
+      save: useCallback(async (key: string | null, data: unknown) => {
+        if (!key || unreadable.has(key)) return false;
+        writes.push(key);
+        stored.set(key, copy(data));
+        return true;
+      }, []),
       read: useCallback(<T,>(key: string | null): T[] => (key ? (copy(stored.get(key)) as T[]) ?? [] : []), []),
       resetUnreadable: useCallback(() => {}, []),
       isUnreadable: useCallback(() => false, []),
@@ -80,6 +88,8 @@ async function mount() {
 beforeEach(() => {
   stored.clear();
   toast.mockClear();
+  unreadable.clear();
+  writes.length = 0;
   stored.set(KEYS.students, copy([other, student]));
   stored.set(KEYS.templates, []);
   stored.set(KEYS.sessions, copy([session('a', 's1', 'Jonathan Smith'), session('b', 's2', 'Ava Jones'), session('c', 's1', 'Jonathan Smith')]));
@@ -96,6 +106,32 @@ describe('renaming a student', () => {
     expect(storedSessions.find(s => s.studentId === 's2')!.studentName).toBe('Ava Jones');
     expect(api.sessions.filter(s => s.studentId === 's1').every(s => s.studentName === 'J.S.')).toBe(true);
     expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.name).toBe('J.S.');
+    act(() => root.unmount());
+  });
+
+  it('still works when the goal templates list is damaged (only students and sessions are written)', async () => {
+    const root = await mount();
+    unreadable.add(KEYS.templates);
+    writes.length = 0;
+    let ok = false;
+    await act(async () => { ok = await api.updateStudent('s1', { name: 'J.S.' }); });
+    expect(ok).toBe(true);
+    expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
+    expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.name).toBe('J.S.');
+    expect((stored.get(KEYS.sessions) as SessionData[]).filter(s => s.studentId === 's1').map(s => s.studentName)).toEqual(['J.S.', 'J.S.']);
+    expect(api.students.find(s => s.id === 's1')!.name).toBe('J.S.');
+    act(() => root.unmount());
+  });
+
+  it('rolls the students back when the sessions can\'t be written, so the two stay in step', async () => {
+    const root = await mount();
+    const before = JSON.stringify(stored.get(KEYS.students));
+    unreadable.add(KEYS.sessions);
+    let ok = true;
+    await act(async () => { ok = await api.updateStudent('s1', { name: 'J.S.' }); });
+    expect(ok).toBe(false);
+    expect(JSON.stringify(stored.get(KEYS.students))).toBe(before);
+    expect(api.students.find(s => s.id === 's1')!.name).toBe('Jonathan Smith');
     act(() => root.unmount());
   });
 
@@ -129,6 +165,35 @@ describe('updating a goal that was removed meanwhile', () => {
     expect(ok).toBe(true);
     expect(toast).not.toHaveBeenCalled();
     expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.goals[0].name).toBe('Follow directions (edited)');
+    act(() => root.unmount());
+  });
+
+  it('writes nothing when the function says there is no change (null), and reports it as not failed', async () => {
+    const root = await mount();
+    const before = JSON.stringify(stored.get(KEYS.students));
+    writes.length = 0;
+    let ok = false;
+    await act(async () => { ok = await api.updateStudentGoal('s1', 'g1', () => null, { quiet: true }); });
+    expect(ok).toBe(true);
+    expect(writes).toEqual([]);
+    expect(JSON.stringify(stored.get(KEYS.students))).toBe(before);
+    act(() => root.unmount());
+  });
+});
+
+describe('updating a template with no change', () => {
+  it('writes nothing when the function returns null, and still writes a real change', async () => {
+    stored.set(KEYS.templates, [{ id: 't1', name: 'Template one', type: 'DISCRETE_TRIALS', smartGoalPrompt: 'Follow directions.', isDefault: false }]);
+    const root = await mount();
+    writes.length = 0;
+    let ok = false;
+    await act(async () => { ok = await api.updateGoalTemplate('t1', () => null, { quiet: true }); });
+    expect(ok).toBe(true);
+    expect(writes).toEqual([]);
+    await act(async () => { ok = await api.updateGoalTemplate('t1', current => ({ name: `${current.name} (edited)` }), { quiet: true }); });
+    expect(ok).toBe(true);
+    expect(writes).toEqual([KEYS.templates]);
+    expect((stored.get(KEYS.templates) as { name: string }[])[0].name).toBe('Template one (edited)');
     act(() => root.unmount());
   });
 });

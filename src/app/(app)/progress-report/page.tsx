@@ -26,6 +26,8 @@ import { goalMeasure, isLatencyGoal, withoutRunningTimers } from '@/lib/goal-mea
 import { isSampleGoal, sessionMatchesGoalUnit } from '@/lib/language-sample';
 import { schoolYearStart } from '@/lib/school-year';
 import { periodService } from '@/lib/student-overview';
+import { studentHeldHistory } from '@/lib/report-chart-views';
+import { useUnsavedWork } from '@/lib/service-worker-update';
 import ProgressReportDocument, { type ProgressReportEdits } from '@/components/reports/ProgressReportDocument';
 
 // Reports → Progress Report: a printable IEP goal progress report for one student and reporting period. The
@@ -85,10 +87,11 @@ function ProgressReportPage() {
   const [excludedGoals, setExcludedGoals] = useState<Set<string>>(new Set());
   const [preparedBy, setPreparedBy] = useState('');
   const [organization, setOrganization] = useState('');
-  const [reportDate, setReportDate] = useState(() => {
+  const [initialReportDate] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
+  const [reportDate, setReportDate] = useState(initialReportDate);
   const [showCharts, setShowCharts] = useState(true);
   const [showNextSteps, setShowNextSteps] = useState(false);
   const [showService, setShowService] = useState(false);
@@ -103,6 +106,12 @@ function ProgressReportPage() {
   // A different student or period starts from fresh figures and comments.
   useEffect(() => { setEdits({ status: {}, comment: {} }); setExcludedGoals(new Set()); }, [studentId]);
   useEffect(() => { setEdits({ status: {}, comment: {} }); }, [period, customRange]);
+  // The edits and the report date are kept on this page only: while they differ from what the page started with,
+  // an automatic app update waits instead of reloading the page and losing them.
+  useUnsavedWork(
+    'progress-report',
+    Object.keys(edits.status).length > 0 || Object.keys(edits.comment).length > 0 || reportDate !== initialReportDate,
+  );
 
   const range = rangeFor(period, customRange);
   const periodSessions = useMemo(() => {
@@ -119,10 +128,7 @@ function ProgressReportPage() {
   const heldSessions = useMemo(() => periodSessions.filter(s => !isMissed(s)), [periodSessions]);
   // Every held session of the student, any date: the aim line starts at the goal's first session and
   // vocabulary counts words known before the period.
-  const historySessions = useMemo(
-    () => sessions.filter(s => s.studentId === studentId && !isMissed(s)).sort(compareSessionsOldestFirst),
-    [sessions, studentId],
-  );
+  const historySessions = useMemo(() => studentHeldHistory(sessions, studentId), [sessions, studentId]);
 
   const goals = useMemo(() => activeGoals.filter(g => !excludedGoals.has(g.id)), [activeGoals, excludedGoals]);
   // While the printed copy is on the page, printing shows only that copy (globals.css, html.has-print-copy).

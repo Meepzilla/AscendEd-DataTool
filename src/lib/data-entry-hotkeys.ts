@@ -15,10 +15,13 @@ import { scoreNextItem } from './item-mastery';
 /**
  * The key a hotkey event stands for, as an upper-case letter or digit ("A", "1") or "ENTER".
  * Usually the character typed, so the keys follow the keyboard's layout (C on a Dvorak or AZERTY keyboard is the
- * key labelled C). With Alt (Option) held it is the physical key instead, because on Apple keyboards (including
- * iPad keyboards) Option+letter types a symbol (Option+A is "å"), which would never match the letter. The physical
- * key is also used for a digit-row key that types a symbol (AZERTY's unshifted 1 is "&") and for a letter key that
- * types a non-Latin letter (a Cyrillic or Greek layout).
+ * key labelled C). With Alt (Option) held, a plain letter or digit typed still counts as itself (Windows AZERTY
+ * Alt + the key labelled A is "a"); only when it types something else is it the physical key, because on Apple
+ * keyboards (including iPad keyboards) Option+letter types a symbol (Option+A is "å"), which would never match the
+ * letter. The physical key is also used for a digit-row key that types a symbol or accented letter (AZERTY's
+ * unshifted 1 is "&", 2 is "é") and for a letter key that types a non-Latin letter (a Cyrillic or Greek layout).
+ * A Latin letter outside a–z on a letter key (Turkish ü, ç, ı) is a letter of its own: it is no shortcut, rather
+ * than the US key in its place (ü sits on the US G key, which would record a Gestural prompt).
  */
 export function hotkeyChar(event: Pick<KeyboardEvent, 'code' | 'key'> & { altKey?: boolean }): string {
   const code = event.code || '';
@@ -29,11 +32,14 @@ export function hotkeyChar(event: Pick<KeyboardEvent, 'code' | 'key'> & { altKey
     return null;
   };
   if (code === 'Enter' || code === 'NumpadEnter' || key === 'Enter') return 'ENTER';
-  if (event.altKey) return fromCode(true) ?? key.toUpperCase();
   if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase();
+  if (event.altKey) return fromCode(true) ?? key.toUpperCase();
   // A typed character that isn't a plain letter or digit: a symbol on the digit row, or a non-Latin letter.
-  const nonLatinLetter = key.length === 1 && /\p{L}/u.test(key);
-  return fromCode(nonLatinLetter) ?? key.toUpperCase();
+  const letter = key.length === 1 && /\p{L}/u.test(key);
+  const latinLetter = letter && /\p{Script=Latin}/u.test(key);
+  // Kept as typed (not upper-cased: Turkish ı would become I), so it matches no shortcut.
+  if (latinLetter) return fromCode(false) ?? key;
+  return fromCode(letter) ?? key.toUpperCase();
 }
 
 /** Whether a dialog is open (its own keys, and Ctrl+Enter, belong to it). */

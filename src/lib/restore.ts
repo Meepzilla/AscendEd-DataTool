@@ -29,16 +29,25 @@ export function planRestore(current: BackupData, backup: AppBackup, mode: Restor
 /**
  * Restores the backup's settings: custom ABC lists, the communication functions list, saved student groups and custom goal types. Replace uses the
  * backup's (leaving existing custom goal types intact only when the backup was made before custom types existed, and leaving
- * alone any setting the backup names as not backed up because it couldn't be read); merge adds what this device doesn't have.
+ * alone any setting the backup names as not backed up because it couldn't be read, and any it held damaged (droppedSettings),
+ * keeping this device's own and noting it in settingsKept); merge adds what this device doesn't have.
  * A failure saving any setting is passed to onError and returned. It is also recorded on the backup (settingsNotRestored),
  * so the restore's message (describeLeftOut) says which settings weren't restored.
  */
 export function restoreBackupSettings(backup: AppBackup, mode: RestoreMode, userId: string | undefined, onError: (error: unknown) => void): { name: SettingName; message: string }[] {
   const failures: { name: SettingName; message: string }[] = [];
   const notBackedUp = new Set(backup.settings?.notBackedUp ?? []);
+  // Damaged in the backup file, so parseBackup left it out: that isn't "the backup had none".
+  const dropped = new Set((backup as Partial<ParsedBackup>).droppedSettings ?? []);
+  const kept: string[] = [];
   const attempt = (name: SettingName, restore: () => void) => {
     // Not in the backup because it couldn't be read: Replace keeps this device's, as Merge does.
     if (mode === 'replace' && notBackedUp.has(name)) return;
+    // Damaged in the backup (the block, or the whole settings object): Replace keeps this device's too.
+    if (mode === 'replace' && (dropped.has(name) || dropped.has('settings'))) {
+      if (dropped.has(name)) kept.push(name);
+      return;
+    }
     try {
       restore();
     } catch (error) {
@@ -74,5 +83,6 @@ export function restoreBackupSettings(backup: AppBackup, mode: RestoreMode, user
     }
   });
   if (failures.length) (backup as ParsedBackup).settingsNotRestored = failures;
+  if (kept.length || dropped.has('settings')) (backup as ParsedBackup).settingsKept = dropped.has('settings') ? [...kept, 'settings'] : kept;
   return failures;
 }

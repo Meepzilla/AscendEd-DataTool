@@ -9,6 +9,27 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.5",
+    date: "2026-12-12",
+    title: "Data Entry, Report and Passcode Fixes",
+    summary: "Fixes for duplicate sessions, imported timer minutes, item mastery, custom goal type updates, imports and restores, keyboard shortcuts, and passcode protection across open tabs.",
+    changes: [
+      { category: "fixed", summary: "No Duplicate Sessions When Coming Straight Back", detail: "Going back to Data Entry before Save or Save All had finished brought the entries back as unsaved, and saving them made duplicate sessions. Data Entry now waits for those saves to finish, and puts an entry back only if its save failed." },
+      { category: "fixed", summary: "Imported Timer Minutes Kept", detail: "Editing a session imported with only a total time (no individual timings) set that goal's minutes, time or count to 0 when saved, even when only the activity was changed. Imported totals are now kept." },
+      { category: "fixed", summary: "Item Mastery Lists Current Items", detail: "After a goal's item list changed, the report could name items removed months earlier under \"most need practice\" and count them in the total. Only items on the list or practiced in the date range are now shown." },
+      { category: "fixed", summary: "Reports and Progress Report Agree", detail: "Sessions recorded at the same date and time were put in a different order on the Progress Report than on Reports, so item mastery could disagree between the two." },
+      { category: "fixed", summary: "Progress Report Edits Survive Updates", detail: "Without a passcode, an app update could reload the page over unsaved Progress Report comments, statuses and the report date once you had clicked away from the text box. The update now waits and shows its notice instead." },
+      { category: "fixed", summary: "Updating Goals to a Changed Custom Type", detail: "When a custom goal type's kind changed, Update to latest replaced or cleared every goal's target and baseline, even ones that still fit. They are now kept when they fit, and goals that were already up to date are no longer rewritten or counted as updated." },
+      { category: "fixed", summary: "Renaming With Damaged Goal Templates", detail: "Renaming a student who has sessions failed if the goal templates couldn't be read. It now works." },
+      { category: "fixed", summary: "Same-Name Goals Across Imported Sessions", detail: "When a sessions CSV had two goals with the same name recorded in different sessions, one goal's data could be filed under the other. Each now keeps its own data." },
+      { category: "fixed", summary: "Restoring a Backup With Damaged Settings", detail: "Replacing data from a backup whose ABC lists, communication functions or student groups were damaged erased this device's own. They are now kept, and the restore message says so." },
+      { category: "fixed", summary: "Keyboard Shortcuts on More Layouts", detail: "Alt shortcuts now follow the letter on the key on layouts such as AZERTY (Alt plus A no longer removes the student), and accented letters such as ü or ç no longer trigger the shortcut of the key in the same place on a US keyboard." },
+      { category: "fixed", summary: "Older Unsaved Entries After a Goal Type Change", detail: "Unsaved Data Entry work kept from before version 5.0.3 could come back on a goal whose type had changed since. That goal now starts over." },
+      { category: "fixed", summary: "Open Tabs During an Interrupted Passcode Removal", detail: "If turning passcode protection off was interrupted in one tab, another open tab could report the students as damaged and suggest restoring a backup, which would have replaced intact data. It now opens them." },
+      { category: "fixed", summary: "Tamper Protection After a Failed Passcode Removal", detail: "If turning passcode protection off failed before it had changed anything, the extra protection against tampered data stayed off until the next unlock. It is now back on straight away." },
+    ],
+  },
+  {
     version: "5.0.4",
     date: "2026-12-12",
     title: "Safer Passcode Removal",

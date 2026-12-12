@@ -58,13 +58,15 @@ interface StudentDataContextType {
   removeGoalFromStudent: (studentId: string, goalId: string) => Promise<boolean>;
   /**
    * `data` may be a function of the goal as it is stored when the change is written (not as it was rendered), for
-   * changes worked out from the goal itself. False when the student or goal is gone or the save failed. `quiet`: no
-   * success or "not found" message (the caller reports the result; a storage error is still shown).
+   * changes worked out from the goal itself; it returns null when the stored goal needs no change, and then nothing
+   * is written (no updatedAt bump, no message) and true is returned (the caller knows it returned null). False when
+   * the student or goal is gone or the save failed. `quiet`: no success or "not found" message (the caller reports
+   * the result; a storage error is still shown).
    */
   updateStudentGoal: (
     studentId: string,
     goalId: string,
-    updatedGoalData: Partial<Goal> | ((current: Goal) => Partial<Goal>),
+    updatedGoalData: Partial<Goal> | ((current: Goal) => Partial<Goal> | null),
     options?: { quiet?: boolean },
   ) => Promise<boolean>;
 
@@ -72,7 +74,7 @@ interface StudentDataContextType {
   /** `data` and `quiet` as for updateStudentGoal. */
   updateGoalTemplate: (
     templateId: string,
-    data: Partial<GoalTemplate> | ((current: GoalTemplate) => Partial<GoalTemplate>),
+    data: Partial<GoalTemplate> | ((current: GoalTemplate) => Partial<GoalTemplate> | null),
     options?: { quiet?: boolean },
   ) => Promise<boolean>;
   deleteGoalTemplate: (templateId: string) => Promise<void>;
@@ -201,14 +203,24 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
    * written, read back from durable storage, and on any failure all three are rolled back to what was
    * stored. Only when it returns true may the caller show the new lists. The save
    * itself already shows the error when storage is full.
+   *
+   * `only`: the lists the change touches. The others are left alone (not written, read back or rolled back), so a
+   * change that doesn't touch a damaged list (which the save refuses to write over) still goes ahead; the lists
+   * that are written stay all-or-nothing. `next` must then hold the others unchanged.
    */
-  const applyTransaction = useCallback(async (next: { students: Student[]; goalTemplates: GoalTemplate[]; sessions: SessionData[] }) => {
+  const applyTransaction = useCallback(async (
+    next: { students: Student[]; goalTemplates: GoalTemplate[]; sessions: SessionData[] },
+    only?: MainListKey[],
+  ) => {
     const keyOf: Record<MainListKey, string | null> = { students: studentsKey, goalTemplates: templatesKey, sessions: sessionsKey };
+    const skip = (key: MainListKey) => !!only && !only.includes(key);
     const store: AsyncListTransactionStore = {
-      snapshot: key => (keyOf[key] ? secureStore.snapshotItemAsync(keyOf[key]!) : null),
-      restore: async (key, snapshot) => { if (keyOf[key]) await secureStore.restoreItemAsync(keyOf[key]!, snapshot as secureStore.ItemSnapshot); },
-      write: (key, value) => saveToLocal(keyOf[key], value),
+      snapshot: key => (!skip(key) && keyOf[key] ? secureStore.snapshotItemAsync(keyOf[key]!) : null),
+      restore: async (key, snapshot) => { if (!skip(key) && keyOf[key]) await secureStore.restoreItemAsync(keyOf[key]!, snapshot as secureStore.ItemSnapshot); },
+      write: async (key, value) => (skip(key) ? true : saveToLocal(keyOf[key], value)),
       read: async key => {
+        // A list left alone is not read back: it was not written, and it may be one that can't be read.
+        if (skip(key)) return next[key];
         const value = keyOf[key] ? await secureStore.readDurableList(keyOf[key]!) : undefined;
         return value === undefined ? null : value;
       },
@@ -261,7 +273,9 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
           goalTemplates: templatesRef.current,
           sessions: sessionsRef.current.map(s => (s.studentId === studentId && s.studentName !== newName ? { ...s, studentName: newName } : s)),
         };
-        if (!(await applyTransaction(next))) return false;
+        // Only the two lists the rename changes are written: a damaged templates list mustn't block it (it can't be
+        // written over, so writing it unchanged would fail the whole rename).
+        if (!(await applyTransaction(next, ['students', 'sessions']))) return false;
         applyLists(next);
       } else if (!(await commitStudents(nextStudents))) {
         return false;
@@ -338,19 +352,23 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateGoalTemplate = useCallback(async (
     templateId: string,
-    data: Partial<GoalTemplate> | ((current: GoalTemplate) => Partial<GoalTemplate>),
+    data: Partial<GoalTemplate> | ((current: GoalTemplate) => Partial<GoalTemplate> | null),
     options?: { quiet?: boolean },
   ): Promise<boolean> => {
       if (!currentUser) return false;
-      if (!templatesRef.current.some(t => t.id === templateId)) {
+      const current = templatesRef.current.find(t => t.id === templateId);
+      if (!current) {
         if (!options?.quiet) toast({ title: "Error", description: "Goal template not found.", variant: "destructive" });
         return false;
       }
+      const change = typeof data === 'function' ? data(current) : data;
+      // Nothing to change (e.g. already brought up to date in another tab): nothing is written.
+      if (change === null) return true;
       // A built-in template keeps the name it was added under (defaultKey) when it is renamed.
       const update = (t: GoalTemplate) => ({
         ...t,
         ...(t.isDefault && !t.defaultKey ? { defaultKey: t.name } : {}),
-        ...(typeof data === 'function' ? data(t) : data),
+        ...change,
       });
       if (!(await commitTemplates(templatesRef.current.map(t => t.id === templateId ? update(t) : t).sort(byName)))) return false;
       if (!options?.quiet) toast({ title: "Success", description: "Goal template updated." });
@@ -767,7 +785,7 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const updateStudentGoal = useCallback(async (
     studentId: string,
     goalId: string,
-    data: Partial<Goal> | ((current: Goal) => Partial<Goal>),
+    data: Partial<Goal> | ((current: Goal) => Partial<Goal> | null),
     options?: { quiet?: boolean },
   ): Promise<boolean> => {
       const student = studentsRef.current.find(s => s.id === studentId);
@@ -784,6 +802,8 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return false;
       }
       const change = typeof data === 'function' ? data(current) : data;
+      // Nothing to change (e.g. already brought up to date in another tab): nothing is written.
+      if (change === null) return true;
       if (!(await commitStudentGoals(studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString()))) return false;
       if (!options?.quiet) toast({ title: "Success", description: "Student updated." });
       return true;

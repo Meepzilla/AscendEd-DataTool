@@ -89,8 +89,8 @@ describe('Update to latest', () => {
     expect([studentId, goalId, options]).toEqual(['s1', 'gA', { quiet: true }]);
     // Worked out from the goal as stored: an outdated one is moved to the new scale and direction...
     expect(change(goalA)).toMatchObject({ sessionTargetValue: 4, targetDirection: 'increase', customType: { version: 2 } });
-    // ...and one already updated meanwhile is left as it is.
-    expect(change({ ...goalA, customType: latest })).toEqual({});
+    // ...and one already updated meanwhile is left as it is (null: nothing to write).
+    expect(change({ ...goalA, customType: latest })).toBeNull();
     expect(toast).toHaveBeenCalledTimes(1);
     expect(toast.mock.calls[0][0]).toMatchObject({ title: 'Goals Updated' });
   });
@@ -106,12 +106,39 @@ describe('Update to latest', () => {
 
   it('reports a goal that could not be updated in one message, not as success', async () => {
     latest = { ...v1, version: 2, accuracy: { ...v1.accuracy!, correctLabel: 'Yes' } };
-    updateStudentGoal.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    // As the real hook does, the change is worked out from the stored goal before the save (which fails for the second).
+    const saves = [true, false];
+    updateStudentGoal.mockImplementation(async (_s: string, goalId: string, change: (g: Goal) => unknown) => {
+      change(goalId === 'gA' ? goalA : goalB);
+      return saves.shift();
+    });
     render();
     await click(button(/Update 2 to latest/));
     expect(toast).toHaveBeenCalledTimes(1);
     expect(toast.mock.calls[0][0]).toMatchObject({ variant: 'destructive', title: "Some goals weren't updated" });
     expect(toast.mock.calls[0][0].description).toContain('1 student goal');
     expect(toast.mock.calls[0][0].description).toContain("1 couldn't be updated");
+  });
+
+  it('does not count a goal or template that was already up to date when it was written (another tab)', async () => {
+    latest = { ...v1, version: 2, accuracy: { ...v1.accuracy!, correctLabel: 'Yes' } };
+    templates = [{ id: 't1', name: 'Peer play template', type: 'CUSTOM', customType: v1, smartGoalPrompt: 'Peer play at 80%.' } as GoalTemplate];
+    // As stored at write time: goal B and the template were already brought up to date elsewhere.
+    const storedGoals: Record<string, Goal> = { gA: goalA, gB: { ...goalB, customType: latest } };
+    const changes: unknown[] = [];
+    updateStudentGoal.mockImplementation(async (_s: string, goalId: string, change: (g: Goal) => unknown) => {
+      changes.push(change(storedGoals[goalId]));
+      return true;
+    });
+    updateGoalTemplate.mockImplementation(async (_t: string, change: (t: GoalTemplate) => unknown) => {
+      changes.push(change({ ...templates[0], customType: latest }));
+      return true;
+    });
+    render();
+    await click(button(/Update 3 to latest/));
+    expect(changes.map(c => c === null)).toEqual([false, true, true]);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0][0]).toMatchObject({ title: 'Goals Updated' });
+    expect(toast.mock.calls[0][0].description).toContain('Updated 1 student goal and 0 templates');
   });
 });

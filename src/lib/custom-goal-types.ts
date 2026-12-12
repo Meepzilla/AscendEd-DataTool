@@ -184,8 +184,9 @@ type CustomTypedItem = {
 /**
  * The fields to change to bring a goal or template to the latest version of its custom goal type. When the way it is
  * measured changed, the direction follows the type, and a target or baseline that no longer fits is fixed so the goal
- * can be saved in Edit Goal and its target can be met: a new kind takes the type's default target (or none), a
- * target outside a changed scale moves to the nearest end of it, and a baseline that no longer fits is cleared.
+ * can be saved in Edit Goal and its target can be met. A target and baseline that still fit the new range are kept.
+ * A target that doesn't fit takes the type's default target (or none) when the kind changed, and moves to the nearest
+ * end of a changed scale otherwise; a baseline that doesn't fit is cleared.
  * A cleared field is present with the value undefined, so spreading the result over the goal clears it.
  */
 export type CustomGoalTypeUpdateFields = Partial<Omit<CustomTypedItem, 'type'>>;
@@ -200,16 +201,16 @@ export function customGoalTypeUpdateFields(item: CustomTypedItem, latest: Custom
   const fits = (v: number) => v >= min && (max === undefined || v <= max);
   const kindChanged = item.customType?.kind !== latest.kind;
   const target = item.sessionTargetValue;
-  if (typeof target === 'number') {
+  if (typeof target === 'number' && !fits(target)) {
     if (kindChanged) {
+      // A new kind: the type's default target when the old one doesn't fit (or none, rather than an impossible one).
       const fallback = latest.defaultTarget;
-      const next = typeof fallback === 'number' && fits(fallback) ? fallback : undefined;
-      if (next !== target) fields.sessionTargetValue = next;
-    } else if (!fits(target)) {
+      fields.sessionTargetValue = typeof fallback === 'number' && fits(fallback) ? fallback : undefined;
+    } else {
       fields.sessionTargetValue = Math.min(max ?? target, Math.max(min, target));
     }
   }
-  if (typeof item.baseline === 'number' && (kindChanged || !fits(item.baseline))) {
+  if (typeof item.baseline === 'number' && !fits(item.baseline)) {
     fields.baseline = undefined;
   }
   return fields;

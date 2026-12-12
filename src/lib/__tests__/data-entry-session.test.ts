@@ -128,4 +128,17 @@ describe('restoring the unsaved draft after a goal changed type', () => {
     const shared = syncSessionStates({}, [ava([trials])], { ava: { activity: '', notes: '', goalData: { g1: { notes: 'n', Verbal: 2 } } } });
     expect(shared.ava.goalData.g1).toEqual({ notes: 'n', Verbal: 2 });
   });
+
+  it('starts an older draft over when only a shared field fits (Language Comprehension data on an Articulation goal)', () => {
+    const comprehension = { questionsCorrect: 4, questionsIncorrect: 1, approximate: 1, details: 'story', recorded: true };
+    const old = syncSessionStates({}, [ava([artic])], { ava: { activity: '', notes: '', goalData: { g1: comprehension } } });
+    expect(old.ava.goalData.g1).toEqual(freshGoalData(artic));
+    // Fields Data Entry adds beyond the starting data still fit their own type.
+    const custom = (kind: string) => goal({ id: 'g1', type: 'CUSTOM', customType: { id: 'ct', name: 'Mine', kind, version: 1 } as unknown as Goal['customType'] });
+    const accuracy = { correct: 2, incorrect: 1, approximate: 1, recorded: true };
+    expect(syncSessionStates({}, [ava([custom('accuracy')])], { ava: { activity: '', notes: '', goalData: { g1: accuracy } } }).ava.goalData.g1).toEqual(accuracy);
+    const gas = goal({ id: 'g1', type: 'GOAL_ATTAINMENT_SCALE' });
+    expect(syncSessionStates({}, [ava([gas])], { ava: { activity: '', notes: '', goalData: { g1: { gasLevel: 1, recorded: true } } } }).ava.goalData.g1)
+      .toEqual({ gasLevel: 1, recorded: true });
+  });
 });

@@ -102,6 +102,48 @@ export function forgetSavedDraftEntry(uid: string | undefined, studentId: string
   saveDataEntryDraft(uid, { ...draft, students: rest });
 }
 
+/** Whether two entries hold the same entered work (activity, notes, goal data, service minutes). */
+export function sameEnteredWork(a: DraftEntry, b: DraftEntry): boolean {
+  return enteredWork(a) === enteredWork(b);
+}
+
+// Saves still running, by user and student, for every Data Entry screen (including one that has since been left).
+// A screen opened while a save from an earlier visit is still running would otherwise load the entry being saved
+// from the draft as unsaved work, and saving it again made a duplicate session. It waits for that save instead,
+// and hears how it went through subscribeDraftEntrySaves.
+type SaveInFlight<T extends DraftEntry> = { snapshot: T; owner: object };
+const savesInFlight = new Map<string, SaveInFlight<DraftEntry>>();
+const saveKey = (uid: string | undefined, studentId: string) => `${uid ?? ''}\u0000${studentId}`;
+type SaveListener = (event: { uid: string | undefined; studentId: string; snapshot: DraftEntry; saved: boolean; owner: object }) => void;
+const saveListeners = new Set<SaveListener>();
+
+/** Records that `owner` (a Data Entry screen) started saving `snapshot` for the student. */
+export function beginDraftEntrySave(uid: string | undefined, studentId: string, snapshot: DraftEntry, owner: object): void {
+  savesInFlight.set(saveKey(uid, studentId), { snapshot, owner });
+}
+
+/** The entry being saved for the student right now, if any (the snapshot given to beginDraftEntrySave). */
+export function draftEntrySaving<T extends DraftEntry = DraftEntry>(uid: string | undefined, studentId: string): { snapshot: T; owner: object } | undefined {
+  return savesInFlight.get(saveKey(uid, studentId)) as SaveInFlight<T> | undefined;
+}
+
+/**
+ * Ends a save begun with beginDraftEntrySave: a saved entry leaves the stored draft (forgetSavedDraftEntry), and every
+ * Data Entry screen listening hears how the save went.
+ */
+export function endDraftEntrySave(uid: string | undefined, studentId: string, snapshot: DraftEntry, saved: boolean, owner: object): void {
+  const key = saveKey(uid, studentId);
+  if (savesInFlight.get(key)?.snapshot === snapshot) savesInFlight.delete(key);
+  if (saved) forgetSavedDraftEntry(uid, studentId, snapshot);
+  for (const listener of [...saveListeners]) listener({ uid, studentId, snapshot, saved, owner });
+}
+
+/** Hears every save ended with endDraftEntrySave. Returns the unsubscribe function. */
+export function subscribeDraftEntrySaves(listener: SaveListener): () => void {
+  saveListeners.add(listener);
+  return () => { saveListeners.delete(listener); };
+}
+
 /**
  * Whether a student has anything entered that hasn't been saved: activity, notes, or goal data that
  * differs from the goal type's starting values (`defaultsFor`).

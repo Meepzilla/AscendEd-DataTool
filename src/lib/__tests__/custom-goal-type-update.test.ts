@@ -51,13 +51,39 @@ describe('updating a goal to a changed custom goal type', () => {
     expect(AssignedGoalEditSchema.safeParse(editValues(updated)).success).toBe(true);
   });
 
-  it('changed to response time: the goal takes the type\'s "decrease", so 30 s no longer meets a 5 s target', () => {
+  it('changed to response time: the goal takes the type\'s "decrease", and keeps a target that still fits', () => {
     const v2: CustomGoalType = { ...v1, version: 2, kind: 'latency', direction: 'decrease', defaultTarget: 5 };
     const updated = applyCustomGoalTypeUpdate(goal, v2);
     expect(updated.targetDirection).toBe('decrease');
-    expect(updated.sessionTargetValue).toBe(5);
-    expect(meetsTarget(updated, 30, 5)).toBe(false);
-    expect(meetsTarget(updated, 3, 5)).toBe(true);
+    // 80 is a valid response time (no top), so the IEP target isn't replaced by the type's default.
+    expect(updated.sessionTargetValue).toBe(80);
+    expect(updated.baseline).toBe(40);
+    expect(meetsTarget(updated, 100, 80)).toBe(false);
+    expect(meetsTarget(updated, 30, 80)).toBe(true);
+  });
+
+  it('a new kind keeps a target and baseline that fit its range (accuracy to trials, both 0-100%)', () => {
+    const v2: CustomGoalType = { ...v1, version: 2, kind: 'trials', trials: { count: 10 }, defaultTarget: undefined };
+    expect(customGoalTypeUpdateChangesMeasure(goal, v2)).toBe(true);
+    const updated = applyCustomGoalTypeUpdate(goal, v2);
+    expect(updated.sessionTargetValue).toBe(80);
+    expect(updated.baseline).toBe(40);
+    expect(updated.targetDirection).toBe('increase');
+    // A type default target doesn't replace a target that fits.
+    const withDefault = applyCustomGoalTypeUpdate({ ...goal, sessionTargetValue: 90 } as Goal, { ...v2, defaultTarget: 80 });
+    expect(withDefault.sessionTargetValue).toBe(90);
+    expect(withDefault.baseline).toBe(40);
+    expect(AssignedGoalEditSchema.safeParse(editValues(withDefault)).success).toBe(true);
+    // Nothing to fix, so only the type (and the direction it sets) is written.
+    expect(Object.keys(customGoalTypeUpdateFields(goal, v2)).sort()).toEqual(['customType', 'targetDirection']);
+  });
+
+  it('a new kind keeps a baseline that fits even when the target is replaced', () => {
+    const v2: CustomGoalType = { ...v1, version: 2, kind: 'rating', rating: { min: 1, max: 5 }, defaultTarget: 4 };
+    const updated = applyCustomGoalTypeUpdate({ ...goal, baseline: 2 } as Goal, v2);
+    expect(updated.sessionTargetValue).toBe(4);
+    expect(updated.baseline).toBe(2);
+    expect(AssignedGoalEditSchema.safeParse(editValues(updated)).success).toBe(true);
   });
 
   it('only the direction changed: the goal follows it', () => {

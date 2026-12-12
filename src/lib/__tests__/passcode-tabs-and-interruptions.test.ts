@@ -248,3 +248,45 @@ it("a save in the same tab during the last step of turning protection off is sto
   expect(storage.getItem(GROUPS)).toBe(newGroups);
   expect(store.getItem(GROUPS)).toBe(newGroups);
 }, 60000);
+
+it('turning protection off that fails before any row was made plain text keeps the seal', async () => {
+  await store.enablePasscode('passcode1');
+  expect(checkForm()).toBe('enc2:');
+  idb.setIndexedDbWriteFailure(true);
+  await expect(store.disablePasscode('passcode1')).rejects.toThrow();
+  idb.setIndexedDbWriteFailure(false);
+  expect(store.isPasscodeEnabled()).toBe(true);
+  expect(checkForm()).toBe('enc2:'); // sealed again straight away, not only at the next unlock
+
+  // Plain text planted afterwards is refused at the next unlock, not accepted as genuine.
+  const rows = await allRows();
+  await load({ ...rows, students: [{ k: 'evil', v: JSON.stringify({ id: 'evil', name: 'Planted' }), o: -1 }, ...rows.students] });
+  storage.setItem(MIGRATION_FLAG_KEY, JSON.stringify({ [S]: true, [X]: true }));
+  expect(await store.unlock('passcode1')).toBe(true);
+  await dataStore.hydrateLists(keys);
+  expect(store.isUndecryptable(S)).toBe(true);
+}, 60000);
+
+it("an open tab still opens the plain-text rows another tab's interrupted turn-off left", async () => {
+  await store.enablePasscode('passcode1');
+  const tabB = { store, dataStore };
+  const tabA = await otherTab();
+  expect(await tabA.store.unlock('passcode1')).toBe(true);
+  await tabA.dataStore.hydrateLists(keys);
+  // Tab A's turn-off makes the rows plain text, then can't remove the settings.
+  const removeItem = storage.removeItem.bind(storage);
+  storage.removeItem = (k: string) => {
+    if (k === CONFIG_KEY) throw new DOMException('interrupted', 'UnknownError');
+    removeItem(k);
+  };
+  await expect(tabA.store.disablePasscode('passcode1')).rejects.toThrow();
+  storage.removeItem = removeItem;
+  expect((await idb.getAllRecords('students')).every(r => !r.v.startsWith('enc'))).toBe(true);
+
+  // Tab B hears the settings change (PasscodeGate checks the key), then reloads its lists.
+  expect(await tabB.store.keyStillCurrent()).toBe(true);
+  const results = await tabB.dataStore.hydrateLists(keys);
+  expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
+  expect(tabB.store.getQuarantinedLists()).toEqual([]);
+  expect(JSON.parse(tabB.store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(['Ava', 'Ben']);
+}, 60000);

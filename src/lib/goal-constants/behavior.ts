@@ -340,9 +340,18 @@ export function progressTowardTarget(value: number, target: number, direction: T
   return target > 0 ? Math.max(0, Math.min(100, (value / target) * 100)) : 0;
 }
 
-/** Called when a session is saved: stops running timers and stores summary totals. */
+/**
+ * Called when a session is saved: stops running timers and stores summary totals. Data without the tool's records
+ * (no episode, incident, interval or latency list, and no timer running), as an imported or older session has, is
+ * left as it is: its stored totals are all there is, and recounting them from nothing would set them to 0.
+ */
 export function finalizeBehaviorData(rawType: string, data: Record<string, any>, now = Date.now()): Record<string, any> {
   const type = toolTypeOf(rawType);
+  if (!data || typeof data !== 'object') return data;
+  if (type === 'BEHAVIOR_DURATION' && !Array.isArray(data.episodeSeconds) && !data.runningSince) return data;
+  if (type === 'BEHAVIOR_ABC' && !Array.isArray(data.incidents)) return data;
+  if (type === 'BEHAVIOR_INTERVAL' && !Array.isArray(data.intervals) && !data.timerStartedAt) return data;
+  if (type === 'BEHAVIOR_LATENCY' && !Array.isArray(data.latencies) && !data.cueGivenAt) return data;
   if (type === 'BEHAVIOR_DURATION' || (type === 'CUSTOM' && (Array.isArray(data.episodeSeconds) || data.runningSince))) {
     const episodes: number[] = Array.isArray(data.episodeSeconds) ? [...data.episodeSeconds] : [];
     const starts = alignTimes(data.episodeStarts, episodes.length);

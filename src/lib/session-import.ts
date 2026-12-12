@@ -201,8 +201,23 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
   // Goals a session needs that its student doesn't have. They are added only with a session that is imported, so
   // a skipped duplicate never brings back a goal (e.g. one deleted after the first import).
   const pendingGoals = new Map<string, Goal>();
-  const pendingKey = (studentId: string, g: ImportedSessionGoal) =>
-    `${studentId}\u0000${nameKey(g.goalName) || g.goalId}\u0000${g.goalType}\u0000${g.dataCaptureType ?? g.goalType}`;
+  // A goal the file gives an id to is told apart by that id: two goals of one student with the same name and type
+  // are different goals even when each shows up in a different session, so pending goals are keyed by it.
+  const pendingKey = (studentId: string, g: ImportedSessionGoal) => g.goalId
+    ? `${studentId}\u0000id\u0000${g.goalId}`
+    : `${studentId}\u0000${nameKey(g.goalName)}\u0000${g.goalType}\u0000${g.dataCaptureType ?? g.goalType}`;
+  // Each student's Goal IDs in the file. Matching by name must not pick a goal that is another of these (one on
+  // the device with that id, or one this import added for it): that goal belongs to the other file goal.
+  const fileGoalIds = new Map<Student, Set<string>>();
+  for (const s of toImport) {
+    const student = findStudent(s);
+    if (!student) continue;
+    const set = fileGoalIds.get(student) ?? new Set<string>();
+    for (const g of s.goals || []) if (g.goalId) set.add(g.goalId);
+    fileGoalIds.set(student, set);
+  }
+  // The file Goal ID a goal added by this import stands for (its own id can differ when that id was taken).
+  const addedFor = new Map<Goal, string>();
   for (const { sourceSessionId, ...s } of toImport) {
     const student = findStudent(s as ImportedSession);
     if (!student) { unmatchedCount++; continue; }
@@ -221,11 +236,17 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
       if (match) used.add(match);
       return match;
     });
+    const fileIds = fileGoalIds.get(student) ?? new Set<string>();
+    const isOtherFileGoal = (sg: Goal, goalId: string) => {
+      const fileId = addedFor.get(sg) ?? sg.id;
+      return !!goalId && fileId !== goalId && fileIds.has(fileId);
+    };
     const goals: SessionGoalData[] = sessionGoals.map((g, index) => {
       const { dataCaptureType, customType, ...goalFields } = g;
       const gNameKey = nameKey(goalFields.goalName);
       let goal = byId[index]
-        ?? (gNameKey ? student.goals.find(sg => !used.has(sg) && nameKey(sg.name) === gNameKey && sg.type === goalFields.goalType) : undefined);
+        ?? (gNameKey ? student.goals.find(sg => !used.has(sg) && nameKey(sg.name) === gNameKey && sg.type === goalFields.goalType
+          && !isOtherFileGoal(sg, goalFields.goalId)) : undefined);
       if (!goal) {
         const baseKey = pendingKey(student.id, g);
         // A pending goal this session already uses: the file's goal id tells this one apart.
@@ -245,6 +266,7 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
             smartGoal: '',
           };
           pendingGoals.set(key, goal);
+          if (goalFields.goalId) addedFor.set(goal, goalFields.goalId);
         }
         needed.push(goal);
       }

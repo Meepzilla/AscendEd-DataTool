@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 // Coordinates Service Worker updates so a newly deployed build never takes over an open tab
 // mid-session. A waiting Service Worker stays in the waiting state (leaving the active worker's
 // precache and chunks intact, so Next.js client-side tab switches keep seeing the matching buildId
@@ -319,12 +321,38 @@ export interface ApplyUpdateState {
 
 const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'email', 'tel', 'url', 'number', 'password', 'date', 'time', 'datetime-local', 'month', 'week']);
 
+// Pages that keep typed or chosen work in memory only (not in a dialog, not saved anywhere), such as the Progress
+// Report's comments and status changes, register it here while it differs from what the page started with, so an
+// automatic update doesn't reload the page and throw it away after the field has lost focus.
+const unsavedWork = new Set<string>();
+
+/** Marks (`dirty` true) or clears a page's unsaved, in-memory work, by a name the page chooses. */
+export function markUnsavedWork(id: string, dirty: boolean): void {
+  if (dirty) unsavedWork.add(id);
+  else unsavedWork.delete(id);
+}
+
+/** Whether any page has registered unsaved work (see markUnsavedWork). */
+export function hasUnsavedWork(): boolean {
+  return unsavedWork.size > 0;
+}
+
+/** Registers a page's unsaved work while `dirty` is true; cleared when it isn't and when the page goes away. */
+export function useUnsavedWork(id: string, dirty: boolean): void {
+  useEffect(() => {
+    markUnsavedWork(id, dirty);
+    return () => markUnsavedWork(id, false);
+  }, [id, dirty]);
+}
+
 /**
  * Whether the page shows something a reload would throw away: an open dialog (Add Student, Edit Goal, a
- * confirmation) or a text field the user was typing in (it keeps focus while the app is in the background).
+ * confirmation), a text field the user was typing in (it keeps focus while the app is in the background), or
+ * unsaved work a page registered with markUnsavedWork (Progress Report edits).
  * Data Entry's entries are kept in a draft, but its notes box counts too, to be safe.
  */
 export function pageHasOpenWork(doc: Document): boolean {
+  if (hasUnsavedWork()) return true;
   if (doc.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
   const active = doc.activeElement as HTMLElement | null;
   if (!active) return false;
