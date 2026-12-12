@@ -13,7 +13,8 @@ import { useStudentData } from '@/hooks/use-student-data';
 import type { SessionData, Goal, GoalDataUpdater } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { GOAL_TYPE_FIELDS, captureTypeOf, finalizeBehaviorData } from '@/lib/goal-constants';
+import { GOAL_TYPE_FIELDS, captureTypeOf } from '@/lib/goal-constants';
+import { getGoalTypeDef } from '@/lib/goal-types';
 import { freshGoalData } from '@/lib/data-entry-session';
 import { formatDate, parseDateOnly } from '@/lib/helpers';
 import { sessionMinutes } from '@/lib/student-overview';
@@ -117,10 +118,11 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
     }
     const finalDateISO = localDateTime.toISOString();
 
-    // Like saving in Data Entry: a behavior timer left running is stopped and its time stored.
+    // Like saving in Data Entry: a timer left running (a behavior's, or a custom latency goal's cue) is stopped and
+    // its time stored.
     const goals = formData.goals?.map(g => {
         const goal = goalHeaders.find(h => h.id === g.goalId);
-        return goal ? { ...g, data: finalizeBehaviorData(captureTypeOf(goal), g.data || {}) } : g;
+        return goal ? { ...g, data: getGoalTypeDef(goal).finalizeData(g.data || {}) } : g;
     });
 
     const dataToUpdate: Partial<SessionData> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyGoalHotkey, removeCorrect } from '../data-entry-hotkeys';
+import { applyGoalHotkey, hotkeyChar, removeCorrect } from '../data-entry-hotkeys';
 
 describe('Data Entry hotkeys', () => {
   it('C and N count correct and incorrect responses', () => {
@@ -40,5 +40,32 @@ describe('Data Entry hotkeys', () => {
       expect(next).toMatchObject({ [field]: 1, totalSyllables: 11 });
     }
   });
+
 });
 
+// The keys follow the keyboard's layout. They used to follow the physical QWERTY key: on Dvorak, C (the QWERTY I key)
+// recorded an Independent prompt as well as a correct, and on AZERTY the key labelled A did nothing.
+describe('hotkeyChar', () => {
+  it('uses the character typed for single keys (Dvorak, AZERTY)', () => {
+    expect(hotkeyChar({ code: 'KeyI', key: 'c' })).toBe('C'); // Dvorak C
+    expect(hotkeyChar({ code: 'KeyN', key: 'b' })).toBe('B'); // Dvorak B
+    expect(hotkeyChar({ code: 'KeyQ', key: 'a' })).toBe('A'); // AZERTY A
+    expect(hotkeyChar({ code: 'KeyA', key: 'q' })).toBe('Q'); // AZERTY Q
+    expect(hotkeyChar({ code: 'KeyC', key: 'C' })).toBe('C'); // Caps Lock or Shift
+    expect(hotkeyChar({ code: 'KeyW', key: ',' })).toBe(','); // Dvorak comma: not a shortcut
+  });
+  it('uses the physical key for digit-row symbols and non-Latin letters', () => {
+    expect(hotkeyChar({ code: 'Digit1', key: '&' })).toBe('1'); // AZERTY unshifted 1
+    expect(hotkeyChar({ code: 'Digit2', key: 'é' })).toBe('2');
+    expect(hotkeyChar({ code: 'Numpad3', key: 'PageDown' })).toBe('3');
+    expect(hotkeyChar({ code: 'KeyC', key: 'с' })).toBe('C'); // Cyrillic
+  });
+  it('uses the physical key with Alt (Option), which types symbols on Apple keyboards', () => {
+    expect(hotkeyChar({ code: 'KeyA', key: 'å', altKey: true })).toBe('A');
+    expect(hotkeyChar({ code: 'Digit2', key: '™', altKey: true })).toBe('2');
+  });
+  it('reads Enter from either Enter key', () => {
+    expect(hotkeyChar({ code: 'Enter', key: 'Enter' })).toBe('ENTER');
+    expect(hotkeyChar({ code: 'NumpadEnter', key: 'Enter' })).toBe('ENTER');
+  });
+});
