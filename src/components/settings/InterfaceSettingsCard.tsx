@@ -12,6 +12,7 @@ import { APP_NAME } from '@/lib/appConstants';
 import { DISPLAY_SCALE_OPTIONS, TABLET_DEFAULT_SCALE, getCurrentDisplayScale, setDisplayScale } from '@/lib/display-scale';
 import { type Theme, THEMES, getTheme, setTheme } from '@/lib/theme';
 import { setSingleKeyShortcutsEnabled, singleKeyShortcutsEnabled } from '@/lib/data-entry-hotkeys';
+import { getSingleTabMode, setSingleTabMode, subscribeSingleTabMode } from '@/lib/single-tab';
 import { getSchoolYearSetting, schoolYearRange, setSchoolYearSetting } from '@/lib/school-year';
 import {
   type MenuPosition,
@@ -196,6 +197,43 @@ function SingleKeyShortcutsSetting() {
   );
 }
 
+/** Opt-in setting that limits Data Entry and Passcode Protection settings to one browser tab at a time. */
+function SingleTabModeSetting() {
+  const [enabled, setEnabled] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setEnabled(getSingleTabMode());
+    sync();
+    return subscribeSingleTabMode(sync);
+  }, []);
+
+  return (
+    <div className="flex flex-row items-center justify-between gap-3 rounded-lg border p-4">
+      <div className="space-y-0.5">
+        <Label htmlFor="single-tab-switch" className="text-base font-medium">One Tab at a Time</Label>
+        <p className="text-sm text-muted-foreground">
+          Keep Data Entry and Passcode Protection settings open in only one browser tab at a time to prevent
+          duplicate saves or conflicting changes across tabs. Off by default; saved on this device only.
+        </p>
+        {saveFailed && (
+          <p className="text-sm text-destructive" role="alert">
+            This setting could not be saved on this device (storage is full or unavailable).
+          </p>
+        )}
+      </div>
+      <Switch
+        id="single-tab-switch"
+        checked={enabled}
+        onCheckedChange={value => {
+          setSaveFailed(!setSingleTabMode(value));
+          setEnabled(value);
+        }}
+      />
+    </div>
+  );
+}
+
 /** Settings row for the school or district name shown at the top of printed reports. */
 function OrganizationNameSetting() {
   const [name, setName] = useState('');
@@ -324,6 +362,7 @@ export default function InterfaceSettingsCard() {
         <ThemeSetting />
         <MenuPositionSetting />
         <SingleKeyShortcutsSetting />
+        <SingleTabModeSetting />
         <OrganizationNameSetting />
         <SchoolYearSetting />
         <div className="flex flex-row items-center justify-between rounded-lg border p-4">
