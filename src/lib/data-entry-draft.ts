@@ -107,35 +107,115 @@ export function sameEnteredWork(a: DraftEntry, b: DraftEntry): boolean {
   return enteredWork(a) === enteredWork(b);
 }
 
-// Saves still running, by user and student, for every Data Entry screen (including one that has since been left).
-// A screen opened while a save from an earlier visit is still running would otherwise load the entry being saved
-// from the draft as unsaved work, and saving it again made a duplicate session. It waits for that save instead,
-// and hears how it went through subscribeDraftEntrySaves.
-type SaveInFlight<T extends DraftEntry> = { snapshot: T; owner: object };
-const savesInFlight = new Map<string, SaveInFlight<DraftEntry>>();
-const saveKey = (uid: string | undefined, studentId: string) => `${uid ?? ''}\u0000${studentId}`;
-type SaveListener = (event: { uid: string | undefined; studentId: string; snapshot: DraftEntry; saved: boolean; owner: object }) => void;
-const saveListeners = new Set<SaveListener>();
-
-/** Records that `owner` (a Data Entry screen) started saving `snapshot` for the student. */
-export function beginDraftEntrySave(uid: string | undefined, studentId: string, snapshot: DraftEntry, owner: object): void {
-  savesInFlight.set(saveKey(uid, studentId), { snapshot, owner });
+// Saves still running, keyed by unique save id (not student), for every Data Entry screen (including one that has
+// since been left). Multiple saves for the same student can be in flight at once (e.g. a reopened screen starts a
+// new save while an earlier visit's save is still writing), so keying by save id ensures a newer save never
+// replaces an older snapshot. Screens subscribe with useSyncExternalStore so a save ending between render and effect
+// never leaves an entry stuck "saving", and recent ended outcomes let a newly mounted screen catch up on failures.
+export interface InFlightDraftSave<T extends DraftEntry = DraftEntry> {
+  id: number;
+  uid: string | undefined;
+  studentId: string;
+  snapshot: T;
+  owner: object;
 }
 
-/** The entry being saved for the student right now, if any (the snapshot given to beginDraftEntrySave). */
-export function draftEntrySaving<T extends DraftEntry = DraftEntry>(uid: string | undefined, studentId: string): { snapshot: T; owner: object } | undefined {
-  return savesInFlight.get(saveKey(uid, studentId)) as SaveInFlight<T> | undefined;
+export interface EndedDraftSave<T extends DraftEntry = DraftEntry> extends InFlightDraftSave<T> {
+  saved: boolean;
+}
+
+let nextSaveId = 1;
+const savesInFlight = new Map<number, InFlightDraftSave>();
+let inFlightSnapshot: readonly InFlightDraftSave[] = [];
+const endedSaves = new Map<number, EndedDraftSave>();
+const MAX_ENDED_HISTORY = 50;
+
+const registryListeners = new Set<() => void>();
+type SaveListener = (event: EndedDraftSave) => void;
+const saveListeners = new Set<SaveListener>();
+
+function emitRegistryChange(): void {
+  inFlightSnapshot = [...savesInFlight.values()];
+  for (const listener of [...registryListeners]) listener();
+}
+
+/** Current saves in progress (referentially stable between changes, for useSyncExternalStore). */
+export function getInFlightDraftSaves(): readonly InFlightDraftSave[] {
+  return inFlightSnapshot;
+}
+
+/** Subscribes to changes in the in-flight saves list (for useSyncExternalStore). */
+export function subscribeInFlightDraftSaves(listener: () => void): () => void {
+  registryListeners.add(listener);
+  return () => { registryListeners.delete(listener); };
+}
+
+/** Every save currently in progress for this user and student (in start order). */
+export function draftEntriesSaving<T extends DraftEntry = DraftEntry>(
+  uid: string | undefined,
+  studentId: string,
+): InFlightDraftSave<T>[] {
+  return inFlightSnapshot.filter(s => s.uid === uid && s.studentId === studentId) as InFlightDraftSave<T>[];
+}
+
+/** Whether any in-flight save for this user and student holds the same entered work as `entry`. */
+export function hasInFlightSaveMatching(
+  uid: string | undefined,
+  studentId: string,
+  entry: DraftEntry,
+): boolean {
+  return inFlightSnapshot.some(s => s.uid === uid && s.studentId === studentId && sameEnteredWork(s.snapshot, entry));
+}
+
+/** Outcome of a save that has already ended (closes the render-to-effect gap on a reopened screen). */
+export function getEndedDraftSave<T extends DraftEntry = DraftEntry>(saveId: number): EndedDraftSave<T> | undefined {
+  return endedSaves.get(saveId) as EndedDraftSave<T> | undefined;
+}
+
+/** Records that `owner` (a Data Entry screen) started saving `snapshot` for the student. Returns a unique save id. */
+export function beginDraftEntrySave(
+  uid: string | undefined,
+  studentId: string,
+  snapshot: DraftEntry,
+  owner: object,
+): number {
+  const id = nextSaveId++;
+  savesInFlight.set(id, { id, uid, studentId, snapshot, owner });
+  emitRegistryChange();
+  return id;
 }
 
 /**
- * Ends a save begun with beginDraftEntrySave: a saved entry leaves the stored draft (forgetSavedDraftEntry), and every
- * Data Entry screen listening hears how the save went.
+ * Restores a failed save's snapshot into the stored draft when the draft has no newer unsaved work for that student
+ * (either empty, or currently holding only another in-flight save's snapshot).
  */
-export function endDraftEntrySave(uid: string | undefined, studentId: string, snapshot: DraftEntry, saved: boolean, owner: object): void {
-  const key = saveKey(uid, studentId);
-  if (savesInFlight.get(key)?.snapshot === snapshot) savesInFlight.delete(key);
-  if (saved) forgetSavedDraftEntry(uid, studentId, snapshot);
-  for (const listener of [...saveListeners]) listener({ uid, studentId, snapshot, saved, owner });
+function restoreFailedDraftEntry(uid: string | undefined, studentId: string, failed: DraftEntry): void {
+  const draft = loadDataEntryDraft(uid);
+  if (!draft) return;
+  const stored = draft.students[studentId];
+  if (stored && !hasInFlightSaveMatching(uid, studentId, stored)) return;
+  saveDataEntryDraft(uid, { ...draft, students: { ...draft.students, [studentId]: draftEntryOf(failed) } });
+}
+
+/**
+ * Ends a save begun with beginDraftEntrySave: removes it by save id, updates the stored draft (removing its own
+ * snapshot on success, or restoring it on failure if the draft holds no newer unsaved work), and notifies every
+ * Data Entry screen listening.
+ */
+export function endDraftEntrySave(saveId: number, saved: boolean): void {
+  const entry = savesInFlight.get(saveId);
+  if (!entry) return;
+  savesInFlight.delete(saveId);
+  const ended: EndedDraftSave = { ...entry, saved };
+  endedSaves.set(saveId, ended);
+  if (endedSaves.size > MAX_ENDED_HISTORY) {
+    const oldest = endedSaves.keys().next().value;
+    if (oldest !== undefined) endedSaves.delete(oldest);
+  }
+  if (saved) forgetSavedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
+  else restoreFailedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
+  emitRegistryChange();
+  for (const listener of [...saveListeners]) listener(ended);
 }
 
 /** Hears every save ended with endDraftEntrySave. Returns the unsubscribe function. */

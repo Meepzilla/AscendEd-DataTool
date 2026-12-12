@@ -30,11 +30,24 @@ vi.mock('@/hooks/use-student-data', () => ({
 }));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: () => {} }), useSearchParams: () => new URLSearchParams() }));
-// The save bar is where Save All is tapped: the test calls it directly.
-let saveBar: { onSaveAll: () => Promise<void> } | null = null;
-vi.mock('@/components/data-entry/DataEntrySaveBar', () => ({ default: (props: { onSaveAll: () => Promise<void> }) => { saveBar = props; return null; } }));
+// The save bar is where Save / Save All is tapped: the test calls them directly.
+let saveBar: { onSave: () => Promise<void>; onSaveAll: () => Promise<void> } | null = null;
+vi.mock('@/components/data-entry/DataEntrySaveBar', () => ({
+  default: (props: { onSave: () => Promise<void>; onSaveAll: () => Promise<void> }) => {
+    saveBar = props;
+    return null;
+  },
+}));
 vi.mock('@/components/data-entry/DataEntryHeaderCard', () => ({ default: () => null }));
-vi.mock('@/components/data-entry/StudentCardsList', () => ({ default: () => null }));
+type CardsListProps = {
+  dataEntryStudentSessionStates: Record<string, { activity: string; notes: string; goalData: Record<string, Record<string, unknown>> }>;
+  handleInputChange: (studentId: string, field: 'activity' | 'notes', value: string) => void;
+  handleGoalDataChange: (studentId: string, goalId: string, field: string, updater: Record<string, unknown>) => void;
+};
+let cardsList: CardsListProps | null = null;
+vi.mock('@/components/data-entry/StudentCardsList', () => ({
+  default: (props: CardsListProps) => { cardsList = props; return null; },
+}));
 vi.mock('@/components/data-entry/GoalFocusManager', () => ({ default: () => null }));
 vi.mock('@/components/data-entry/AccessLockDialog', () => ({ default: () => null }));
 vi.mock('@/components/modals/selection-modal', () => ({ default: () => null }));
@@ -70,6 +83,7 @@ beforeEach(() => {
   addSession.mockImplementation(heldSave);
   pendingSaves = [];
   saveBar = null;
+  cardsList = null;
   // Unsaved work for two students, from earlier today.
   localStorage.setItem(DRAFT_KEY, JSON.stringify({
     savedAt: new Date().toISOString(), sessionDate: new Date().toISOString(), sessionTime: '09:00', sessionEndTime: '09:30',
@@ -81,8 +95,12 @@ beforeEach(() => {
     },
   }));
 });
-afterEach(() => {
+afterEach(async () => {
   if (root) leave();
+  while (pendingSaves.length > 0) {
+    pendingSaves.shift()!(true);
+    await settle();
+  }
 });
 
 /** Opens Data Entry, starts Save All and leaves the page before any save has landed. Save All's promise comes back
@@ -169,5 +187,117 @@ describe('leaving Data Entry while Save All is still saving', () => {
     await act(async () => { await saveBar!.onSaveAll(); });
     expect(addSession).toHaveBeenCalledTimes(3);
     expect(addSession.mock.calls[2][0].studentId).toBe('ben');
+  });
+
+  it('(#6) a new save on a reopened screen does not replace an earlier in-flight save, so if the old save fails it is restored', async () => {
+    // Visit 1 starts saving Ava ("Cards", 3 correct), then leaves while the save is still pending.
+    open();
+    let save1!: Promise<void>;
+    await act(async () => { save1 = saveBar!.onSave(); await Promise.resolve(); });
+    expect(addSession).toHaveBeenCalledTimes(1);
+    leave();
+
+    // Visit 2 reopens while save1 is still running: Ava's card is blank, teacher enters new work ("Blocks", 7 correct) and saves.
+    open();
+    expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('');
+    act(() => {
+      cardsList!.handleInputChange('ava', 'activity', 'Blocks');
+      cardsList!.handleGoalDataChange('ava', 'g1', 'correct', { correct: 7, incorrect: 0, approximate: 0, recorded: true });
+    });
+    let save2!: Promise<void>;
+    await act(async () => { save2 = saveBar!.onSave(); await Promise.resolve(); });
+    expect(addSession).toHaveBeenCalledTimes(2);
+
+    // Now the earlier save (save1) FAILS and the newer save (save2) SUCCEEDS.
+    const resolveSave1 = pendingSaves.shift()!;
+    const resolveSave2 = pendingSaves.shift()!;
+    await act(async () => { resolveSave1(false); await save1; });
+    await settle();
+    await act(async () => { resolveSave2(true); await save2; });
+    await settle();
+
+    // Save 1's failed session ("Cards", 3 correct) must be restored onto Ava's card and kept in the draft.
+    expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('Cards');
+    expect(cardsList!.dataEntryStudentSessionStates.ava.goalData.g1.correct).toBe(3);
+    expect(storedDraft().students.ava.activity).toBe('Cards');
+    expect(storedDraft().students.ava.goalData.g1.correct).toBe(3);
+  });
+
+  it('(#7) work typed on a card while a save is pending is kept in the draft if the page is left', async () => {
+    open();
+    let save1!: Promise<void>;
+    await act(async () => { save1 = saveBar!.onSave(); await Promise.resolve(); });
+    expect(addSession).toHaveBeenCalledTimes(1);
+
+    // Teacher types new work for Ava while save1 is still running, then leaves the page.
+    act(() => {
+      cardsList!.handleInputChange('ava', 'activity', 'Reading');
+      cardsList!.handleGoalDataChange('ava', 'g1', 'correct', { correct: 5, incorrect: 0, approximate: 0, recorded: true });
+    });
+    leave();
+
+    // Draft must hold the card's current contents ("Reading"), not the pending snapshot ("Cards").
+    expect(storedDraft().students.ava.activity).toBe('Reading');
+    expect(storedDraft().students.ava.goalData.g1.correct).toBe(5);
+
+    // When save1 succeeds while away, the newer work ("Reading") must remain in the draft and reopen on the card.
+    await act(async () => { pendingSaves.shift()!(true); await save1; });
+    await settle();
+    expect(storedDraft().students.ava.activity).toBe('Reading');
+    expect(storedDraft().students.ava.goalData.g1.correct).toBe(5);
+
+    open();
+    expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('Reading');
+    expect(cardsList!.dataEntryStudentSessionStates.ava.goalData.g1.correct).toBe(5);
+  });
+
+  it('(#11) a save that ends between render and effect subscription does not stay stuck saving or lose a failed save', async () => {
+    const { flushSync } = await import('react-dom');
+    // Part A: save succeeds between render and effect.
+    open();
+    let save1!: Promise<void>;
+    await act(async () => { save1 = saveBar!.onSave(); await Promise.resolve(); });
+    leave();
+
+    // Render synchronously (so savingAtOpen/render runs, but passive useEffect has not subscribed yet),
+    // resolve save1 completely in between, then flush effects.
+    root = createRoot(document.createElement('div'));
+    await act(async () => {
+      flushSync(() => root!.render(<DataEntryContent />));
+      pendingSaves.shift()!(true);
+      await save1;
+    });
+    await settle();
+
+    // Ava must NOT be stuck in "saving" (still kept in the draft as pending).
+    expect(storedDraft().students.ava).toBeUndefined();
+    leave();
+
+    // Part B: save fails between render and effect.
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      savedAt: new Date().toISOString(), sessionDate: new Date().toISOString(), sessionTime: '09:00', sessionEndTime: '09:30',
+      selectedStudentIds: ['ava'], focusedStudentSlotIndex: 0, focusedGoalIndexByStudentId: {},
+      isStudentAccessLocked: false, isHeaderCardCollapsed: false,
+      students: {
+        ava: { activity: 'Cards', notes: '', goalData: { g1: { correct: 3, incorrect: 1, approximate: 0, recorded: true } } },
+      },
+    }));
+    open();
+    let save2!: Promise<void>;
+    await act(async () => { save2 = saveBar!.onSave(); await Promise.resolve(); });
+    leave();
+
+    root = createRoot(document.createElement('div'));
+    await act(async () => {
+      flushSync(() => root!.render(<DataEntryContent />));
+      pendingSaves.shift()!(false);
+      await save2;
+    });
+    await settle();
+
+    // The failed save must be restored onto Ava's card and kept in the draft.
+    expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('Cards');
+    expect(cardsList!.dataEntryStudentSessionStates.ava.goalData.g1.correct).toBe(3);
+    expect(storedDraft().students.ava.activity).toBe('Cards');
   });
 });
