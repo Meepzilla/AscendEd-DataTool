@@ -347,3 +347,66 @@ it("an open tab still opens the plain-text rows another tab's interrupted turn-o
   expect(tabB.store.getQuarantinedLists()).toEqual([]);
   expect(JSON.parse(tabB.store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(['Ava', 'Ben']);
 }, 60000);
+
+it("sealIfComplete runs under the rows lock and does not re-write passcode settings after another tab turns protection off", async () => {
+  const baseLocks = sharedLocks();
+  const held = new Set<string>();
+  let onContended: (() => void) | undefined;
+  vi.stubGlobal('navigator', {
+    locks: {
+      request(name: string, callback: () => Promise<unknown>) {
+        if (held.has(name)) onContended?.();
+        return baseLocks.request(name, async () => {
+          held.add(name);
+          try {
+            return await callback();
+          } finally {
+            held.delete(name);
+          }
+        });
+      },
+    },
+  });
+
+  await store.enablePasscode('passcode1');
+  const tabA = await otherTab();
+  expect(await tabA.store.unlock('passcode1')).toBe(true);
+  await tabA.dataStore.hydrateLists(keys);
+  // Leave the config unsealed so another tab's unlock runs sealIfComplete.
+  await tabA.store.unsealForTests();
+  expect(checkForm()).toBe('enc1:');
+
+  const tabB = await otherTab();
+  let disableA: Promise<unknown> | undefined;
+  const origEncrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+  const encryptSpy = vi.spyOn(crypto.subtle, 'encrypt').mockImplementation(async (algorithm, cryptoKey, data) => {
+    const ad = (algorithm as AesGcmParams).additionalData;
+    const context = ad ? new TextDecoder().decode(ad as BufferSource) : '';
+    if (context === 'ascended/check' && !disableA) {
+      const contended = new Promise<void>(resolve => { onContended = resolve; });
+      disableA = tabA.store.disablePasscode('passcode1');
+      // If sealIfComplete does not hold ROWS_LOCK, disableA runs to completion right here before sealIfComplete writes.
+      // If sealIfComplete DOES hold ROWS_LOCK, disableA blocks waiting for ROWS_LOCK and contended resolves.
+      await Promise.race([disableA, contended]);
+    }
+    return origEncrypt(algorithm, cryptoKey, data);
+  });
+
+  try {
+    expect(await tabB.store.unlock('passcode1')).toBe(true);
+    expect(disableA).toBeDefined();
+    await disableA;
+  } finally {
+    encryptSpy.mockRestore();
+  }
+
+  // Protection must stay off and every row must be readable plaintext (not sealed config over plaintext rows).
+  expect(storage.getItem(CONFIG_KEY)).toBeNull();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  expect([...(await allRows()).students, ...(await allRows()).sessions].every(r => !r.v.startsWith('enc'))).toBe(true);
+  await reopen();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  const results = await dataStore.hydrateLists(keys);
+  expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
+  expect(JSON.parse(store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(['Ava', 'Ben']);
+}, 60000);

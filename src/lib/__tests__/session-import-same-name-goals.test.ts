@@ -98,4 +98,43 @@ describe('importing sessions with two goals of the same name', () => {
     expect(plan.students[0].goals).toHaveLength(2);
     expect(goalOf(plan, '2026-08-02', 5)).toBe(goalOf(plan, '2026-08-01', 1));
   });
+
+  it('several file Goal IDs with the same name cannot claim the same device goal across sessions (including skipped sessions)', () => {
+    // Device has one goal "Articulation" (id d1); file has two distinct Goal IDs (gA, gB) in separate sessions.
+    const twoSessions = [
+      { ...imported([{ goalId: 'gA', goalName: 'Articulation', correct: 5 }], 's1'), date: '2026-08-01' },
+      { ...imported([{ goalId: 'gB', goalName: 'Articulation', correct: 1 }], 's2'), date: '2026-08-02' },
+    ];
+    const plan = planSessionImport([student([{ id: 'd1', name: 'Articulation' }])], [], twoSessions, 'u');
+    expect(goalOf(plan, '2026-08-01', 5)).toBe('d1');
+    expect(goalOf(plan, '2026-08-02', 1)).not.toBe('d1');
+    expect(plan.addedGoalCount).toBe(1);
+    expect(plan.students[0].goals).toHaveLength(2);
+
+    // Same when the first session is already on the device (skipped as duplicate): gA still claims d1 so gB doesn't take it.
+    const first = planSessionImport([student([{ id: 'd1', name: 'Articulation' }])], [], [twoSessions[0]], 'u');
+    const second = planSessionImport(first.students, first.sessions, twoSessions, 'u');
+    expect(second.duplicateCount).toBe(1);
+    expect(second.newCount).toBe(1);
+    expect(goalOf(second, '2026-08-02', 1)).not.toBe('d1');
+    expect(second.addedGoalCount).toBe(1);
+
+    // With two device goals (d1, d2), gA keeps d1 and gB keeps d2 consistently across sessions.
+    const fourSessions = [
+      ...twoSessions,
+      { ...imported([{ goalId: 'gB', goalName: 'Articulation', correct: 2 }], 's3'), date: '2026-08-03' },
+      { ...imported([{ goalId: 'gA', goalName: 'Articulation', correct: 6 }], 's4'), date: '2026-08-04' },
+    ];
+    const paired = planSessionImport(
+      [student([{ id: 'd1', name: 'Articulation' }, { id: 'd2', name: 'Articulation' }])],
+      [],
+      fourSessions,
+      'u',
+    );
+    expect(paired.addedGoalCount).toBe(0);
+    expect(goalOf(paired, '2026-08-01', 5)).toBe('d1');
+    expect(goalOf(paired, '2026-08-02', 1)).toBe('d2');
+    expect(goalOf(paired, '2026-08-03', 2)).toBe('d2');
+    expect(goalOf(paired, '2026-08-04', 6)).toBe('d1');
+  });
 });

@@ -82,4 +82,22 @@ describe('hotkeyChar', () => {
     expect(hotkeyChar({ code: 'Enter', key: 'Enter' })).toBe('ENTER');
     expect(hotkeyChar({ code: 'NumpadEnter', key: 'Enter' })).toBe('ENTER');
   });
+  it('does not fall back to event.code on Mac when Option/Alt is held (Mac French AZERTY Option+A does not trigger Q)', () => {
+    const prevNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
+      configurable: true,
+    });
+    try {
+      // Mac French AZERTY Option+A: physical KeyQ, event.key is 'æ' — must return no hotkey, not 'Q' (remove student).
+      expect(hotkeyChar({ code: 'KeyQ', key: 'æ', altKey: true })).toBe('');
+      // Mac US Option+A: physical KeyA, event.key is 'å' — no fallback to event.code either.
+      expect(hotkeyChar({ code: 'KeyA', key: 'å', altKey: true })).toBe('');
+      expect(hotkeyChar({ code: 'Digit2', key: '™', altKey: true })).toBe('');
+      // Enter with Option still reads as Enter.
+      expect(hotkeyChar({ code: 'Enter', key: 'Enter', altKey: true })).toBe('ENTER');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { value: prevNavigator, configurable: true });
+    }
+  });
 });

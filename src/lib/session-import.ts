@@ -216,8 +216,11 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
     for (const g of s.goals || []) if (g.goalId) set.add(g.goalId);
     fileGoalIds.set(student, set);
   }
-  // The file Goal ID a goal added by this import stands for (its own id can differ when that id was taken).
-  const addedFor = new Map<Goal, string>();
+  // The file Goal ID a goal (existing on this device or added by this import) has been claimed for, plus each
+  // student's fileGoalId -> resolved goal across the whole import (including skipped duplicate sessions), so two
+  // different file Goal IDs with the same name never claim the same device goal in different sessions.
+  const claimedBy = new Map<Goal, string>();
+  const resolvedByFileId = new Map<Student, Map<string, Goal>>();
   for (const { sourceSessionId, ...s } of toImport) {
     const student = findStudent(s as ImportedSession);
     if (!student) { unmatchedCount++; continue; }
@@ -228,17 +231,24 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
     const headers: Goal[] = [];
     // Each goal on the device (or waiting to be added) is matched at most once per session: two goals with the
     // same name in one session are different goals, and filing both under the first would mix their data.
-    // Matches by id are made first, so a goal whose id matches isn't taken by an earlier goal's name.
+    // Matches by id (or previously resolved file Goal ID) are made first, so a goal isn't taken by an earlier goal's name.
     const sessionGoals = s.goals || [];
     const used = new Set<Goal>();
+    let resolved = resolvedByFileId.get(student);
+    if (!resolved) { resolved = new Map<string, Goal>(); resolvedByFileId.set(student, resolved); }
     const byId = sessionGoals.map(g => {
-      const match = g.goalId ? student.goals.find(sg => sg.id === g.goalId && !used.has(sg)) : undefined;
+      if (!g.goalId) return undefined;
+      const prev = resolved.get(g.goalId);
+      const match = (prev && !used.has(prev) ? prev : undefined)
+        ?? student.goals.find(sg => sg.id === g.goalId && !used.has(sg));
       if (match) used.add(match);
       return match;
     });
     const fileIds = fileGoalIds.get(student) ?? new Set<string>();
     const isOtherFileGoal = (sg: Goal, goalId: string) => {
-      const fileId = addedFor.get(sg) ?? sg.id;
+      const claimed = claimedBy.get(sg);
+      if (goalId && claimed && claimed !== goalId) return true;
+      const fileId = claimed ?? sg.id;
       return !!goalId && fileId !== goalId && fileIds.has(fileId);
     };
     const goals: SessionGoalData[] = sessionGoals.map((g, index) => {
@@ -266,9 +276,12 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
             smartGoal: '',
           };
           pendingGoals.set(key, goal);
-          if (goalFields.goalId) addedFor.set(goal, goalFields.goalId);
         }
-        needed.push(goal);
+      }
+      if (!student.goals.includes(goal)) needed.push(goal);
+      if (goalFields.goalId) {
+        resolved.set(goalFields.goalId, goal);
+        if (!claimedBy.has(goal)) claimedBy.set(goal, goalFields.goalId);
       }
       used.add(goal);
       headers.push(dataCaptureType && dataCaptureType !== goal.dataCaptureType ? { ...goal, dataCaptureType } : { ...goal });

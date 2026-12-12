@@ -1778,20 +1778,31 @@ async function sealIfComplete(dek: CryptoKey, rowsBound: boolean): Promise<void>
   }
   if (!rowsBound || legacyKeys.size || legacyStores.size) return;
   try {
-    if (sensitiveKeysInStorage().some(storageKey => isUnboundValue(localStorage.getItem(storageKey) ?? ''))) return;
-    if (idb.isIndexedDbSupported()) {
-      for (const store of Object.values(idb.LIST_STORES)) {
-        if ((await idb.getAllRecords(store)).some(row => isUnboundValue(row.v))) return;
+    await withRowsLock(async () => {
+      const config = readConfig();
+      if (!config || config.v !== 2 || key !== dek) return;
+      if (config.check.startsWith(BOUND_PREFIX)) {
+        sealedThisSession = true;
+        return;
       }
-    }
-    const config = readConfig();
-    if (!config || config.v !== 2 || key !== dek) return;
-    const sealedConfig: PasscodeConfigV2 = { ...config, check: await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT) };
-    // Through rewriteAll, which every other change to the stored settings at unlock uses too.
-    rewriteAll([], JSON.stringify(sealedConfig));
-    sealedThisSession = true;
-    legacyStores.clear();
-    try { localStorage.setItem(DEK_IDB_FLAG_KEY, '1'); } catch { /* the flag is a hint */ }
+      if (!(await keyStillCurrent())) return;
+      if (sensitiveKeysInStorage().some(storageKey => isUnboundValue(localStorage.getItem(storageKey) ?? ''))) return;
+      if (idb.isIndexedDbSupported()) {
+        for (const store of Object.values(idb.LIST_STORES)) {
+          if ((await idb.getAllRecords(store)).some(row => isUnboundValue(row.v))) return;
+        }
+      }
+      const latestConfig = readConfig();
+      if (!latestConfig || latestConfig.v !== 2 || key !== dek) return;
+      const sealedConfig: PasscodeConfigV2 = { ...latestConfig, check: await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT) };
+      const finalConfig = readConfig();
+      if (!finalConfig || finalConfig.v !== 2 || key !== dek) return;
+      // Through rewriteAll, which every other change to the stored settings at unlock uses too.
+      rewriteAll([], JSON.stringify(sealedConfig));
+      sealedThisSession = true;
+      legacyStores.clear();
+      try { localStorage.setItem(DEK_IDB_FLAG_KEY, '1'); } catch { /* the flag is a hint */ }
+    });
   } catch {
     /* not sealed this time: tried again on the next unlock */
   }

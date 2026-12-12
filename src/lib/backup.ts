@@ -660,7 +660,8 @@ export interface RestoreSummary {
 }
 
 function settingLabel(name: string): string {
-  return `the ${name === 'abcLists' ? 'ABC lists' : name === 'commFunctions' ? 'communication functions' : name === 'studentGroups' ? 'student groups' : name === 'customGoalTypes' ? 'custom goal types' : name === 'settings' ? 'all' : name} settings`;
+  if (name === 'settings') return 'all the settings';
+  return `the ${name === 'abcLists' ? 'ABC lists' : name === 'commFunctions' ? 'communication functions' : name === 'studentGroups' ? 'student groups' : name === 'customGoalTypes' ? 'custom goal types' : name} settings`;
 }
 
 /** What a backup's parsing left out, in words (empty when nothing was). */
