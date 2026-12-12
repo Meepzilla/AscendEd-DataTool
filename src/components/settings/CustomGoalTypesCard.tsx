@@ -133,29 +133,38 @@ export default function CustomGoalTypesCard() {
     let failed = 0;
     try {
       // Each change is worked out from the goal or template as it is stored when it is written (another change may
-      // have landed since this list was shown), and one that is already up to date is left as it is.
+      // have landed since this list was shown). One that is already up to date (another tab updated it) is left as
+      // it is: the updater returns null, nothing is written, and it isn't counted.
       for (const student of students) {
         for (const goal of student.goals || []) {
           if (!isOutdatedFor(goal, ct)) continue;
+          let changed = false;
           const saved = await updateStudentGoal(
             student.id,
             goal.id,
-            current => (isOutdatedFor(current, ct) ? customGoalTypeUpdateFields(current, ct) : {}),
+            current => {
+              changed = isOutdatedFor(current, ct);
+              return changed ? customGoalTypeUpdateFields(current, ct) : null;
+            },
             { quiet: true },
           );
-          if (saved) updatedGoals++;
-          else failed++;
+          if (!saved) failed++;
+          else if (changed) updatedGoals++;
         }
       }
       for (const template of goalTemplates) {
         if (!isOutdatedFor(template, ct)) continue;
+        let changed = false;
         const saved = await updateGoalTemplate(
           template.id,
-          current => (isOutdatedFor(current, ct) ? customGoalTypeUpdateFields(current, ct) : {}),
+          current => {
+            changed = isOutdatedFor(current, ct);
+            return changed ? customGoalTypeUpdateFields(current, ct) : null;
+          },
           { quiet: true },
         );
-        if (saved) updatedTemplates++;
-        else failed++;
+        if (!saved) failed++;
+        else if (changed) updatedTemplates++;
       }
     } finally {
       setIsUpdating(false);
@@ -399,7 +408,7 @@ export default function CustomGoalTypesCard() {
                   The latest version of “{pendingUpdate.ct.name}” measures differently (its kind, scale or direction changed).
                   Updating {pendingUpdate.changedCount === 1 ? '1 goal or template' : `${pendingUpdate.changedCount} goals and templates`} means
                   their past sessions are read the new way, so past results can change or no longer show in charts and reports.
-                  Each takes the type&apos;s direction, and a target or baseline that doesn&apos;t fit the new scale is changed or cleared.
+                  Each takes the type&apos;s direction. A target or baseline that still fits the new scale is kept; one that doesn&apos;t is changed (a target takes the type&apos;s default target or the nearest end of the scale) or cleared.
                 </>
               )}
             </AlertDialogDescription>
