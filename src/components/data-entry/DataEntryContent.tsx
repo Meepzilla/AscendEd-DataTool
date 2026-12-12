@@ -8,7 +8,7 @@ import { SessionDateProvider } from '@/components/forms/session-date-context';
 import {
   beginDraftEntrySave, draftEntriesSaving, draftEntryOf, endDraftEntrySave, getEndedDraftSave,
   getInFlightDraftSaves, hasUnsavedEntry, loadDataEntryDraft, sameEnteredWork, saveDataEntryDraft,
-  subscribeDraftEntrySaves, subscribeInFlightDraftSaves, type DataEntryDraft, type EndedDraftSave,
+  subscribeDraftEntrySaves, subscribeInFlightDraftSaves, subscribeOtherTabDraftSaves, type DataEntryDraft, type EndedDraftSave,
 } from '@/lib/data-entry-draft';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -215,6 +215,16 @@ export default function DataEntryContent() {
     }
     return unsubscribe;
   }, [uid, saveOwner, toast, watchedAtOpen]);
+
+  // If another open tab saves the exact same work currently sitting on a card, clear that card so it isn't saved twice.
+  useEffect(() => subscribeOtherTabDraftSaves(({ uid: savedFor, studentId, workMatches }) => {
+    if (savedFor !== uid) return;
+    setStudentSessionStates(prev => {
+      const current = prev[studentId];
+      if (!current || !workMatches(current)) return prev;
+      return { ...prev, [studentId]: blankStudentState(current) };
+    });
+  }), [uid]);
 
   // The draft as it stands now, for the autosave below and for retrying a failed save by hand.
   const buildDraft = useCallback((): DataEntryDraft => {

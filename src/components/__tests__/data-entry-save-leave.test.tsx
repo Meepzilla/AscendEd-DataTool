@@ -300,4 +300,40 @@ describe('leaving Data Entry while Save All is still saving', () => {
     expect(cardsList!.dataEntryStudentSessionStates.ava.goalData.g1.correct).toBe(3);
     expect(storedDraft().students.ava.activity).toBe('Cards');
   });
+
+  it('clears a matching card when another tab saves the same entry, so two tabs do not save it twice', async () => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    // Tab B opens Data Entry with Ava's unsaved work ("Cards", 3 correct).
+    open();
+    expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('Cards');
+
+    // Simulate Tab A saving Ava's exact same entry and posting on the cross-tab channel.
+    const { DRAFT_SAVED_CHANNEL, workFingerprint } = await import('@/lib/data-entry-draft');
+    const tabAChannel = new BroadcastChannel(DRAFT_SAVED_CHANNEL);
+    try {
+      await act(async () => {
+        tabAChannel.postMessage({
+          sender: 'other-tab',
+          uid: 'u1',
+          studentId: 'ava',
+          fingerprint: workFingerprint({
+            activity: 'Cards',
+            notes: '',
+            goalData: { g1: { correct: 3, incorrect: 1, approximate: 0, recorded: true } },
+          }),
+        });
+        await new Promise(r => setTimeout(r, 20));
+      });
+    } finally {
+      tabAChannel.close();
+    }
+
+    // Tab B's card for Ava should be cleared, so clicking Save in Tab B does NOT create a duplicate session.
+    expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('');
+    await act(async () => { await saveBar!.onSave(); });
+    expect(addSession).toHaveBeenCalledTimes(0);
+
+    // Ben's card (not saved by Tab A) is untouched.
+    expect(cardsList!.dataEntryStudentSessionStates.ben.activity).toBe('Game');
+  });
 });

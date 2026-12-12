@@ -199,8 +199,8 @@ function restoreFailedDraftEntry(uid: string | undefined, studentId: string, fai
 
 /**
  * Ends a save begun with beginDraftEntrySave: removes it by save id, updates the stored draft (removing its own
- * snapshot on success, or restoring it on failure if the draft holds no newer unsaved work), and notifies every
- * Data Entry screen listening.
+ * snapshot on success, or restoring it on failure if the draft holds no newer unsaved work), notifies other open tabs
+ * on success so they clear matching cards instead of saving twice, and notifies every Data Entry screen listening.
  */
 export function endDraftEntrySave(saveId: number, saved: boolean): void {
   const entry = savesInFlight.get(saveId);
@@ -212,8 +212,12 @@ export function endDraftEntrySave(saveId: number, saved: boolean): void {
     const oldest = endedSaves.keys().next().value;
     if (oldest !== undefined) endedSaves.delete(oldest);
   }
-  if (saved) forgetSavedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
-  else restoreFailedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
+  if (saved) {
+    forgetSavedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
+    postDraftEntrySaved(entry.uid, entry.studentId, entry.snapshot);
+  } else {
+    restoreFailedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
+  }
   emitRegistryChange();
   for (const listener of [...saveListeners]) listener(ended);
 }
@@ -222,6 +226,66 @@ export function endDraftEntrySave(saveId: number, saved: boolean): void {
 export function subscribeDraftEntrySaves(listener: SaveListener): () => void {
   saveListeners.add(listener);
   return () => { saveListeners.delete(listener); };
+}
+
+/** BroadcastChannel name posted when a tab finishes saving a student's Data Entry session. */
+export const DRAFT_SAVED_CHANNEL = 'ascended-data-entry-saved';
+const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID()
+  : Math.random().toString(36).slice(2);
+
+/** Synchronous 64-bit fingerprint + length of entered work (so cross-tab notices carry no student notes or data). */
+export function workFingerprint(entry: DraftEntry): string {
+  const s = enteredWork(entry);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+  }
+  return `${s.length}:${(h1 >>> 0).toString(16)}:${(h2 >>> 0).toString(16)}`;
+}
+
+function postDraftEntrySaved(uid: string | undefined, studentId: string, snapshot: DraftEntry): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const channel = new BroadcastChannel(DRAFT_SAVED_CHANNEL);
+    channel.postMessage({ sender: TAB_ID, uid, studentId, fingerprint: workFingerprint(snapshot) });
+    channel.close();
+  } catch {
+    /* BroadcastChannel unavailable */
+  }
+}
+
+/**
+ * Listens for sessions saved in another open tab so Data Entry can clear a card holding the exact same entered work
+ * (preventing the same session from being saved twice across tabs).
+ */
+export function subscribeOtherTabDraftSaves(
+  listener: (event: { uid: string | undefined; studentId: string; workMatches: (entry: DraftEntry) => boolean }) => void,
+): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => {};
+  try {
+    const channel = new BroadcastChannel(DRAFT_SAVED_CHANNEL);
+    const onMessage = (event: MessageEvent) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object' || msg.sender === TAB_ID) return;
+      if (typeof msg.studentId !== 'string' || typeof msg.fingerprint !== 'string') return;
+      listener({
+        uid: typeof msg.uid === 'string' ? msg.uid : undefined,
+        studentId: msg.studentId,
+        workMatches: (entry: DraftEntry) => workFingerprint(entry) === msg.fingerprint,
+      });
+    };
+    channel.addEventListener('message', onMessage);
+    return () => {
+      channel.removeEventListener('message', onMessage);
+      channel.close();
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 /**
