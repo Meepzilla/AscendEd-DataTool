@@ -12,7 +12,7 @@ import {
   BEHAVIOR_GOAL_TYPES, commFunctionsFor, captureTypeOf, countsCommEmerging, measuresCommUses, toolTypeOf, goalDirection, summarizeAbc, scoreStory, averageStoryPart, STORY_PARTS, STORY_LINKING_WORDS, linkingWordField,
   type AbcIncident,
 } from '@/lib/goal-constants';
-import { goalMeasureInfo, goalResponses, goalNotes, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
+import { goalMeasureInfo, goalResponses, goalNotes, isLatencyGoal, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
 import { formatDate, formatGoalTarget, goalTypeLabel } from '@/lib/helpers';
 import { aimStartDate, collectRecordedGoalSessions, groupGoalPoints, vocabularyTotalBefore, type RecordedGoalSession } from '@/lib/report-chart-views';
 import { goalCardId, readGoalChartView, type GoalChartView, type TimeGrouping } from '@/lib/report-filters';
@@ -147,7 +147,7 @@ const tallyRows = (entries: [string, number][]) => entries.filter(([, n]) => n >
 const COUNT_SERIES = [{ key: 'count', label: 'Count', color: 'hsl(var(--chart-1))' }];
 
 /** The breakdowns that fit the goal type, over the sessions in the date range. */
-const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[] }> = ({ goal, recorded }) => {
+const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[]; history?: SessionData[] }> = ({ goal, recorded, history }) => {
   const type = captureTypeOf(goal);
   const panels: React.ReactNode[] = [];
   const data = recorded.map(r => r.data);
@@ -206,10 +206,10 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[] }> = ({ goal, 
     panels.push(<LanguageSampleCharts key="language-sample" goal={goal} recorded={recorded} />);
   }
   if (type === 'ITEM_MASTERY') {
-    panels.push(<ItemMasteryCharts key="item-mastery" goal={goal} recorded={recorded} />);
+    panels.push(<ItemMasteryCharts key="item-mastery" goal={goal} recorded={recorded} studentHistory={history} />);
   }
   if (type === 'VOCABULARY_GROWTH') {
-    panels.push(<VocabularyGrowthCharts key="vocab-growth" goal={goal} recorded={recorded} />);
+    panels.push(<VocabularyGrowthCharts key="vocab-growth" goal={goal} recorded={recorded} studentHistory={history} />);
   }
   const ct = type === 'CUSTOM' ? goal.customType : undefined;
   if (ct?.kind === 'utterances') {
@@ -333,7 +333,7 @@ const GoalChartCard: React.FC<{
   const hasCommUsesChart = isCommFunctions && points.length > 0;
   // Shown once any session in view has an Unknown use, so the chart is there whenever there is something to see.
   const hasCommUnknownChart = hasCommUsesChart && points.some(p => (p.unknownSpontaneous ?? 0) + (p.unknownEmerging ?? 0) + (p.unknownPrompted ?? 0) > 0);
-  const isLatency = toolTypeOf(type) === 'BEHAVIOR_LATENCY';
+  const isLatency = isLatencyGoal(goal);
   const allSessions = isLatency ? behaviorRecorded : recorded;
   const latestUnanswered = isLatency && allSessions.length > 0 && Number.isNaN(allSessions[allSessions.length - 1].value);
   const values = recorded.map(r => r.value);
@@ -530,7 +530,7 @@ const GoalChartCard: React.FC<{
                     <YAxis domain={[info.min ?? 0, yMax]} unit={info.unit === '%' ? '%' : undefined} tickLine={false} axisLine={false} tickMargin={8}
                       ticks={isGas ? [...GAS_LEVELS] : (info.max !== undefined && info.max <= 10 ? Array.from({ length: info.max + 1 }, (_, i) => i) : undefined)}
                       tickFormatter={isGas ? gasTick : undefined}
-                      allowDecimals={grouping !== 'session' || toolTypeOf(type) === 'BEHAVIOR_DURATION' || toolTypeOf(type) === 'BEHAVIOR_LATENCY' || type === 'LANGUAGE_SAMPLE'} />
+                      allowDecimals={grouping !== 'session' || toolTypeOf(type) === 'BEHAVIOR_DURATION' || isLatency || type === 'LANGUAGE_SAMPLE'} />
                     {isGas ? (
                       <ChartTooltip
                         content={({ active, payload }: any) => {
@@ -674,7 +674,7 @@ const GoalChartCard: React.FC<{
             )}
           </div>
         )}
-        {recorded.length > 0 && <GoalBreakdowns goal={goal} recorded={recorded} />}
+        {recorded.length > 0 && <GoalBreakdowns goal={goal} recorded={recorded} history={history} />}
         {behaviorRecorded.length > 0 && BEHAVIOR_GOAL_TYPES.includes(toolTypeOf(type)) && <BehaviorTimeCharts type={type} recorded={behaviorRecorded} />}
         {activeView !== 'table' && notes.length > 0 && (
           <div>

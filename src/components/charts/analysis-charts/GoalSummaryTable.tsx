@@ -32,13 +32,17 @@ interface Props {
   history?: SessionData[];
 }
 
-/** Normalizes a goal's numeric average, latest value, and target onto a 0..100 visual bar scale. */
-function goalVisualScale(g: GoalProgress) {
+/**
+ * Normalizes a goal's numeric average, latest value, and target onto a 0..100 visual bar scale. A vocabulary
+ * growth goal's values are a running total, so it has no average bar (as in the table and narrative): just the latest.
+ */
+export function goalVisualScale(g: GoalProgress) {
   const info = goalMeasureInfo(g.goal);
   const isGas = captureTypeOf(g.goal) === 'GOAL_ATTAINMENT_SCALE';
   const min = isGas ? -2 : (info.min ?? 0);
   const values = g.points.map(p => p.value);
-  const avgNum = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const runningTotal = captureTypeOf(g.goal) === 'VOCABULARY_GROWTH';
+  const avgNum = values.length && !runningTotal ? values.reduce((a, b) => a + b, 0) / values.length : null;
   const latestNum = values.length ? values[values.length - 1] : null;
   const maxCandidate = Math.max(
     info.max ?? 0,
@@ -61,7 +65,7 @@ function goalVisualScale(g: GoalProgress) {
     : null;
   const isDecrease = goalDirection(g.goal) === 'decrease';
 
-  return { avgBarPct, latestBarPct, targetMarkerPct, metSharePct, isDecrease };
+  return { hasData: values.length > 0, avgBarPct, latestBarPct, targetMarkerPct, metSharePct, isDecrease };
 }
 
 export default function GoalSummaryTable({ student, goals, sessions, history }: Props) {
@@ -146,7 +150,7 @@ export default function GoalSummaryTable({ student, goals, sessions, history }: 
             </div>
             <div className="divide-y divide-border">
               {rows.map(g => {
-                const { avgBarPct, latestBarPct, targetMarkerPct, metSharePct, isDecrease } = goalVisualScale(g);
+                const { hasData, avgBarPct, latestBarPct, targetMarkerPct, metSharePct, isDecrease } = goalVisualScale(g);
                 return (
                   <div key={g.goal.id} className="py-3 first:pt-1 last:pb-1 space-y-2">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -167,16 +171,18 @@ export default function GoalSummaryTable({ student, goals, sessions, history }: 
                       </div>
                     </div>
 
-                    {avgBarPct === null ? (
+                    {!hasData ? (
                       <p className="text-xs text-muted-foreground">No sessions recorded for this goal in the selected dates.</p>
                     ) : (
                       <div className="space-y-1.5">
                         <div className="relative h-5 w-full rounded-md bg-muted">
-                          <div
-                            className="h-full rounded-md bg-primary/80 transition-all"
-                            style={{ width: `${Math.max(avgBarPct, 2)}%` }}
-                            title={`Average: ${g.average ?? '—'}`}
-                          />
+                          {avgBarPct !== null && (
+                            <div
+                              className="h-full rounded-md bg-primary/80 transition-all"
+                              style={{ width: `${Math.max(avgBarPct, 2)}%` }}
+                              title={`Average: ${g.average ?? '—'}`}
+                            />
+                          )}
                           {targetMarkerPct !== null && (
                             <div
                               className="absolute -top-1 -bottom-1 w-0.5 bg-[hsl(var(--chart-5))]"

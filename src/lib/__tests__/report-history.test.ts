@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildNarrative, buildProgressReport } from '../report-narrative';
-import { aimStartDate, collectRecordedGoalSessions, vocabularyTotalBefore, vocabularyTotals } from '../report-chart-views';
+import {
+  aimStartDate, collectRecordedGoalSessions, itemMasteryThroughPeriod, vocabularyPeriodHistory, vocabularyTotalBefore, vocabularyTotals,
+} from '../report-chart-views';
 import { goalStatExplanations } from '../report-formulas';
 import { goal, session } from './helpers';
 import type { Goal, Student } from '../types';
@@ -110,5 +112,71 @@ describe('vocabulary narrative', () => {
     expect(explain.average).toContain('(16 − 10 known before these sessions) ÷ 3 = 2');
     // Without earlier sessions, nothing is taken off.
     expect(vocabularyTotalBefore(verbGoal, collectRecordedGoalSessions(verbGoal, period), period)).toBe(0);
+  });
+});
+
+describe('vocabulary "New vs. repeated" chart across report periods', () => {
+  const vocab: Goal = goal({
+    id: 'g-vocab', name: 'Add new words', type: 'VOCABULARY_GROWTH', dataCaptureType: 'VOCABULARY_GROWTH', wordCategory: 'all',
+  });
+  const words = (date: string, list: string[]) =>
+    session({ date, goals: [{ goalId: 'g-vocab', goalName: 'Add new words', goalType: 'VOCABULARY_GROWTH', data: { words: list.map(word => ({ word, category: 'verb' })) } }] });
+  // Five words known before the period; each period session uses them plus two new ones.
+  const known = ['a1', 'a2', 'a3', 'a4', 'a5'];
+  const earlier = [words('2026-09-01', known)];
+  const period = [
+    words('2026-11-03', [...known.slice(0, 5), 'n1', 'n2']),
+    words('2026-11-10', [...known, 'n3', 'n4']),
+    words('2026-11-17', [...known, 'n5', 'n6']),
+  ];
+  const later = [words('2027-01-05', ['z1', 'z2', 'z3'])];
+  const history = [...earlier, ...period, ...later];
+
+  it('counts words from before the period as repeated, and its total agrees with the main line', () => {
+    const recorded = collectRecordedGoalSessions(vocab, period, false, history);
+    const chart = vocabularyPeriodHistory(vocab, recorded, history);
+    expect(chart.perSession.map(s => s.newCount)).toEqual([2, 2, 2]);
+    expect(chart.perSession.map(s => s.repeatCount)).toEqual([5, 5, 5]);
+    expect(chart.perSession.map(s => s.label)).toEqual(recorded.map(r => r.label));
+    // The caption's total is the main line's latest total; words after the period aren't counted.
+    expect(chart.totalUnique).toBe(11);
+    expect(chart.totalUnique).toBe(recorded[recorded.length - 1].value);
+    expect(chart.wordBank.some(w => w.word === 'z1')).toBe(false);
+  });
+
+  it('counts the period alone without a history', () => {
+    const recorded = collectRecordedGoalSessions(vocab, period);
+    expect(vocabularyPeriodHistory(vocab, recorded).perSession.map(s => s.newCount)).toEqual([7, 2, 2]);
+  });
+});
+
+describe('item mastery across report periods', () => {
+  const items: Goal = goal({ id: 'g-items', name: 'Name pictures', type: 'ITEM_MASTERY', dataCaptureType: 'ITEM_MASTERY', listItems: ['cat', 'dog', 'sun'] });
+  const scored = (date: string, results: Record<string, 'correct' | 'incorrect'>) =>
+    session({ date, goals: [{ goalId: 'g-items', goalName: 'Name pictures', goalType: 'ITEM_MASTERY', data: { items: Object.entries(results).map(([label, result]) => ({ label, result })) } }] });
+  // "cat" mastered in September (3 correct in a row), then correct again in November.
+  const earlier = [scored('2026-09-01', { cat: 'correct' }), scored('2026-09-08', { cat: 'correct' }), scored('2026-09-15', { cat: 'correct' })];
+  // In November "dog" is missed once, then right; "sun" is right both times but not yet 3 in a row.
+  const period = [
+    scored('2026-11-03', { cat: 'correct', dog: 'incorrect', sun: 'correct' }),
+    scored('2026-11-10', { cat: 'correct', dog: 'correct', sun: 'correct' }),
+  ];
+  const history = [...earlier, ...period];
+
+  it('keeps an item mastered before the period mastered in it', () => {
+    const recorded = collectRecordedGoalSessions(items, period, false, history);
+    const result = itemMasteryThroughPeriod(items, recorded, history);
+    expect(result.items.find(h => h.label === 'cat')?.mastered).toBe(true);
+    expect(result.items.find(h => h.label === 'cat')?.results).toEqual([true, true]);
+    expect(result.masteredBySession).toEqual([1, 1]);
+    const text = buildNarrative({ student, goals: [items], sessions: period, history });
+    expect(text).toMatch(/has mastered 1 of 3 items \(correct 3 sessions in a row\): "cat"/);
+  });
+
+  it('lists only items that were missed under "most need practice"', () => {
+    const text = buildNarrative({ student, goals: [items], sessions: period, history });
+    expect(text).toMatch(/Items that most need practice: "dog"\./);
+    expect(text).not.toMatch(/need practice:[^.]*"sun"/);
+    expect(text).not.toMatch(/need practice:[^.]*"cat"/);
   });
 });

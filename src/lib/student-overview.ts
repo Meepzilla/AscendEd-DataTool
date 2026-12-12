@@ -186,6 +186,8 @@ export interface PeriodServiceByType {
   delivered: number;
   /** This type's requirement per its own period (null when the IEP has no line for the type). */
   required: number | null;
+  /** The period `required` is per (null without a line). */
+  per: ServicePer | null;
   /** The requirement added up over the reporting period, using this line's own period math. */
   expected: number | null;
 }
@@ -257,6 +259,7 @@ export function periodService(sessions: SessionData[], iep: StudentIep | undefin
         label: SERVICE_TYPE_LABELS[type],
         delivered: deliveredByType.get(type) ?? 0,
         required: line ? line.minutes : null,
+        per: line ? line.per : null,
         expected: line ? Math.round(line.minutes * periodsFor(line.per)) : null,
       };
     }),

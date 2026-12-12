@@ -3,15 +3,17 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import type { Goal } from '@/lib/types';
+import type { Goal, SessionData } from '@/lib/types';
 import { formatSampleLength, goalSampleUnit, lengthDistribution, sessionSampleUnit, summarizeSample, utteranceLengths } from '@/lib/language-sample';
-import { ITEM_MASTERY_RUN, itemHistory, listItems, masteredOverTime } from '@/lib/item-mastery';
+import { ITEM_MASTERY_RUN, listItems } from '@/lib/item-mastery';
+import { itemMasteryThroughPeriod } from '@/lib/report-chart-views';
 
 // The report charts that fit language sample (MLU) and item mastery goals, under the goal's own measure chart:
 // - language sample: how many utterances there were of each length over the date range, and each session's
 //   sample size with its longest utterance;
 // - item mastery: how many items were mastered as of each session, and a table of every item's results by session
-//   (a text view of the same data, readable by screen readers).
+//   (a text view of the same data, readable by screen readers). Mastery counts the goal's sessions before the
+//   period too, as the aim line does: an item mastered earlier stays mastered.
 
 interface Recorded { data: Record<string, any>; label: string }
 
@@ -82,12 +84,12 @@ export function LanguageSampleCharts({ goal, recorded, showLengths = true, showS
 /** How many session columns the item table shows (the most recent ones). */
 const ITEM_TABLE_SESSIONS = 8;
 
-export function ItemMasteryCharts({ goal, recorded }: { goal: Goal; recorded: Recorded[] }) {
-  const history = itemHistory(recorded.map(r => r.data), listItems(goal));
+export function ItemMasteryCharts({ goal, recorded, studentHistory }: { goal: Goal; recorded: (Recorded & { session: SessionData })[]; studentHistory?: SessionData[] }) {
+  const { items: history, masteredBySession } = itemMasteryThroughPeriod(goal, recorded, studentHistory);
+  if (!history.some(h => h.results.some(r => r !== null))) return null;
   const tried = history.filter(h => h.tries > 0);
-  if (!tried.length) return null;
   const total = Math.max(listItems(goal).length, tried.length);
-  const overTime = masteredOverTime(history, recorded.length).map((mastered, i) => ({ label: recorded[i].label, mastered }));
+  const overTime = masteredBySession.map((mastered, i) => ({ label: recorded[i].label, mastered }));
   const masteredNow = history.filter(h => h.mastered).length;
   const firstColumn = Math.max(0, recorded.length - ITEM_TABLE_SESSIONS);
   const columns = recorded.slice(firstColumn);

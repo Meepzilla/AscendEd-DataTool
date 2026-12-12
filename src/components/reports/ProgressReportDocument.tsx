@@ -66,15 +66,26 @@ export function StatusPill({ status }: { status: ProgressStatus }) {
   );
 }
 
-function ServiceSection({ service }: { service: PeriodService }) {
-  const perWord = service.per === 'year' ? 'school year' : service.per;
+const perWordOf = (per: PeriodService['per']) => (per === 'year' ? 'school year' : per);
+
+/**
+ * The Service Minutes section's rows: the IEP's requirement against what was delivered, then (with more than one
+ * service type) each type's own. When the IEP's lines use different periods (per week and per month, say) there is
+ * no one total, so the header points to the lines by type, which each give their own requirement.
+ */
+export function serviceRows(service: PeriodService): { rows: [string, string][]; byTypeRows: [string, string][] } {
+  const perWord = perWordOf(service.per);
+  const typesWithRequirement = service.byType.filter(line => line.required !== null);
   const rows: [string, string][] = [
-    ['Required by the IEP', service.required ? `${service.required} min per ${perWord}` : 'Not set'],
+    ['Required by the IEP', service.required
+      ? `${service.required} min per ${perWord}`
+      : typesWithRequirement.length > 0 ? 'See by service type' : 'Not set'],
     ['Delivered this period', `${service.delivered} min`],
   ];
-  if (service.required && service.per !== 'year' && service.expected !== null) {
-    rows.push([`Expected for this period (${service.periods} ${service.per}s)`, `${service.expected} min`]);
-    if (service.averagePerPeriod !== null) rows.push([`Average per ${service.per}`, `${service.averagePerPeriod} min`]);
+  if (service.required && service.expected !== null) {
+    // Per school year: the period's share of the year, so the difference is against that share too.
+    rows.push([service.per === 'year' ? 'Expected for this period (its share of the school year)' : `Expected for this period (${service.periods} ${service.per}s)`, `${service.expected} min`]);
+    if (service.per !== 'year' && service.averagePerPeriod !== null) rows.push([`Average per ${service.per}`, `${service.averagePerPeriod} min`]);
     const difference = service.delivered - service.expected;
     rows.push(['Difference', difference >= 0 ? `${difference} min over` : `${-difference} min short`]);
   }
@@ -83,13 +94,18 @@ function ServiceSection({ service }: { service: PeriodService }) {
   }
   const byTypeRows: [string, string][] = service.byType.length > 1
     ? service.byType.flatMap((line): [string, string][] => {
-        const entries: [string, string][] = [[`${line.label} delivered`, `${line.delivered} min`]];
-        if (line.required !== null && line.expected !== null) {
-          entries.push([`${line.label} expected this period`, `${line.expected} min (of ${line.required} min required)`]);
-        }
+        const entries: [string, string][] = [];
+        if (line.required !== null && line.per) entries.push([`${line.label} required`, `${line.required} min per ${perWordOf(line.per)}`]);
+        entries.push([`${line.label} delivered`, `${line.delivered} min`]);
+        if (line.expected !== null) entries.push([`${line.label} expected this period`, `${line.expected} min`]);
         return entries;
       })
     : [];
+  return { rows, byTypeRows };
+}
+
+function ServiceSection({ service }: { service: PeriodService }) {
+  const { rows, byTypeRows } = serviceRows(service);
   return (
     <section className="mt-6 report-avoid-break" aria-labelledby="report-service">
       <h2 id="report-service" className="mb-2 text-sm font-bold uppercase tracking-wide text-[hsl(var(--report-accent))]">Service Minutes</h2>
