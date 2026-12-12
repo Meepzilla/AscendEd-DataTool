@@ -415,10 +415,50 @@ let persistRetryDelays = [...PERSIST_RETRY_DELAYS_MS];
  * unbound form: not sealed), to test upgrading an install that earlier versions set up. Needs the app unlocked.
  */
 export async function unsealForTests() {
+  await unseal();
+}
+
+/**
+ * Takes the seal off (see the header): the check value goes back to the earlier, unbound form, so plain text is
+ * accepted again. Needs the data key, so only someone who unlocked can do it. Turning protection off does this first:
+ * it writes rows as plain text one list at a time, and if it is interrupted part way, the plain-text rows must still
+ * open (as protection is still on) so it can simply be tried again. The next unlock seals the device again.
+ */
+async function unseal() {
   const config = readConfig();
   if (!config || config.v !== 2 || !key) throw new Error('Unlock first');
-  rewriteAll([], JSON.stringify({ ...config, check: await encryptWith(key, CHECK_TEXT) }));
+  if (config.check.startsWith(BOUND_PREFIX)) {
+    rewriteAll([], JSON.stringify({ ...config, check: await encryptWith(key, CHECK_TEXT) }));
+  }
   sealedThisSession = false;
+}
+
+/** The stored check value this session's data key last opened (see assertKeyCurrent). */
+let verifiedCheck: string | null = null;
+
+/**
+ * Whether this session's data key is still the one the stored passcode settings use. Another tab can turn
+ * protection off and on again, which makes a new data key: this tab's key then opens nothing new, and anything it
+ * encrypted would be lost (no stored key could open it). True when there is no key or no settings to compare.
+ */
+export async function keyStillCurrent(): Promise<boolean> {
+  const config = readConfig();
+  if (!key || !config || config.v !== 2 || typeof config.check !== 'string') return true;
+  if (config.check === verifiedCheck) return true;
+  try {
+    if ((await openCheck(key, config.check)) !== CHECK_TEXT) return false;
+  } catch {
+    return false;
+  }
+  verifiedCheck = config.check;
+  return true;
+}
+
+/** Refuses to encrypt anything under a data key the stored settings no longer use (see keyStillCurrent). */
+async function assertKeyCurrent() {
+  if (!(await keyStillCurrent())) {
+    throw new Error('Passcode protection was changed in another tab. Lock the app and unlock it again, then save again.');
+  }
 }
 
 /** Test-only: shorten the wait between persist retries (module reload restores the defaults). */
@@ -664,6 +704,7 @@ async function persistListRecords(storageKey: string): Promise<void> {
   if (!Array.isArray(records)) throw new Error('Cannot save: the stored data is not a list.');
   if (isSensitiveKey(storageKey) && isPasscodeEnabled() && !key) throw new Error('Locked');
   const rowKey = rowKeyFor(storageKey);
+  if (rowKey) await assertKeyCurrent();
   // Rows still under the old passcode key are always rewritten, so the old key can be retired.
   const known = !legacyStores.has(info.store) && knownRows.get(info.store)?.key === rowKey ? knownRows.get(info.store)!.rows : undefined;
   const existing = new Map<string, idb.IdRecord>();
@@ -772,6 +813,7 @@ async function persistOnce(storageKey: string): Promise<void> {
     await persistListRecords(storageKey);
   } else {
     const value = cache.get(storageKey);
+    if (value !== null && value !== undefined) await assertKeyCurrent();
     const stored = value === null || value === undefined ? null : await encryptBound(key!, value, valueContext(storageKey));
     // A damaged value put back as it was stored (restoreItem) is left alone.
     if (undecryptable.has(storageKey)) return;
@@ -1837,6 +1879,9 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
       throw new Error("Passcode protection can't be turned off: some saved data can't be opened with this passcode. Restore a backup in Settings first, then turn protection off.");
     }
   };
+  // Unsealed before any row is made plain text: if this stops part way, the plain-text rows still open (protection is
+  // still on until the settings are removed below), so turning it off can simply be tried again.
+  await unseal();
   // Until no background write is pending, so none lands encrypted after the rows were made plaintext.
   for (let pass = 0; pass < 5; pass++) {
     // A save started just before this (or during the last pass) is waited for, not raced: without the wait the
@@ -1993,7 +2038,11 @@ export async function resetPasscodeWithRecoveryKey(recoveryKey: string, next: st
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const newKek = await deriveKey(next, salt, ITERATIONS);
   const wrappedDek = await wrapDek(dek, newKek);
-  const nextConfig: PasscodeConfigV2 = { ...config, salt: b64(salt), iterations: ITERATIONS, wrappedDek };
+  // Read again: upgradeStoredData may have just sealed the device, and writing back the settings read at the start
+  // would take the seal off again.
+  const latest = readConfig();
+  if (!latest || latest.v !== 2) throw new Error('Passcode protection is off.');
+  const nextConfig: PasscodeConfigV2 = { ...latest, salt: b64(salt), iterations: ITERATIONS, wrappedDek };
   localStorage.setItem(CONFIG_KEY, JSON.stringify(nextConfig));
   legacyKey = newKek;
   return { quarantined: getQuarantinedLists() };
