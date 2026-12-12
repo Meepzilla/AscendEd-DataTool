@@ -97,6 +97,26 @@ export function vocabularyTotals(
   recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
   history?: SessionData[],
 ): number[] {
+  return vocabularyRunningTotals(goal, recorded, history).totals;
+}
+
+/**
+ * The running word total just before the first of `recorded` (0 when nothing came before it), so what the period
+ * added is the latest total minus this, not the whole total: words known before the period aren't new in it.
+ */
+export function vocabularyTotalBefore(
+  goal: Goal,
+  recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
+  history?: SessionData[],
+): number {
+  return vocabularyRunningTotals(goal, recorded, history).before;
+}
+
+function vocabularyRunningTotals(
+  goal: Goal,
+  recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
+  history?: SessionData[],
+): { totals: number[]; before: number } {
   const inRecorded = new Set(recorded.map(r => r.session.sessionId));
   const earlier = (history ?? [])
     .filter(s => !inRecorded.has(s.sessionId) && !s.missed)
@@ -106,9 +126,11 @@ export function vocabularyTotals(
     });
   const all = [...earlier, ...recorded].sort((x, y) => compareSessionsOldestFirst(x.session, y.session));
   const totals = new Map<string, number>();
-  vocabularyGrowthHistory(goal, all.map(r => ({ date: r.session.date, data: r.data })))
-    .perSession.forEach((point, i) => totals.set(all[i].session.sessionId, point.cumulativeTotal));
-  return recorded.map(r => totals.get(r.session.sessionId) ?? 0);
+  const perSession = vocabularyGrowthHistory(goal, all.map(r => ({ date: r.session.date, data: r.data }))).perSession;
+  perSession.forEach((point, i) => totals.set(all[i].session.sessionId, point.cumulativeTotal));
+  const firstIndex = recorded.length ? all.findIndex(r => r.session.sessionId === recorded[0].session.sessionId) : -1;
+  const before = firstIndex > 0 ? perSession[firstIndex - 1]?.cumulativeTotal ?? 0 : 0;
+  return { totals: recorded.map(r => totals.get(r.session.sessionId) ?? 0), before };
 }
 
 /**

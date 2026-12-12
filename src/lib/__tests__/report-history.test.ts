@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNarrative, buildProgressReport } from '../report-narrative';
-import { aimStartDate, collectRecordedGoalSessions, vocabularyTotals } from '../report-chart-views';
+import { aimStartDate, collectRecordedGoalSessions, vocabularyTotalBefore, vocabularyTotals } from '../report-chart-views';
+import { goalStatExplanations } from '../report-formulas';
 import { goal, session } from './helpers';
 import type { Goal, Student } from '../types';
 
@@ -93,5 +94,21 @@ describe('vocabulary narrative', () => {
     const [row] = buildProgressReport({ student, goals: [verbGoal], sessions });
     expect(row.average).toBeNull();
     expect(row.range).toBe('1 verb – 4 verbs');
+  });
+
+  it('works out new words per session from what the period added, not every word ever used', () => {
+    // Ten verbs known before the period, then three sessions adding two new verbs each.
+    const words = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ word: `w${from + i}`, category: 'verb' }));
+    const earlier = used('2026-09-01', words(0, 10));
+    const period = [used('2026-10-01', words(10, 2)), used('2026-10-08', words(12, 2)), used('2026-10-15', words(14, 2))];
+    const recorded = collectRecordedGoalSessions(verbGoal, period, false, [earlier, ...period]);
+    const totals = vocabularyTotals(verbGoal, recorded, [earlier, ...period]);
+    expect(totals).toEqual([12, 14, 16]);
+    const before = vocabularyTotalBefore(verbGoal, recorded, [earlier, ...period]);
+    expect(before).toBe(10);
+    const explain = goalStatExplanations(verbGoal, recorded.map((r, i) => ({ date: r.session.date, value: totals[i], data: r.data })), null, 3, 3, before);
+    expect(explain.average).toContain('(16 − 10 known before these sessions) ÷ 3 = 2');
+    // Without earlier sessions, nothing is taken off.
+    expect(vocabularyTotalBefore(verbGoal, collectRecordedGoalSessions(verbGoal, period), period)).toBe(0);
   });
 });

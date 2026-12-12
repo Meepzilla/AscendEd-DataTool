@@ -14,7 +14,7 @@ import {
 } from '@/lib/goal-constants';
 import { goalMeasureInfo, goalResponses, goalNotes, meetsTarget, sessionMeetsTarget, promptTotals, usesPromptCounters } from '@/lib/goal-measures';
 import { formatDate, formatGoalTarget, goalTypeLabel } from '@/lib/helpers';
-import { aimStartDate, collectRecordedGoalSessions, groupGoalPoints, type RecordedGoalSession } from '@/lib/report-chart-views';
+import { aimStartDate, collectRecordedGoalSessions, groupGoalPoints, vocabularyTotalBefore, type RecordedGoalSession } from '@/lib/report-chart-views';
 import { goalCardId, readGoalChartView, type GoalChartView, type TimeGrouping } from '@/lib/report-filters';
 import BehaviorTimeCharts from './BehaviorTimeCharts';
 import { ItemMasteryCharts, LanguageSampleCharts } from './LanguageItemCharts';
@@ -338,8 +338,11 @@ const GoalChartCard: React.FC<{
   const latestUnanswered = isLatency && allSessions.length > 0 && Number.isNaN(allSessions[allSessions.length - 1].value);
   const values = recorded.map(r => r.value);
   const latestNumeric = values.length ? values[values.length - 1] : null;
+  // Vocabulary: the words this period added (the running total counts every word ever used, so words known before
+  // the period are taken off), per session.
+  const vocabBefore = useMemo(() => (isVocabGrowth ? vocabularyTotalBefore(goal, recorded, history) : 0), [isVocabGrowth, goal, recorded, history]);
   const average = values.length
-    ? (isVocabGrowth ? round((latestNumeric ?? 0) / values.length) : round(values.reduce((a, b) => a + b, 0) / values.length))
+    ? (isVocabGrowth ? round(((latestNumeric ?? 0) - vocabBefore) / values.length) : round(values.reduce((a, b) => a + b, 0) / values.length))
     : null;
   const metCount = target === undefined
     ? null
@@ -361,7 +364,7 @@ const GoalChartCard: React.FC<{
         aim: { label: 'Aim line', color: 'hsl(var(--chart-2))' },
       };
 
-  const explain = goalStatExplanations(goal, recorded.map(r => ({ date: r.session.date, value: r.value, data: r.data })), aim, mastery, allSessions.length);
+  const explain = goalStatExplanations(goal, recorded.map(r => ({ date: r.session.date, value: r.value, data: r.data })), aim, mastery, allSessions.length, vocabBefore);
   const latestValue = latestUnanswered ? 'No response' : values.length ? `${values[values.length - 1]}${info.unit}` : '—';
   const stats = [
     { label: 'Sessions with data', value: String(allSessions.length), explanation: explain.sessions },
