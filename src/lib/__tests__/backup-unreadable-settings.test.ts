@@ -102,3 +102,61 @@ describe('settings a restore cannot save', () => {
     expect(leftOut).toMatch(/the custom goal types settings/);
   }, 30000);
 });
+
+describe('settings damaged in the backup file', () => {
+  // A block parseBackup had to leave out (droppedSettings) is not "the backup had none": Replace used to clear the
+  // device's own ABC lists, communication functions and student groups for it.
+  const damagedBackup = async (settings: unknown) => {
+    const json = JSON.parse(await backupMod.backupFileText(backupMod.createBackup({ students: [], goalTemplates: [], sessions: [] })));
+    delete json.checksum;
+    json.settings = settings;
+    return backupMod.parseBackup(JSON.stringify(json));
+  };
+  const deviceSettings = () => {
+    abc.saveAbcLists({ antecedents: ['Asked to wait'], behaviors: [], consequences: [] });
+    commMod.saveCommFunctions([{ key: 'mine', label: 'Mine' }]);
+    groupsMod.saveStudentGroups('u', [{ id: 'g1', name: 'Room 12', studentIds: [] }]);
+  };
+  let commMod: typeof import('../comm-functions');
+  beforeEach(async () => { commMod = await import('../comm-functions'); });
+
+  it('Replace keeps the device\'s own and the message says so', async () => {
+    deviceSettings();
+    const backup = await damagedBackup({
+      abcLists: { antecedents: 'not-an-array', behaviors: [], consequences: [] },
+      commFunctions: 'junk',
+      studentGroups: [{ id: 5 }],
+    });
+    expect(backup.droppedSettings).toEqual(['abcLists', 'commFunctions', 'studentGroups']);
+    expect(restoreMod.restoreBackupSettings(backup, 'replace', 'u', () => {})).toEqual([]);
+    expect(abc.loadAbcLists().antecedents).toEqual(['Asked to wait']);
+    expect(commMod.loadCommFunctions().map(f => f.key)).toContain('mine');
+    expect(groupsMod.getStudentGroups('u').map(g => g.id)).toEqual(['g1']);
+    const leftOut = backupMod.describeLeftOut(backup);
+    expect(leftOut).toEqual([
+      "the ABC lists settings (damaged in the backup; this device's own were kept)",
+      "the communication functions settings (damaged in the backup; this device's own were kept)",
+      "the student groups settings (damaged in the backup; this device's own were kept)",
+    ]);
+  });
+
+  it('Replace keeps the device\'s own when the whole settings object is damaged', async () => {
+    deviceSettings();
+    const backup = await damagedBackup('junk');
+    expect(backup.droppedSettings).toEqual(['settings']);
+    restoreMod.restoreBackupSettings(backup, 'replace', 'u', () => {});
+    expect(abc.loadAbcLists().antecedents).toEqual(['Asked to wait']);
+    expect(commMod.loadCommFunctions().map(f => f.key)).toContain('mine');
+    expect(groupsMod.getStudentGroups('u').map(g => g.id)).toEqual(['g1']);
+  });
+
+  it('Replace still restores the readable blocks next to a damaged one', async () => {
+    deviceSettings();
+    const backup = await damagedBackup({ abcLists: { antecedents: 'not-an-array' }, studentGroups: [{ id: 'g9', name: 'New', studentIds: [] }] });
+    restoreMod.restoreBackupSettings(backup, 'replace', 'u', () => {});
+    expect(abc.loadAbcLists().antecedents).toEqual(['Asked to wait']);
+    expect(groupsMod.getStudentGroups('u').map(g => g.id)).toEqual(['g9']);
+    // Not in the backup at all (not damaged): Replace clears it, as before.
+    expect(commMod.loadCommFunctions().map(f => f.key)).not.toContain('mine');
+  });
+});
