@@ -119,7 +119,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
     const finalDateISO = localDateTime.toISOString();
 
     // Like saving in Data Entry: a timer left running (a behavior's, or a custom latency goal's cue) is stopped and
-    // its time stored.
+    // its time stored. Data without the timer's records (an imported session's totals) is left as it is.
     const goals = formData.goals?.map(g => {
         const goal = goalHeaders.find(h => h.id === g.goalId);
         return goal ? { ...g, data: getGoalTypeDef(goal).finalizeData(g.data || {}) } : g;

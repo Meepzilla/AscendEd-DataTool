@@ -64,6 +64,20 @@ describe('hotkeyChar', () => {
     expect(hotkeyChar({ code: 'KeyA', key: 'å', altKey: true })).toBe('A');
     expect(hotkeyChar({ code: 'Digit2', key: '™', altKey: true })).toBe('2');
   });
+  it('follows the layout with Alt when a plain letter or digit is typed (Windows AZERTY)', () => {
+    expect(hotkeyChar({ code: 'KeyQ', key: 'a', altKey: true })).toBe('A'); // the key labelled A, not Q (remove student)
+    expect(hotkeyChar({ code: 'KeyA', key: 'q', altKey: true })).toBe('Q');
+    expect(hotkeyChar({ code: 'KeyI', key: 'c', altKey: true })).toBe('C'); // Dvorak C
+    expect(hotkeyChar({ code: 'Digit1', key: '&', altKey: true })).toBe('1'); // AZERTY digit row
+  });
+  it('treats Latin letters outside a–z on letter keys as no shortcut (Turkish, accented layouts)', () => {
+    expect(hotkeyChar({ code: 'KeyG', key: 'ü' })).not.toBe('G'); // not a Gestural prompt
+    expect(hotkeyChar({ code: 'KeyB', key: 'ç' })).not.toBe('B');
+    expect(hotkeyChar({ code: 'KeyR', key: 'ı' })).not.toMatch(/^[A-Z0-9]$/);
+    expect(hotkeyChar({ code: 'KeyS', key: 'ş' })).not.toMatch(/^[A-Z0-9]$/);
+    expect(hotkeyChar({ code: 'Digit7', key: 'è' })).toBe('7'); // AZERTY digit row still gives the digit
+    expect(hotkeyChar({ code: 'KeyC', key: 'с' })).toBe('C'); // Cyrillic still uses the physical key
+  });
   it('reads Enter from either Enter key', () => {
     expect(hotkeyChar({ code: 'Enter', key: 'Enter' })).toBe('ENTER');
     expect(hotkeyChar({ code: 'NumpadEnter', key: 'Enter' })).toBe('ENTER');

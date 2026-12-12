@@ -1,5 +1,5 @@
-import type { Goal, SessionData, SessionGoalData, Student, StudentSessionState } from './types';
-import { captureTypeOf } from './goal-constants';
+import { CUSTOM_MEASURE_KINDS, type Goal, type SessionData, type SessionGoalData, type Student, type StudentSessionState } from './types';
+import { GOAL_TYPE_FIELDS, captureTypeOf } from './goal-constants';
 import { getGoalTypeDef } from './goal-types';
 import { PROMPT_TYPES } from './promptConstants';
 
@@ -39,17 +39,47 @@ export type DraftedEntry = Pick<StudentSessionState, 'activity' | 'notes' | 'goa
 // Fields many goal types share, which say nothing about which type the data was entered for.
 const SHARED_FIELDS = new Set<string>(['notes', 'recorded', ...PROMPT_TYPES]);
 
+// Fields Data Entry adds to a goal's data beyond its starting data, by goal kind (goalKindOf).
+const ADDED_FIELDS: Record<string, string[]> = {
+  'CUSTOM:accuracy': ['approximate'],
+  'CUSTOM:counter': ['observationMinutes'],
+  'GOAL_ATTAINMENT_SCALE': ['gasLevel'],
+  'LANGUAGE_SAMPLE': ['unit'],
+  'CUSTOM:utterances': ['unit'],
+};
+const fieldsOfKind = (goal: Goal) => new Set([...Object.keys(freshGoalData(goal)), ...(ADDED_FIELDS[goalKindOf(goal)] ?? [])]);
+
+// Every field some goal type's data has (built-in types and each custom kind): a drafted field among these that the
+// goal's own type doesn't have shows the data was entered for another type.
+let typeFields: Set<string> | null = null;
+function anyTypeFields(): Set<string> {
+  if (typeFields) return typeFields;
+  const goals: Goal[] = [
+    ...Object.keys(GOAL_TYPE_FIELDS).map(type => ({ id: 'g', name: '', type, smartGoal: '' }) as unknown as Goal),
+    ...CUSTOM_MEASURE_KINDS.map(kind => ({ id: 'g', name: '', type: 'CUSTOM', smartGoal: '', customType: { id: kind, name: kind, kind, version: 1 } }) as unknown as Goal),
+  ];
+  const fields = new Set<string>();
+  for (const goal of goals) {
+    try { fieldsOfKind(goal).forEach(field => fields.add(field)); } catch { /* a type without starting data adds nothing */ }
+  }
+  return (typeFields = fields);
+}
+
 /**
  * Whether drafted data for a goal still fits it. With the goal's kind stored, the kinds must match. An older draft
- * has none: its data fits unless it has fields of its own (not the shared notes and prompt counts) and none of them
- * is one the goal's type uses (trials drafted on a goal that now counts correct and incorrect).
+ * has none, so its fields are checked: besides the shared notes and prompt counts, it may only have fields the goal's
+ * type uses (fields no type knows are let through), and needs at least one of them. Sharing a field or two isn't
+ * enough: Language Comprehension data shares `approximate` with Articulation, but its questionsCorrect isn't one of
+ * Articulation's fields.
  */
 function draftedDataFits(goal: Goal, data: Record<string, unknown>, goalKinds: Record<string, string> | undefined): boolean {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   if (goalKinds) return goalKinds[goal.id] === goalKindOf(goal);
-  const fresh = freshGoalData(goal);
   const own = Object.keys(data).filter(key => !SHARED_FIELDS.has(key));
-  return own.length === 0 || own.some(key => key in fresh);
+  if (own.length === 0) return true;
+  const fits = fieldsOfKind(goal);
+  const known = anyTypeFields();
+  return own.some(key => fits.has(key)) && own.every(key => fits.has(key) || !known.has(key));
 }
 
 // Rebuilt when goals are added or removed, and when a goal is edited mid-session (its name, type, data capture
@@ -200,4 +230,34 @@ export function restoreAfterFailedSave(
     },
     lost,
   };
+}
+
+/** A card's state with nothing entered, keeping its goals and their order. */
+export function blankStudentState(state: StudentSessionState): StudentSessionState {
+  const { serviceMinutes: _minutes, ...rest } = state;
+  return { ...rest, activity: '', notes: '', goalData: Object.fromEntries(state.originalGoalHeaders.map(goal => [goal.id, freshGoalData(goal)])) };
+}
+
+/**
+ * A card's state after a save that failed, when the save was started from an earlier visit to Data Entry (this card
+ * never held what was being saved): like restoreAfterFailedSave, each field and goal still at its starting value gets
+ * the snapshot's value back, and one with something entered meanwhile keeps it (named in `lost`).
+ */
+export function restoreSaveFailedElsewhere(
+  current: StudentSessionState,
+  snapshot: StudentSessionState,
+): { state: StudentSessionState; lost: string[] } {
+  const blank = blankStudentState(current);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  // "Untouched" for restoreAfterFailedSave is "the same value the clear set": a field still at its starting value
+  // stands in for itself.
+  const cleared: StudentSessionState = {
+    ...current,
+    activity: same(current.activity, blank.activity) ? current.activity : blank.activity,
+    notes: same(current.notes, blank.notes) ? current.notes : blank.notes,
+    serviceMinutes: same(current.serviceMinutes, undefined) ? current.serviceMinutes : undefined,
+    goalData: Object.fromEntries(Object.keys(current.goalData).map(goalId =>
+      [goalId, same(current.goalData[goalId], blank.goalData[goalId]) ? current.goalData[goalId] : blank.goalData[goalId] ?? {}])),
+  };
+  return restoreAfterFailedSave(current, cleared, snapshot);
 }

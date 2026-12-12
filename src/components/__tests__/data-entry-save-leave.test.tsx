@@ -19,8 +19,9 @@ const students = [
 
 // Each save waits until the test says how it went (true: stored, false: storage full).
 let pendingSaves: ((saved: boolean) => void)[] = [];
-const addSession = vi.fn((session: { studentId: string }) =>
-  new Promise(resolve => { pendingSaves.push(saved => resolve(saved ? { ...session, sessionId: `s-${session.studentId}` } : null)); }));
+const heldSave = (session: { studentId: string }) =>
+  new Promise(resolve => { pendingSaves.push(saved => resolve(saved ? { ...session, sessionId: `s-${session.studentId}` } : null)); });
+const addSession = vi.fn(heldSave);
 
 vi.mock('@/hooks/use-student-data', () => ({
   useStudentData: () => ({
@@ -66,6 +67,7 @@ const settle = () => act(async () => { await new Promise(r => setTimeout(r, 0));
 beforeEach(() => {
   localStorage.clear();
   addSession.mockClear();
+  addSession.mockImplementation(heldSave);
   pendingSaves = [];
   saveBar = null;
   // Unsaved work for two students, from earlier today.
@@ -125,6 +127,44 @@ describe('leaving Data Entry while Save All is still saving', () => {
 
     // Reopening brings back only Ben's entry, and Save All saves just that one.
     open();
+    addSession.mockImplementation(session => Promise.resolve({ ...session, sessionId: 'again' }));
+    await act(async () => { await saveBar!.onSaveAll(); });
+    expect(addSession).toHaveBeenCalledTimes(3);
+    expect(addSession.mock.calls[2][0].studentId).toBe('ben');
+  });
+
+  it('reopened before the saves land, waits for them instead of saving the entries again', async () => {
+    const { saving } = await saveAllThenLeave();
+    // Back in Data Entry while both saves are still running: the entries being saved are not unsaved work here.
+    open();
+    await act(async () => { await saveBar!.onSaveAll(); });
+    expect(addSession).toHaveBeenCalledTimes(1);
+    // The entries stay in the draft until their saves land (closing the app now loses nothing).
+    expect(Object.keys(storedDraft().students).sort()).toEqual(['ava', 'ben']);
+
+    pendingSaves.shift()!(true);
+    await settle();
+    pendingSaves.shift()!(true);
+    await saving;
+    await settle();
+    expect(addSession).toHaveBeenCalledTimes(2);
+    expect(storedDraft().students).toEqual({});
+
+    // Save All on the reopened screen has nothing left to save: no duplicate sessions.
+    await act(async () => { await saveBar!.onSaveAll(); });
+    expect(addSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('reopened before the saves land, puts back an entry whose save failed', async () => {
+    const { saving } = await saveAllThenLeave();
+    open();
+    pendingSaves.shift()!(true); // Ava's session is stored
+    await settle();
+    pendingSaves.shift()!(false); // Ben's couldn't be
+    await saving;
+    await settle();
+    expect(Object.keys(storedDraft().students)).toEqual(['ben']);
+
     addSession.mockImplementation(session => Promise.resolve({ ...session, sessionId: 'again' }));
     await act(async () => { await saveBar!.onSaveAll(); });
     expect(addSession).toHaveBeenCalledTimes(3);

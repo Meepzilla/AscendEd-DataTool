@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback, Suspense, useMemo, useRef, use
 import { useStudentData } from '@/hooks/use-student-data';
 import { useAuth } from '@/hooks/use-auth';
 import { SessionDateProvider } from '@/components/forms/session-date-context';
-import { draftEntryOf, forgetSavedDraftEntry, loadDataEntryDraft, saveDataEntryDraft, hasUnsavedEntry, type DataEntryDraft } from '@/lib/data-entry-draft';
+import { beginDraftEntrySave, draftEntrySaving, endDraftEntrySave, sameEnteredWork, subscribeDraftEntrySaves, draftEntryOf, loadDataEntryDraft, saveDataEntryDraft, hasUnsavedEntry, type DataEntryDraft } from '@/lib/data-entry-draft';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
@@ -23,7 +23,7 @@ import { ScrollArea, ScrollBar } from '../ui/scroll-area';
 import { captureTypeOf } from '@/lib/goal-constants';
 import { usesPromptCounters } from '@/lib/goal-measures';
 import { applyGoalHotkey } from '@/lib/data-entry-hotkeys';
-import { freshGoalData, freshStudentState, moveGoal, restoreAfterFailedSave, sessionFromState, syncSessionStates } from '@/lib/data-entry-session';
+import { blankStudentState, freshGoalData, freshStudentState, moveGoal, restoreAfterFailedSave, restoreSaveFailedElsewhere, sessionFromState, syncSessionStates } from '@/lib/data-entry-session';
 import { sessionMinutes } from '@/lib/student-overview';
 import type { ServiceType } from '@/lib/types';
 import { useSessionTimes } from '@/hooks/use-session-times';
@@ -71,6 +71,23 @@ export default function DataEntryContent() {
   const draftRef = useRef<DataEntryDraft | null | undefined>(undefined);
   if (draftRef.current === undefined) draftRef.current = loadDataEntryDraft(uid);
   const draft = draftRef.current;
+  // This screen, as the owner of the saves it starts (see beginDraftEntrySave).
+  const [saveOwner] = useState<object>(() => ({}));
+  // Entries in the draft whose save, started on an earlier visit to this page, is still running: they wait for it as
+  // this screen's own saves in progress do (kept in the draft, not on the cards), instead of coming back as unsaved
+  // work that would be saved a second time.
+  const [savingAtOpen] = useState<Record<string, StudentSessionState>>(() => {
+    const saving: Record<string, StudentSessionState> = {};
+    for (const [studentId, entry] of Object.entries(draft?.students ?? {})) {
+      const inFlight = draftEntrySaving<StudentSessionState>(uid, studentId);
+      if (inFlight && sameEnteredWork(inFlight.snapshot, entry)) saving[studentId] = inFlight.snapshot;
+    }
+    return saving;
+  });
+  // The draft's entries for the cards: those still saving are left out.
+  const [draftForCards] = useState(() => draft
+    ? Object.fromEntries(Object.entries(draft.students).filter(([studentId]) => !savingAtOpen[studentId]))
+    : undefined);
   const goalDefaults = useCallback((goalId: string) => {
     for (const student of students) {
       const goal = student.goals.find(g => g.id === goalId);
@@ -107,7 +124,9 @@ export default function DataEntryContent() {
   statesRef.current = studentSessionStates;
   // What each save in progress is saving, by student. The card is cleared as its save starts, so anything entered
   // while the save runs counts toward the next session instead of being wiped when the save ends (see startSave).
-  const [pendingSaves, setPendingSaves] = useState<Record<string, StudentSessionState>>({});
+  const [pendingSaves, setPendingSaves] = useState<Record<string, StudentSessionState>>(() => savingAtOpen);
+  const pendingSavesRef = useRef(pendingSaves);
+  pendingSavesRef.current = pendingSaves;
   // An archived student's slot is left out, unless the draft holds entries for them that weren't saved (archived
   // from their profile mid-session, say): those stay on screen to save or remove, rather than being dropped unseen.
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(() =>
@@ -131,7 +150,7 @@ export default function DataEntryContent() {
   });
   // Each student's card state follows the students and their goals (see syncSessionStates).
   useEffect(() => {
-    setStudentSessionStates(prev => syncSessionStates(prev, students, draftRef.current?.students));
+    setStudentSessionStates(prev => syncSessionStates(prev, students, draftForCards));
   }, [students]);
   // A student deleted while in a slot (from the sidebar) leaves the slots: otherwise the slots after it no longer
   // line up with Pick Student, Alt+E and the focus, which skip students that don't exist.
@@ -144,6 +163,40 @@ export default function DataEntryContent() {
     const stillFocused = focusedId ? remaining.indexOf(focusedId) : -1;
     setFocusedStudentSlotIndex(stillFocused >= 0 ? stillFocused : Math.max(0, Math.min(focusedStudentSlotIndex, remaining.length - 1)));
   }, [students, selectedStudentIds, focusedStudentSlotIndex]);
+
+  // A save started on another visit to this page (the screen was left and opened again while it ran) has ended.
+  useEffect(() => subscribeDraftEntrySaves(({ uid: savedFor, studentId, snapshot, saved, owner }) => {
+    if (savedFor !== uid || owner === saveOwner) return;
+    if (pendingSavesRef.current[studentId] === snapshot) {
+      // An entry this screen was waiting on: it is done, or, when the save failed, goes back on the card.
+      setPendingSaves(prev => {
+        if (prev[studentId] !== snapshot) return prev;
+        const { [studentId]: _done, ...rest } = prev;
+        return rest;
+      });
+      if (saved) return;
+      const current = statesRef.current[studentId];
+      if (!current) return;
+      const { state, lost } = restoreSaveFailedElsewhere(current, snapshot as StudentSessionState);
+      setStudentSessionStates(prev => prev[studentId] === current ? { ...prev, [studentId]: state } : prev);
+      if (lost.length > 0) {
+        toast({
+          title: 'Some entries could not be put back',
+          description: `${current.studentName}'s session wasn't saved, and entries were made again while it was saving, so the newer entries were kept.`,
+          variant: 'destructive',
+        });
+      }
+      return;
+    }
+    // A card still holding exactly the work that was saved (loaded before the save was known about) is cleared.
+    if (saved) {
+      setStudentSessionStates(prev => {
+        const current = prev[studentId];
+        if (!current || !sameEnteredWork(current, snapshot)) return prev;
+        return { ...prev, [studentId]: blankStudentState(current) };
+      });
+    }
+  }), [uid, saveOwner, toast]);
 
   // The draft as it stands now, for the autosave below and for retrying a failed save by hand.
   const buildDraft = useCallback((): DataEntryDraft => {
@@ -259,6 +312,7 @@ export default function DataEntryContent() {
     const cleared = student ? freshStudentState(student) : { ...snapshot, activity: '', notes: '', serviceMinutes: undefined, goalData: {} };
     setStudentSessionStates(prev => ({ ...prev, [studentId]: cleared }));
     setPendingSaves(prev => ({ ...prev, [studentId]: snapshot }));
+    beginDraftEntrySave(uid, studentId, snapshot, saveOwner);
     return { studentId, cleared, snapshot };
   };
   /** Ends a save: when it failed, puts what was being saved back on the card (keeping anything entered meanwhile). */
@@ -268,8 +322,9 @@ export default function DataEntryContent() {
       return rest;
     });
     // Straight from storage, not only through the state change above: if the screen was left while this save ran,
-    // the state change goes nowhere and the saved entry would otherwise come back as unsaved work.
-    if (saved) forgetSavedDraftEntry(uid, job.studentId, job.snapshot);
+    // the state change goes nowhere and the saved entry would otherwise come back as unsaved work. A Data Entry
+    // screen opened again meanwhile (waiting on this save) hears how it went.
+    endDraftEntrySave(uid, job.studentId, job.snapshot, saved, saveOwner);
     if (saved) return;
     const { lost } = restoreAfterFailedSave(statesRef.current[job.studentId], job.cleared, job.snapshot);
     setStudentSessionStates(prev => ({ ...prev, [job.studentId]: restoreAfterFailedSave(prev[job.studentId], job.cleared, job.snapshot).state }));
