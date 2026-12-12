@@ -41,14 +41,21 @@ describe('updating a goal to a changed custom goal type', () => {
     expect('sessionTargetValue' in noDefault && noDefault.sessionTargetValue).toBe(undefined);
   });
 
-  it('a narrower rating scale moves the target to the nearest end of it', () => {
-    const r1: CustomGoalType = { ...v1, kind: 'rating', rating: { min: 1, max: 10 }, defaultTarget: 8 };
-    const rated = { ...goal, customType: r1, sessionTargetValue: 8, baseline: 2 } as Goal;
-    const r2: CustomGoalType = { ...r1, version: 2, rating: { min: 1, max: 5 }, defaultTarget: 4 };
-    const updated = applyCustomGoalTypeUpdate(rated, r2);
-    expect(updated.sessionTargetValue).toBe(5);
-    expect(updated.baseline).toBe(2);
-    expect(AssignedGoalEditSchema.safeParse(editValues(updated)).success).toBe(true);
+  it('a changed rating scale (narrower, wider or shifted) takes the type\'s target and clears the baseline', () => {
+    const r1: CustomGoalType = { ...v1, kind: 'rating', rating: { min: 1, max: 5 }, defaultTarget: 4 };
+    const rated = { ...goal, customType: r1, sessionTargetValue: 4, baseline: 2, baselineDate: '2026-09-01' } as Goal;
+    for (const [rating, defaultTarget] of [[{ min: 1, max: 10 }, 8], [{ min: 1, max: 3 }, 3], [{ min: 0, max: 4 }, 3]] as const) {
+      const r2: CustomGoalType = { ...r1, version: 2, rating, defaultTarget };
+      const updated = applyCustomGoalTypeUpdate(rated, r2);
+      // 4 of 5 is not 4 of 10: the old number is not kept just because it fits the new scale.
+      expect(updated.sessionTargetValue).toBe(defaultTarget);
+      expect(updated.baseline).toBeUndefined();
+      expect(updated.baselineDate).toBeUndefined();
+      expect(AssignedGoalEditSchema.safeParse(editValues(updated)).success).toBe(true);
+    }
+    // The same scale keeps them.
+    const same = applyCustomGoalTypeUpdate(rated, { ...r1, version: 2, direction: 'decrease' });
+    expect(same.sessionTargetValue).toBe(4);
   });
 
   it('changed to response time: the goal takes the type\'s "decrease" and default target, and clears the % baseline', () => {
