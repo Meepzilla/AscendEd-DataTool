@@ -9,6 +9,19 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.2",
+    date: "2026-12-12",
+    title: "Passcode, Data Entry and Vocabulary Fixes",
+    summary: "Turning the passcode off can be retried if it is interrupted, other open tabs can no longer save data that can't be opened, leaving Data Entry mid-save no longer leads to duplicate sessions, and the vocabulary average counts only new words.",
+    changes: [
+      { category: "fixed", summary: "Interrupted Passcode Removal", detail: "If turning passcode protection off was interrupted part way (the app closed, or storage failed), the next unlock could treat the student data as damaged and refuse to try again, so only a backup could get it back. The data now stays readable and turning protection off can simply be tried again." },
+      { category: "fixed", summary: "Other Open Tabs After a Passcode Re-Setup", detail: "If protection was turned off and on again in one tab, another tab that was already open kept saving with the old key, and what it saved could never be opened again. That tab now locks and asks for the new passcode, and its saves are refused instead of lost." },
+      { category: "fixed", summary: "Recovery Key Reset Keeps Data Protection", detail: "Resetting a forgotten passcode with the recovery key could undo the extra protection against tampered data until the next unlock. It now stays on." },
+      { category: "fixed", summary: "No Duplicate Sessions After Leaving Data Entry", detail: "Leaving Data Entry while Save or Save All was still running brought the saved entries back as unsaved work, and saving them again made duplicate sessions. Saved entries now leave the draft even when you have moved to another page." },
+      { category: "fixed", summary: "Vocabulary Average New Words", detail: "On the Reports card, Avg new / session divided every word the student had ever used by the sessions in the date range (a student who knew 100 words and learned 2 a session showed 35). It now counts only the words added in the range." },
+    ],
+  },
+  {
     version: "5.0.1",
     date: "2026-12-11",
     title: "Security Updates",
