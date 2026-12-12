@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.4",
+    date: "2026-12-12",
+    title: "Safer Passcode Removal",
+    summary: "Turning passcode protection off no longer loses settings saved meanwhile, in this tab or another.",
+    changes: [
+      { category: "fixed", summary: "Settings Saved in Another Tab", detail: "If another open tab saved student groups, ABC lists, custom goal types or the Data Entry draft while this tab was turning passcode protection off, that save could be overwritten with an older copy, or left encrypted with no key to open it. What is actually stored is now what gets decrypted, so the other tab's save is kept." },
+      { category: "fixed", summary: "Settings Saved While Protection Was Turning Off", detail: "Saving a setting (for example a student group) in the same tab just as passcode protection finished turning off could delete that whole setting while reporting it as saved. The new value is now kept." },
+    ],
+  },
+  {
     version: "5.0.3",
     date: "2026-12-12",
     title: "Report, Import and Everyday Fixes",
