@@ -1,8 +1,8 @@
 # AscendEd Accessibility Conformance Report
 
-**Last updated: December 12, 2026 · AscendEd 5.3.0.** This update re-checked the changes made since version 4.6.1; the Evaluation methods list says what was re-checked and how. The earlier evaluation notes are kept as they were.
+**Last updated: December 12, 2026 · AscendEd 5.3.1.** This update re-checked the focus and button name fixes in 5.3.1, after the 5.3.0 re-check of the changes made since version 4.6.1; the Evaluation methods list says what was re-checked and how. The earlier evaluation notes are kept as they were.
 
-AscendEd supports WCAG 2.1 Level A and AA, except for partial support on five criteria: three involving the Reports charts (1.1.1, 1.4.1 and 1.4.13), plus focus not returning to the opening button when a dialog closes (2.4.3) and some button names that don't contain their visible text (2.5.3). This report uses the ITI VPAT 2.5 format (WCAG edition).
+AscendEd supports WCAG 2.1 Level A and AA, except for partial support on three criteria involving the Reports charts (1.1.1, 1.4.1 and 1.4.13). This report uses the ITI VPAT 2.5 format (WCAG edition).
 
 ## Report information
 
@@ -42,6 +42,12 @@ AscendEd supports WCAG 2.1 Level A and AA, except for partial support on five cr
   - Dialogs: closing with Escape left focus on the page body for every dialog tried (see 2.4.3).
   - Code review only, not tested: the keyboard shortcut fixes for non-US layouts (5.0.3 to 5.0.6), 44 px date picker days on touch screens (4.8.1), and the passcode screens, which have no visible changes since 4.6.1 (an open tab now locks when protection is set up again in another tab).
   - Not re-checked: VoiceOver on iPad, the Unknown function chart (4.9.0), the Count emerging forms switch (4.7.0), Help, What's New, the Progress Report and the student profile.
+- Re-check for 5.3.1 on 12 December 2026, of the fixes for 2.4.3 and 2.5.3. Method as for 5.3.0: the static build served locally, Chromium driven by Playwright at 1180 × 820 px, test data entered through local storage, and axe-core 4.14.0 run with the rule label-content-name-mismatch. The rule flagged test buttons given the old names, so it was running.
+  - Focus return, opening each dialog with Enter and closing it with Escape: Edit Session, View Details and Delete Session, Add Student (Dashboard, Data Entry, and Data Entry with no students), Add New Template and Back Up Now returned focus to the opening button. Back Up Now also did after Cancel.
+  - Re-enter as and Keep the … data in Edit Session move focus to the button that replaces them. After Use this tab instead on Data Entry, focus goes to the main content.
+  - Label in name: no violations on the five Reports tabs (18 number tiles), in the Edit Session dialog or on Data Entry, including the Behavior Frequency tally button in both places and the Add Student button on the Data Entry bottom bar.
+  - Not checked in a browser: the Restore password, Student Access Lock PIN and student group name dialogs. They use the same shared dialog and focus their first field as they open, like Back Up Now.
+  - The release's unit tests cover focus return for dialogs, for a dialog with a field that takes focus as it opens, and for alert dialogs, and both new names. The full suite (1,142 tests) passes.
 - Manual checks:
   - keyboard-only operation and focus order
   - visible focus
@@ -76,18 +82,18 @@ The report covers [WCAG 2.1](https://www.w3.org/TR/WCAG21/) Level A and Level AA
 | 1.4.1 Use of Color | Partially Supports | Trial results show icons (check, X, A) as well as color, and prompt levels show text abbreviations. Chart series are told apart by color, with a text legend. The IEP date badges on Analysis & Reports (5.2.0) state the status in words, for example "Overdue by 5 days" or "In 12 days", as well as by red or amber. |
 | 1.4.2 Audio Control | Supports | The only sound is a short optional interval cue (under 3 seconds), started by the user. |
 | 2.1.1 Keyboard | Supports | All functions work from the keyboard, including Data Entry, which also has keyboard shortcuts. Chart hover tooltips are mouse-only, and their values are available as text (see 1.1.1). On 12 December, the new Re-enter as and Keep the … data buttons in Edit Session (5.3.0), the One Tab at a Time switch in Settings and the notice's Use this tab instead button (5.1.0) were reached with Tab and worked with Enter or Space. |
-| 2.1.2 No Keyboard Trap | Supports | Dialogs and menus close with Escape, and focus is not trapped anywhere. Dialogs don't return focus to the button that opened them (see 2.4.3). |
+| 2.1.2 No Keyboard Trap | Supports | Dialogs and menus close with Escape, and focus is not trapped anywhere. Since 5.3.1, closing a dialog returns focus to the button that opened it (see 2.4.3). |
 | 2.1.4 Character Key Shortcuts | Supports | Data Entry's single-key shortcuts work only when no text field, dialog, or open list or menu has focus. Since versions 5.0.3 to 5.0.6 they follow the letter typed on non-US keyboard layouts, and an Option key symbol on a Mac no longer falls back to the US key (code review of src/lib/data-entry-hotkeys.ts; not tested on those layouts). They can be turned off in Settings → Interface → Single-Key Shortcuts in Data Entry. |
 | 2.2.1 Timing Adjustable | Supports | The only time limit is the optional passcode auto-lock. It can be set from 5 to 60 minutes or turned off with passcode protection, and work in progress is kept when it locks. |
 | 2.2.2 Pause, Stop, Hide | Supports | No moving content over 5 seconds. A short celebration animation ends by itself, and the interval timer is user-started and can be stopped. |
 | 2.3.1 Three Flashes or Below Threshold | Supports | No flashing content. |
 | 2.4.1 Bypass Blocks | Supports | A "Skip to main content" link is the first Tab stop. Landmarks are present. |
 | 2.4.2 Page Titled | Supports | Each page has a unique title, for example "Data Entry \| AscendEd". |
-| 2.4.3 Focus Order | Partially Supports | Focus moves in reading order, and dialogs keep focus inside while open. On 12 December, closing a dialog with Escape left focus on the page body instead of the button that opened it, so the next Tab starts again at the top of the page. This was seen for Edit Session, View Details and Delete Session (Sessions), Add Student (Dashboard and Data Entry), Add New Template (Goals) and Back Up Now (Settings); the app opens its dialogs without a Radix DialogTrigger, so there is no button to return focus to. In Edit Session, pressing Re-enter as or Keep the … data (5.3.0) moves focus to the dialog itself, and the next Tab goes to the session date at the top. After Use this tab instead (5.1.0), focus goes to the page body. |
+| 2.4.3 Focus Order | Supports | Focus moves in reading order, and dialogs keep focus inside while open. Since 5.3.1, closing a dialog returns focus to the button that opened it, including dialogs whose first field takes focus as they open. On 12 December, Escape did so for Edit Session, View Details and Delete Session (Sessions), Add Student (Dashboard, Data Entry, and Data Entry with no students), Add New Template (Goals) and Back Up Now (Settings, also after Cancel). In Edit Session, Re-enter as and Keep the … data move focus to the button that replaces them, and after Use this tab instead focus goes to the page's main content. The Restore password, Student Access Lock PIN and student group name dialogs use the same shared dialog but were not checked in a browser. |
 | 2.4.4 Link Purpose (In Context) | Supports | Link text names its destination. |
 | 2.5.1 Pointer Gestures | Supports | No path or multipoint gestures are required. Sideways scrolling of student cards also has arrow buttons. |
 | 2.5.2 Pointer Cancellation | Supports | Actions run on click (pointer up). |
-| 2.5.3 Label in Name | Partially Supports | Most accessible names contain the visible text (for example "Add Student Slot" for the "Add Student" button). On 12 December, axe-core 4.14 found names that don't: the number tiles on the Reports tabs (shown as "1 Held", named "Held: 1. Show how it is worked out"), and the Behavior Frequency tally button (shown as "Count: 4", named "Behavior occurrences: 4"). Both have been in the app since at least 19 November; axe-core 4.10.2, used in earlier re-tests, didn't run this rule by default. |
+| 2.5.3 Label in Name | Supports | Accessible names contain the visible text. Since 5.3.1, the Behavior Frequency tally button shows "Count: 4" and is named "Count: 4 (Behavior occurrences)", the Reports number tiles show "2 Held" and are named "2 Held. Show how it is worked out", and the Add Student button on the Data Entry bottom bar is named "Add Student". On 12 December, axe-core 4.14 found no label-content-name-mismatch on the five Reports tabs, in the Edit Session dialog or on Data Entry. |
 | 2.5.4 Motion Actuation | Not Applicable | No motion-triggered functions. |
 | 3.1.1 Language of Page | Supports | `lang="en"` is set. |
 | 3.2.1 On Focus | Supports | Focus never triggers a change of context. |
@@ -130,8 +136,6 @@ The report covers [WCAG 2.1](https://www.w3.org/TR/WCAG21/) Level A and Level AA
 | Chart series are told apart by color | 1.4.1 | A text legend names each series, and the narrative states the results. The attendance calendar marks each day ✓ (held) or ✕ (missed) as well as by color, with a key underneath | Add different line dash patterns and marker shapes per series |
 | Chart tooltips can't be dismissed with Escape | 1.4.13 | Moving the pointer away hides them, and the values are available as text | Add Escape handling, or replace hover tooltips with the data table |
 | Pinch zoom on iPad not yet confirmed on district devices | 1.4.4 | Display Size setting; desktop browser zoom works | Confirm on a district iPad, and add larger Display Size options if needed |
-| Focus isn't returned to the opening button when a dialog closes | 2.4.3 | Focus is never trapped: after a dialog closes, Tab starts again at the top of the page, and the skip link moves to the main content | Proposed: return focus to the button that opened each dialog, and after Re-enter as, Keep the … data and Use this tab instead, move focus to the content that replaces the button |
-| Some button names don't contain their visible text | 2.5.3 | On the Reports number tiles, the label word (for example "Held") is in the name, but before the number instead of after it. The tally button can be reached with Tab, and on Data Entry the C key adds an occurrence | Proposed: start each tile's name with its visible text ("1 Held, show how it is worked out"), and include "Count" in the tally button's name |
 
 Only automated testing and keyboard checks were done. A test with VoiceOver on iPad by the district's accessibility staff is recommended before wider rollout.
 
