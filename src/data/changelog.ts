@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.2.1",
+    date: "2026-12-12",
+    title: "Reset Buttons Swapped in Data Entry",
+    summary: "Puts Reset Time to Before ahead of Reset Time to Now in Data Entry.",
+    changes: [
+      { category: "improved", summary: "Reset Button Order", detail: "In Data Entry, Reset Time to Before now comes first, beside the session date, and Reset Time to Now second." },
+    ],
+  },
+  {
     version: "5.2.0",
     date: "2026-12-12",
     title: "IEP Dates on Analysis & Reports",
