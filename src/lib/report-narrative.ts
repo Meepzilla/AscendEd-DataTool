@@ -475,8 +475,12 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
   }
 
   if (type === 'BEHAVIOR_ABC') {
+    const perSession = data.map(d => summarizeAbc(d));
     const abc = summarizeAbc({ incidents: data.flatMap(d => (Array.isArray(d.incidents) ? d.incidents : []) as AbcIncident[]) });
-    lines.push(`${plural(abc.incidentCount, 'incident')} ${abc.incidentCount === 1 ? 'was' : 'were'} recorded: ${abc.problemCount} with problem behavior and ${abc.replacementCount} where ${name} used the replacement skill.`);
+    const incidentCount = sum(perSession.map(a => a.incidentCount));
+    const problemCount = sum(perSession.map(a => a.problemCount));
+    const replacementCount = sum(perSession.map(a => a.replacementCount));
+    lines.push(`${plural(incidentCount, 'incident')} ${incidentCount === 1 ? 'was' : 'were'} recorded: ${problemCount} with problem behavior and ${replacementCount} where ${name} used the replacement skill.`);
     // Every choice tied for the most, since an incident can have several of each.
     const most = (tally: [string, number][], one: string, many: string, format = (v: string) => `"${v}"`) => {
       const top = topTied(tally);
@@ -495,7 +499,8 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     if (episodes === 1) {
       lines.push(`1 ${episodeWord} was timed, lasting ${round(totalMinutes)} min.`);
     } else if (episodes > 1) {
-      lines.push(`${plural(episodes, episodeWord)} were timed, averaging ${round(totalMinutes / episodes)} min each (longest ${round(longest / 60)} min).`);
+      const longestSuffix = longest > 0 ? ` (longest ${round(longest / 60)} min)` : '';
+      lines.push(`${plural(episodes, episodeWord)} were timed, averaging ${round(totalMinutes / episodes)} min each${longestSuffix}.`);
     }
     // Only sessions with an observation time count toward the percentage, on both sides of the division.
     const observedSessions = data.map((d, i) => ({ minutes: Number(d.observationMinutes) || 0, behavior: durations[i].totalMinutes })).filter(s => s.minutes > 0);
@@ -518,13 +523,14 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
   if (isLatencyGoal(goal)) {
     const latencies = data.map(d => summarizeLatency(d));
     const trials = sum(latencies.map(l => l.trialCount));
+    const responded = sum(latencies.map(l => l.respondedCount));
     const noResponse = sum(latencies.map(l => l.noResponseCount));
     const times = latencies.flatMap(l => l.latencies.filter((v): v is number => v !== null)).sort((a, b) => a - b);
     if (trials > 0) {
       const middle = median(times);
-      if (times.length === 0) {
+      if (times.length === 0 && responded === 0) {
         lines.push(`${name} did not respond in any of the ${plural(trials, 'trial')}.`);
-      } else {
+      } else if (times.length > 0) {
         lines.push(`${name} responded in ${times.length} of ${plural(trials, 'trial')} (median ${plural(round(middle!), 'second')}, fastest ${plural(round(times[0]), 'second')})${noResponse ? ` and did not respond in ${noResponse}` : ''}.`);
       }
     }

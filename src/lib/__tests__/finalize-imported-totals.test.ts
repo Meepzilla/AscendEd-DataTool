@@ -47,3 +47,47 @@ describe('finalizing data without the timer records', () => {
     expect(finalizeBehaviorData('BEHAVIOR_LATENCY', { latencies: [2, 4], averageSeconds: null }).averageSeconds).toBe(3);
   });
 });
+
+describe('Reports reading imported built-in duration, latency, and ABC totals', () => {
+  it('measures imported duration, communication duration, latency, response time, and ABC totals when individual records are absent', async () => {
+    const { goalMeasure } = await import('@/lib/goal-measures');
+    const { buildNarrative } = await import('@/lib/report-narrative');
+    const { collectRecordedGoalSessions } = await import('@/lib/report-chart-views');
+
+    expect(goalMeasure(builtIn('BEHAVIOR_DURATION'), { totalSeconds: 600, episodeCount: 2 })).toBe(10);
+    expect(goalMeasure(builtIn('COMMUNICATION_DURATION'), { totalSeconds: 300 })).toBe(5);
+    expect(goalMeasure(builtIn('BEHAVIOR_LATENCY'), { averageSeconds: 4.5, trialCount: 3 })).toBe(4.5);
+    expect(goalMeasure(builtIn('RESPONSE_TIME'), { averageSeconds: 3.2, trialCount: 4 })).toBe(3.2);
+    expect(goalMeasure(builtIn('BEHAVIOR_ABC'), { incidentCount: 4 })).toBe(4);
+    expect(goalMeasure(customGoal('latency'), { averageSeconds: 6.5, trialCount: 2 })).toBe(6.5);
+
+    // An explicit empty records array (e.g. episodes/incidents deleted in Data Entry) still measures 0/null, not stale totals.
+    expect(goalMeasure(builtIn('BEHAVIOR_DURATION'), { episodeSeconds: [], totalSeconds: 600 })).toBeNull();
+    expect(goalMeasure(builtIn('BEHAVIOR_LATENCY'), { latencies: [], averageSeconds: 4.5 })).toBeNull();
+    expect(goalMeasure(builtIn('BEHAVIOR_ABC'), { incidents: [], incidentCount: 4 })).toBeNull();
+
+    // Reports chart series and narrative read the imported totals accurately instead of 0 or "did not respond".
+    const durGoal = builtIn('BEHAVIOR_DURATION');
+    const latGoal = { ...builtIn('BEHAVIOR_LATENCY'), id: 'g-lat', name: 'Latency' } as Goal;
+    const abcGoal = { ...builtIn('BEHAVIOR_ABC'), id: 'g-abc', name: 'ABC' } as Goal;
+    const student = { id: 's1', name: 'Ava', goals: [durGoal, latGoal, abcGoal] } as never;
+    const sessions = [{
+      sessionId: 'sess-1', studentId: 's1', studentName: 'Ava', date: '2026-11-01', time: '09:00', activity: '', notes: '',
+      originalGoalHeaders: [durGoal, latGoal, abcGoal],
+      goals: [
+        { goalId: durGoal.id, goalName: durGoal.name, goalType: 'BEHAVIOR_DURATION', data: { totalSeconds: 600, episodeCount: 2 } },
+        { goalId: latGoal.id, goalName: latGoal.name, goalType: 'BEHAVIOR_LATENCY', data: { averageSeconds: 4.5, trialCount: 3 } },
+        { goalId: abcGoal.id, goalName: abcGoal.name, goalType: 'BEHAVIOR_ABC', data: { incidentCount: 4 } },
+      ],
+    }] as never;
+    expect(collectRecordedGoalSessions(durGoal, sessions).map(r => r.value)).toEqual([10]);
+    expect(collectRecordedGoalSessions(latGoal, sessions).map(r => r.value)).toEqual([4.5]);
+    expect(collectRecordedGoalSessions(abcGoal, sessions).map(r => r.value)).toEqual([4]);
+
+    const narrative = buildNarrative({ student, goals: [durGoal, latGoal, abcGoal], sessions });
+    expect(narrative).toContain('2 episodes were timed');
+    expect(narrative).not.toContain('longest 0 min');
+    expect(narrative).not.toContain('did not respond in any of the 3 trials');
+    expect(narrative).toContain('4 incidents were recorded');
+  });
+});
