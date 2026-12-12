@@ -14,7 +14,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     title: "Reset Buttons Swapped in Data Entry",
     summary: "Puts Reset Time to Before ahead of Reset Time to Now in Data Entry.",
     changes: [
-      { category: "improved", summary: "Reset Button Order", detail: "In Data Entry, Reset Time to Before now comes first, beside the session date, and Reset Time to Now second." },
+      { category: "improved", summary: "Swapped Reset Buttons", detail: "In Data Entry, Reset Time to Before now comes first, beside the session date, and Reset Time to Now second." },
     ],
   },
   {
