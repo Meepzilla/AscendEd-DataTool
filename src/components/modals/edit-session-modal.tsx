@@ -67,12 +67,20 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
   };
   // Goals re-entered in their new type in this form, with what they were before, so the change can be undone.
   const [reentered, setReentered] = useState<Record<string, { header: Goal; data: Record<string, unknown> | undefined }>>({});
+  // The button pressed is replaced by the other note's button; focus moves there instead of falling to the dialog.
+  const [focusAfterSwitch, setFocusAfterSwitch] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusAfterSwitch) return;
+    document.getElementById(focusAfterSwitch)?.focus();
+    setFocusAfterSwitch(null);
+  }, [focusAfterSwitch, formData]);
 
   // Replaces a goal's recorded data with blank inputs of the goal's current type, to enter this session again
   // in that type. Nothing is stored until Save Changes.
   const reenterInNewType = (header: Goal, current: Goal) => {
     const old = formData.goals?.find(g => g.goalId === header.id);
     setReentered(r => ({ ...r, [header.id]: { header, data: old?.data } }));
+    setFocusAfterSwitch(`keep-old-type-${header.id}`);
     setFormData(prev => ({
       ...prev,
       originalGoalHeaders: goalHeaders.map(h => (h.id === header.id ? current : h)),
@@ -88,6 +96,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
       goals: prev.goals?.map(g => (g.goalId === goalId ? { ...g, goalName: before.header.name, goalType: before.header.type, data: before.data ?? {} } : g)),
     }));
     setReentered(r => { const next = { ...r }; delete next[goalId]; return next; });
+    setFocusAfterSwitch(`reenter-new-type-${goalId}`);
   };
 
   // The form is filled when a session is opened for editing, not each time the stored list is reloaded (a save in another
@@ -259,7 +268,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                                             <span>
                                               This goal is now <span className="font-medium">{goalTypeLabel(newTypeGoal)}</span>. This session was recorded as {goalTypeLabel(originalGoal)}, so it shows that type&apos;s inputs.
                                             </span>
-                                            <Button type="button" size="sm" variant="outline" onClick={() => reenterInNewType(originalGoal, newTypeGoal)}>
+                                            <Button id={`reenter-new-type-${sessionGoal.goalId}`} type="button" size="sm" variant="outline" onClick={() => reenterInNewType(originalGoal, newTypeGoal)}>
                                               Re-enter as {goalTypeLabel(newTypeGoal)}
                                             </Button>
                                           </div>
@@ -267,7 +276,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                                         {wasReentered && (
                                           <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
                                             <span>Enter this session&apos;s data as {goalTypeLabel(originalGoal)}. The {goalTypeLabel(reentered[sessionGoal.goalId].header)} data is replaced when you save.</span>
-                                            <Button type="button" size="sm" variant="ghost" onClick={() => undoReenter(sessionGoal.goalId)}>
+                                            <Button id={`keep-old-type-${sessionGoal.goalId}`} type="button" size="sm" variant="ghost" onClick={() => undoReenter(sessionGoal.goalId)}>
                                               Keep the {goalTypeLabel(reentered[sessionGoal.goalId].header)} data
                                             </Button>
                                           </div>

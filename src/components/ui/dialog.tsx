@@ -29,10 +29,45 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+
+/**
+ * Dialogs here are opened from state, not a Radix trigger, so on close Radix had nowhere to return focus and it
+ * fell to the page body (WCAG 2.4.3). The element focused when the dialog opened gets focus back instead, while
+ * it is still on the page. The opener is read while the dialog's content first renders (<OpenerCapture />), before
+ * an autoFocus field inside the dialog can take focus.
+ */
+export function useReturnFocus<C extends Event>(onCloseAutoFocus?: (e: C) => void) {
+  const opener = React.useRef<HTMLElement | null>(null)
+  return {
+    opener,
+    onCloseAutoFocus: (e: C) => {
+      onCloseAutoFocus?.(e)
+      const el = opener.current
+      opener.current = null
+      if (e.defaultPrevented || !el || !el.isConnected) return
+      e.preventDefault()
+      el.focus()
+    },
+  }
+}
+
+/** Rendered first inside a dialog's content: notes what had focus as the dialog opens. */
+export function OpenerCapture({ opener }: { opener: React.MutableRefObject<HTMLElement | null> }) {
+  React.useState(() => {
+    if (typeof document === 'undefined') return null
+    const active = document.activeElement
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null
+    return null
+  })
+  return null
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onCloseAutoFocus, ...props }, ref) => {
+  const { opener, onCloseAutoFocus: returnFocus } = useReturnFocus(onCloseAutoFocus)
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -42,7 +77,9 @@ const DialogContent = React.forwardRef<
         className
       )}
       {...props}
+      onCloseAutoFocus={returnFocus}
     >
+      <OpenerCapture opener={opener} />
       {children}
       <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <X className="h-4 w-4" />
@@ -50,7 +87,8 @@ const DialogContent = React.forwardRef<
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
-))
+  )
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({

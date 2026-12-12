@@ -25,7 +25,7 @@ export default function StatTile({ label, value, explanation, icon, className, v
   const body = (
     <>
       {icon}
-      <span className={cn('block font-bold', valueClassName)}>{value}</span>
+      <span className={cn('block font-bold', valueClassName)}>{value}</span>{' '}
       <span className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
         {label}
         {explanation && <Info className="h-3 w-3 shrink-0 opacity-70" aria-hidden />}
@@ -41,7 +41,8 @@ export default function StatTile({ label, value, explanation, icon, className, v
         <button
           type="button"
           className={cn(tileClass, 'w-full cursor-help hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary')}
-          aria-label={`${label}: ${typeof value === 'string' || typeof value === 'number' ? value : ''}. Show how it is worked out`}
+          // The name starts with the tile's visible text (value, then label) so voice control can say what is shown (WCAG 2.5.3).
+          aria-label={`${typeof value === 'string' || typeof value === 'number' ? `${value} ` : ''}${label}. Show how it is worked out`}
           onPointerEnter={e => { if (e.pointerType === 'mouse' && !open) { byHover.current = true; setOpen(true); } }}
           onPointerLeave={e => { if (e.pointerType === 'mouse' && byHover.current) { byHover.current = false; setOpen(false); } }}
           // A click after hovering keeps it open (instead of the trigger closing it).

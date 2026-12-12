@@ -30,7 +30,7 @@ const TallyButton: React.FC<TallyButtonProps> = ({ label, count, title, classNam
       onClick={onIncrement}
       {...longPressHandlers}
       title={`${title}: tap or click to add one; press and hold, or right-click, to remove one.`}
-      aria-label={`${title}: ${count}`}
+      aria-label={`${label}: ${count} (${title})`}
       disabled={disabled}
     >
       {label}: {count}

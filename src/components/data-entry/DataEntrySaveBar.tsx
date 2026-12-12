@@ -97,7 +97,7 @@ export default function DataEntrySaveBar({
 
         <div className="flex flex-wrap short:flex-nowrap justify-end gap-2 ml-auto">
           {/* Always in view, unlike the Add a Student card at the far end of the cards. */}
-          <Button variant="outline" onClick={onAddStudent} size="lg" className={SHORT_BUTTON} aria-label="Add a student"
+          <Button variant="outline" onClick={onAddStudent} size="lg" className={SHORT_BUTTON} aria-label="Add Student"
             disabled={!canAddStudent} title="Add another student's card (Alt+W)">
             <PlusCircle className="mr-2 h-5 w-5" />
             Add<span className="hidden sm:inline short:hidden">&nbsp;Student</span>
