@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.1.0",
+    date: "2026-12-12",
+    title: "Optional One Tab at a Time Mode",
+    summary: "Adds an optional setting to keep Data Entry and Passcode Protection settings open in only one browser tab at a time.",
+    changes: [
+      { category: "added", summary: "One Tab at a Time Setting", detail: "In Settings → Interface, you can now turn on \"One Tab at a Time\" (off by default, saved on this device only). While it is on, Data Entry and Passcode Protection settings stay open in only one browser tab at a time to prevent duplicate saves or conflicting changes across tabs, and any second tab shows a notice with a \"Use this tab instead\" button." },
+    ],
+  },
+  {
     version: "5.0.6",
     date: "2026-12-12",
     title: "Data Safety, Report, Import and Passcode Fixes",

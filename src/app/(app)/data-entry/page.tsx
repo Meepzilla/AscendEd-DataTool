@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
 import AppLoadingSkeleton from '@/components/layout/AppLoadingSkeleton';
+import SingleTabGate from '@/components/SingleTabGate';
 
 const DataEntryContent = dynamic(() => import('@/components/data-entry/DataEntryContent'), {
   loading: () => <DataEntryPageSkeleton />,
@@ -45,8 +46,15 @@ export default function DataEntryPage() {
   }
 
   return (
-    <Suspense fallback={<DataEntryPageSkeleton />}>
-      <DataEntryContent />
-    </Suspense>
+    <SingleTabGate
+      scope="data-entry"
+      title="Data Entry"
+      description="Only one browser tab can record sessions at a time while One Tab at a Time is turned on. Close Data Entry in the other tab or switch to this tab to continue."
+      showDashboardLink
+    >
+      <Suspense fallback={<DataEntryPageSkeleton />}>
+        <DataEntryContent />
+      </Suspense>
+    </SingleTabGate>
   );
 }

@@ -8,6 +8,7 @@ import { Settings } from 'lucide-react';
 import BackupRestoreCard from '@/components/settings/BackupRestoreCard';
 import CommFunctionsCard from '@/components/settings/CommFunctionsCard';
 import PasscodeCard from '@/components/settings/PasscodeCard';
+import SingleTabGate from '@/components/SingleTabGate';
 import DeleteDataCard from '@/components/settings/DeleteDataCard';
 import ImportStudentsCard from '@/components/settings/ImportStudentsCard';
 import InterfaceSettingsCard from '@/components/settings/InterfaceSettingsCard';
@@ -37,7 +38,13 @@ export default function SettingsPage() {
 
       <ImportStudentsCard />
 
-      <PasscodeCard />
+      <SingleTabGate
+        scope="passcode-settings"
+        title="Passcode Protection"
+        description="Only one browser tab can change passcode settings at a time while One Tab at a Time is turned on. Close Settings in the other tab or switch to this tab to continue."
+      >
+        <PasscodeCard />
+      </SingleTabGate>
 
       <InterfaceSettingsCard />
 
