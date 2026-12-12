@@ -37,6 +37,18 @@ function DialogFromState() {
     </>
   );
 }
+function DialogWithAutoFocusField() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button id="opener" onClick={() => setOpen(true)}>Back Up Now</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {/* Like Back Up Now's password: a field that takes focus as the dialog opens. */}
+        <DialogContent><DialogTitle>Back up</DialogTitle><DialogDescription>Password</DialogDescription><input autoFocus /></DialogContent>
+      </Dialog>
+    </>
+  );
+}
 function AlertFromState() {
   const [open, setOpen] = useState(false);
   return (
@@ -50,15 +62,17 @@ function AlertFromState() {
 }
 
 describe('Dialogs return focus to what opened them', () => {
-  for (const [name, Component] of [['Dialog', DialogFromState], ['AlertDialog', AlertFromState]] as const) {
+  for (const [name, Component] of [['Dialog', DialogFromState], ['Dialog with an autoFocus field', DialogWithAutoFocusField], ['AlertDialog', AlertFromState]] as const) {
     it(`${name}: Escape puts focus back on the opener`, async () => {
       render(<Component />);
       const opener = document.getElementById('opener') as HTMLButtonElement;
       opener.focus();
       await act(async () => { opener.click(); });
+      await act(() => new Promise(resolve => setTimeout(resolve, 30)));
       expect(document.activeElement).not.toBe(opener);
       press('Escape');
-      await act(async () => {});
+      // Radix moves focus on close from a timer (FocusScope unmount), so wait a moment for it.
+      await act(() => new Promise(resolve => setTimeout(resolve, 30)));
       expect(document.activeElement).toBe(opener);
     });
   }
@@ -74,5 +88,7 @@ describe('Names contain the visible text', () => {
     render(<StatTile label="Held" value={1} explanation="Goals held." />);
     const button = document.querySelector('button')!;
     expect(button.getAttribute('aria-label')!.startsWith('1 Held')).toBe(true);
+    // The visible text reads "1 Held", not "1Held" (the number and label are separate blocks).
+    expect(button.textContent!.replace(/\s+/g, ' ').trim()).toBe('1 Held');
   });
 });

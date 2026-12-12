@@ -25,7 +25,7 @@ export default function StatTile({ label, value, explanation, icon, className, v
   const body = (
     <>
       {icon}
-      <span className={cn('block font-bold', valueClassName)}>{value}</span>
+      <span className={cn('block font-bold', valueClassName)}>{value}</span>{' '}
       <span className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
         {label}
         {explanation && <Info className="h-3 w-3 shrink-0 opacity-70" aria-hidden />}
