@@ -464,11 +464,12 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const plan = planSessionImport(studentsRef.current, sessionsRef.current, sessionsToImport, currentUser.uid);
     const { newCount, duplicateCount, unmatchedCount, addedGoalCount } = plan;
     if (newCount === 0 && addedGoalCount === 0) return { newCount, duplicateCount, unmatchedCount, addedGoalCount };
-    const next = { students: plan.students, goalTemplates: templatesRef.current, sessions: plan.sessions };
+    const next = { students: addedGoalCount > 0 ? plan.students : studentsRef.current, goalTemplates: templatesRef.current, sessions: plan.sessions };
     // One transaction: new goals on the students and the sessions that use them are
     // stored together, so a quota failure cannot leave one without the other. Only students and sessions are written
-    // so a damaged goal templates list doesn't block importing sessions.
-    if (!(await applyTransaction(next, ['students', 'sessions']))) {
+    // so a damaged goal templates list doesn't block importing sessions. The students are written only when the
+    // import added goals to them: otherwise they are unchanged, and a damaged students list mustn't block it either.
+    if (!(await applyTransaction(next, addedGoalCount > 0 ? ['students', 'sessions'] : ['sessions']))) {
       throw new Error("The device's storage is full, so the sessions couldn't be saved.");
     }
     applyLists(next);

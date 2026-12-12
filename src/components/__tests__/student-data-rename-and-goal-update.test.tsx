@@ -225,28 +225,58 @@ describe('deleting students and importing sessions with damaged goal templates',
     act(() => root.unmount());
   });
 
-  it('importSessions still works when the goal templates list is damaged (writes only students and sessions)', async () => {
+  it('importSessions still works when the goal templates list is damaged (writes only the lists it changes)', async () => {
     const root = await mount();
     unreadable.add(KEYS.templates);
     writes.length = 0;
     let newCount = 0;
     await act(async () => {
-      const res = await api.importSessions([{
-        studentId: 's1',
-        studentName: 'Jonathan Smith',
-        date: '2026-04-01',
-        time: '10:00',
-        activity: 'Reading',
-        notes: '',
-        goals: [{ goalId: 'g1', goalName: 'Follow directions', goalType: 'DISCRETE_TRIALS', data: { trials: ['correct'] } }],
-        originalGoalHeaders: [],
-        sourceSessionId: 'imported-1',
-      }]);
+      const res = await api.importSessions([importedSession('imported-1')]);
       newCount = res.newCount;
     });
     expect(newCount).toBe(1);
-    expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
+    // The session's goal is already on the student, so no goal is added and the students list isn't written.
+    expect(writes).toEqual([KEYS.sessions]);
     expect((stored.get(KEYS.sessions) as SessionData[]).some(s => s.sessionId === 'imported-1')).toBe(true);
+    act(() => root.unmount());
+  });
+});
+
+const importedSession = (sourceSessionId: string, goalId = 'g1', goalName = 'Follow directions') => ({
+  studentId: 's1',
+  studentName: 'Jonathan Smith',
+  date: '2026-04-01',
+  time: '10:00',
+  activity: 'Reading',
+  notes: '',
+  goals: [{ goalId, goalName, goalType: 'DISCRETE_TRIALS' as const, data: { trials: ['correct'] } }],
+  originalGoalHeaders: [],
+  sourceSessionId,
+});
+
+describe('importing sessions that add no goals', () => {
+  it('writes only the sessions, so a damaged students list does not block the import', async () => {
+    const root = await mount();
+    const studentsBefore = JSON.stringify(stored.get(KEYS.students));
+    unreadable.add(KEYS.students);
+    writes.length = 0;
+    let res: Awaited<ReturnType<typeof api.importSessions>> | undefined;
+    await act(async () => { res = await api.importSessions([importedSession('imported-2')]); });
+    expect(res).toMatchObject({ newCount: 1, addedGoalCount: 0 });
+    expect(writes).toEqual([KEYS.sessions]);
+    expect(JSON.stringify(stored.get(KEYS.students))).toBe(studentsBefore);
+    expect(api.sessions.some(s => s.sessionId === 'imported-2')).toBe(true);
+    act(() => root.unmount());
+  });
+
+  it('still writes the students and sessions together when the import adds a goal', async () => {
+    const root = await mount();
+    writes.length = 0;
+    let res: Awaited<ReturnType<typeof api.importSessions>> | undefined;
+    await act(async () => { res = await api.importSessions([importedSession('imported-3', 'g-new', 'Answer wh- questions')]); });
+    expect(res).toMatchObject({ newCount: 1, addedGoalCount: 1 });
+    expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
+    expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.goals.map(g => g.name)).toContain('Answer wh- questions');
     act(() => root.unmount());
   });
 });
