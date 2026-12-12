@@ -713,7 +713,7 @@ export const LatencyInput: React.FC<BehaviorInputProps> = (props) => {
                 const curTimes = alignTimes(current.trialTimes, curSummary.latencies.length);
                 return { latencies: curSummary.latencies.slice(0, -1), trialTimes: curTimes.slice(0, -1) };
               }))}
-              disabled={disabled || summary.trialCount === 0}
+              disabled={disabled || summary.latencies.length === 0}
             >
               <Undo2 className="h-4 w-4" />
             </Button>
@@ -721,7 +721,7 @@ export const LatencyInput: React.FC<BehaviorInputProps> = (props) => {
         )}
         <p className="text-[11px] text-muted-foreground">Tap Cue Given when you {communication ? 'ask the question or give the prompt' : 'give the direction'}, then Responded when the student starts to respond.</p>
       </Field>
-      {summary.trialCount > 0 && (
+      {summary.latencies.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {summary.latencies.map((seconds, i) => (
             <span key={i} className={cn('rounded border px-1.5 py-0.5 text-xs', seconds === null && 'text-muted-foreground')}>

@@ -94,10 +94,19 @@ const enteredWork = (entry: DraftEntry) => {
  * ran, nothing would, and the saved entry came back as unsaved work the next time (saving it again made a
  * duplicate session). An entry that changed since (new work typed in) is left alone.
  */
-export function forgetSavedDraftEntry(uid: string | undefined, studentId: string, saved: DraftEntry): void {
+export function forgetSavedDraftEntry(
+  uid: string | undefined,
+  studentId: string,
+  saved: DraftEntry,
+  replacement?: DraftEntry,
+): void {
   const draft = loadDataEntryDraft(uid);
   const stored = draft?.students[studentId];
   if (!draft || !stored || enteredWork(stored) !== enteredWork(saved)) return;
+  if (replacement) {
+    saveDataEntryDraft(uid, { ...draft, students: { ...draft.students, [studentId]: draftEntryOf(replacement) } });
+    return;
+  }
   const { [studentId]: _saved, ...rest } = draft.students;
   saveDataEntryDraft(uid, { ...draft, students: rest });
 }
@@ -187,25 +196,49 @@ export function beginDraftEntrySave(
 
 /**
  * Restores a failed save's snapshot into the stored draft when the draft has no newer unsaved work for that student
- * (either empty, or currently holding only another in-flight save's snapshot).
+ * (either empty, or currently holding only another in-flight save's snapshot). If no draft exists yet, creates a
+ * minimal draft; if the student is missing from selectedStudentIds, adds them back so reopening doesn't drop them.
  */
 function restoreFailedDraftEntry(uid: string | undefined, studentId: string, failed: DraftEntry): void {
   const draft = loadDataEntryDraft(uid);
-  if (!draft) return;
+  if (!draft) {
+    saveDataEntryDraft(uid, {
+      savedAt: new Date().toISOString(),
+      sessionTime: '',
+      sessionEndTime: '',
+      selectedStudentIds: [studentId],
+      focusedStudentSlotIndex: 0,
+      focusedGoalIndexByStudentId: {},
+      isStudentAccessLocked: false,
+      isHeaderCardCollapsed: false,
+      students: { [studentId]: draftEntryOf(failed) },
+    });
+    return;
+  }
   const stored = draft.students[studentId];
   if (stored && !hasInFlightSaveMatching(uid, studentId, stored)) return;
-  saveDataEntryDraft(uid, { ...draft, students: { ...draft.students, [studentId]: draftEntryOf(failed) } });
+  const selectedStudentIds = draft.selectedStudentIds.includes(studentId)
+    ? draft.selectedStudentIds
+    : [...draft.selectedStudentIds, studentId];
+  saveDataEntryDraft(uid, {
+    ...draft,
+    selectedStudentIds,
+    students: { ...draft.students, [studentId]: draftEntryOf(failed) },
+  });
 }
 
 /**
  * Ends a save begun with beginDraftEntrySave: removes it by save id, updates the stored draft (removing its own
- * snapshot on success, or restoring it on failure if the draft holds no newer unsaved work), notifies other open tabs
- * on success so they clear matching cards instead of saving twice, and notifies every Data Entry screen listening.
+ * snapshot on success — or keeping another in-flight save's snapshot if one remains — or restoring it on failure if
+ * the draft holds no newer unsaved work), notifies other open tabs on success so they clear matching cards instead
+ * of saving twice, and notifies every Data Entry screen listening.
  */
 export function endDraftEntrySave(saveId: number, saved: boolean): void {
   const entry = savesInFlight.get(saveId);
   if (!entry) return;
   savesInFlight.delete(saveId);
+  // Refresh snapshot before draft updates so hasInFlightSaveMatching / draftEntriesSaving see only remaining saves.
+  inFlightSnapshot = [...savesInFlight.values()];
   const ended: EndedDraftSave = { ...entry, saved };
   endedSaves.set(saveId, ended);
   if (endedSaves.size > MAX_ENDED_HISTORY) {
@@ -213,12 +246,14 @@ export function endDraftEntrySave(saveId: number, saved: boolean): void {
     if (oldest !== undefined) endedSaves.delete(oldest);
   }
   if (saved) {
-    forgetSavedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
+    const remaining = draftEntriesSaving(entry.uid, entry.studentId);
+    const fallback = remaining.length > 0 ? remaining[remaining.length - 1].snapshot : undefined;
+    forgetSavedDraftEntry(entry.uid, entry.studentId, entry.snapshot, fallback);
     postDraftEntrySaved(entry.uid, entry.studentId, entry.snapshot);
   } else {
     restoreFailedDraftEntry(entry.uid, entry.studentId, entry.snapshot);
   }
-  emitRegistryChange();
+  for (const listener of [...registryListeners]) listener();
   for (const listener of [...saveListeners]) listener(ended);
 }
 

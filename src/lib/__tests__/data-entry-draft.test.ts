@@ -75,9 +75,10 @@ describe('in-flight draft entry saves (keyed by save id)', () => {
     expect(id1).not.toBe(id2);
     expect(draft.draftEntriesSaving('u', 's1').map(s => s.id)).toEqual([id1, id2]);
 
-    // Newer save succeeds first (removes s2 from draft), then older save fails (restores s1 into draft).
+    // Newer save succeeds first (replaces s2 in draft with still-in-flight s1 so closing now doesn't lose s1),
+    // then older save fails (keeps s1 in draft).
     draft.endDraftEntrySave(id2, true);
-    expect(draft.loadDataEntryDraft('u')?.students.s1).toBeUndefined();
+    expect(draft.loadDataEntryDraft('u')?.students.s1?.activity).toBe('First');
     expect(draft.draftEntriesSaving('u', 's1').map(s => s.id)).toEqual([id1]);
 
     draft.endDraftEntrySave(id1, false);
@@ -94,5 +95,21 @@ describe('in-flight draft entry saves (keyed by save id)', () => {
     const id1 = draft.beginDraftEntrySave('u', 's1', s1, {});
     draft.endDraftEntrySave(id1, false);
     expect(draft.loadDataEntryDraft('u')?.students.s1?.activity).toBe('Newer typed work');
+  });
+
+  it('reconstructs a minimal draft and restores selectedStudentIds when a save fails with no draft or student removed', () => {
+    const s1 = entry('Lost draft');
+    // Case A: no draft in storage at all.
+    const id1 = draft.beginDraftEntrySave('u', 's1', s1, {});
+    draft.endDraftEntrySave(id1, false);
+    expect(draft.loadDataEntryDraft('u')?.selectedStudentIds).toEqual(['s1']);
+    expect(draft.loadDataEntryDraft('u')?.students.s1?.activity).toBe('Lost draft');
+
+    // Case B: draft exists, but s1 was removed from selectedStudentIds while saving.
+    draft.saveDataEntryDraft('u', draftValue({ selectedStudentIds: ['s2'], students: {} }));
+    const id2 = draft.beginDraftEntrySave('u', 's1', s1, {});
+    draft.endDraftEntrySave(id2, false);
+    expect(draft.loadDataEntryDraft('u')?.selectedStudentIds).toEqual(['s2', 's1']);
+    expect(draft.loadDataEntryDraft('u')?.students.s1?.activity).toBe('Lost draft');
   });
 });

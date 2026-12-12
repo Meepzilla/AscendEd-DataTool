@@ -130,10 +130,11 @@ describe('updating a goal to a changed custom goal type', () => {
   it('clears a baseline that ends up on the wrong side of the target when direction flips', () => {
     // Increase (target 80, baseline 40) -> decrease: 40 < 80 is already below the decrease target.
     const toDecrease: CustomGoalType = { ...v1, version: 2, direction: 'decrease' };
-    const dec = applyCustomGoalTypeUpdate(goal, toDecrease);
+    const dec = applyCustomGoalTypeUpdate({ ...goal, baselineDate: '2026-09-01' } as Goal, toDecrease);
     expect(dec.targetDirection).toBe('decrease');
     expect(dec.sessionTargetValue).toBe(80);
     expect(dec.baseline).toBeUndefined();
+    expect(dec.baselineDate).toBeUndefined();
 
     // Decrease (target 2, baseline 10) -> increase: 10 > 2 is already above the increase target.
     const decCounter: CustomGoalType = { ...v1, kind: 'counter', counter: { label: 'Prompts', perMinute: false }, direction: 'decrease', defaultTarget: 2 };

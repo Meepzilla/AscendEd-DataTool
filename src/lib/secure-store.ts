@@ -440,12 +440,18 @@ export async function unsealForTests() {
  * open (as protection is still on) so it can simply be tried again. The next unlock seals the device again.
  */
 async function unseal() {
-  const config = readConfig();
-  if (!config || config.v !== 2 || !key) throw new Error('Unlock first');
-  if (config.check.startsWith(BOUND_PREFIX)) {
-    rewriteAll([], JSON.stringify({ ...config, check: await encryptWith(key, CHECK_TEXT) }));
-  }
-  sealedThisSession = false;
+  await withRowsLock(async () => {
+    const config = readConfig();
+    if (!config || config.v !== 2 || !key) throw new Error('Unlock first');
+    if (config.check.startsWith(BOUND_PREFIX)) {
+      const unbound = await encryptWith(key, CHECK_TEXT);
+      const latest = readConfig();
+      if (latest && latest.v === 2 && latest.check.startsWith(BOUND_PREFIX)) {
+        rewriteAll([], JSON.stringify({ ...latest, check: unbound }));
+      }
+    }
+    sealedThisSession = false;
+  });
 }
 
 /** The stored check value this session's data key last opened (see assertKeyCurrent). */
@@ -1650,11 +1656,15 @@ function rewriteAll(entries: [string, string | null][], configValue: string | nu
     if (configValue === null) localStorage.removeItem(CONFIG_KEY);
     else localStorage.setItem(CONFIG_KEY, configValue);
   } catch (error) {
+    // Two-pass rollback: clear all touched keys first to free any quota space taken by newly written
+    // entries before restoring previously stored values (otherwise restoring a removed large key can
+    // hit QuotaExceededError while a newly added entry is still stored).
+    previous.forEach((_value, storageKey) => {
+      try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
+    });
     previous.forEach((value, storageKey) => {
-      try {
-        if (value === null) localStorage.removeItem(storageKey);
-        else localStorage.setItem(storageKey, value);
-      } catch { /* it fit before */ }
+      if (value === null) return;
+      try { localStorage.setItem(storageKey, value); } catch { /* it fit before */ }
     });
     throw error;
   }
@@ -1794,9 +1804,10 @@ async function sealIfComplete(dek: CryptoKey, rowsBound: boolean): Promise<void>
       }
       const latestConfig = readConfig();
       if (!latestConfig || latestConfig.v !== 2 || key !== dek) return;
-      const sealedConfig: PasscodeConfigV2 = { ...latestConfig, check: await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT) };
+      const check = await encryptBound(dek, CHECK_TEXT, CHECK_CONTEXT);
       const finalConfig = readConfig();
-      if (!finalConfig || finalConfig.v !== 2 || key !== dek) return;
+      if (!finalConfig || finalConfig.v !== 2 || key !== dek || finalConfig.check !== latestConfig.check) return;
+      const sealedConfig: PasscodeConfigV2 = { ...finalConfig, check };
       // Through rewriteAll, which every other change to the stored settings at unlock uses too.
       rewriteAll([], JSON.stringify(sealedConfig));
       sealedThisSession = true;

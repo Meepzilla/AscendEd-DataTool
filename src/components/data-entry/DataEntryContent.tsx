@@ -82,16 +82,15 @@ export default function DataEntryContent() {
   const allInFlightSaves = useSyncExternalStore(subscribeInFlightDraftSaves, getInFlightDraftSaves, getInFlightDraftSaves);
   const inFlightSaves = useMemo(() => allInFlightSaves.filter(s => s.uid === uid), [allInFlightSaves, uid]);
   // At open, any draft entry whose exact entered work is currently being saved by an earlier visit is left off
-  // the cards (so reopening doesn't load it as unsaved work and save it twice). Keep those save ids so if one
-  // fails between render and the effect subscription below, we still restore it onto the card.
+  // the cards (so reopening doesn't load it as unsaved work and save it twice). Watch every in-flight save id for
+  // this user so if any fails between render and the effect subscription below, we still catch up and restore it.
   const [{ draftForCards, watchedAtOpen }] = useState(() => {
-    if (!draft) return { draftForCards: undefined, watchedAtOpen: [] as number[] };
-    const watched: number[] = [];
+    const watched = getInFlightDraftSaves().filter(s => s.uid === uid).map(s => s.id);
+    if (!draft) return { draftForCards: undefined, watchedAtOpen: watched };
     const cards: DataEntryDraft['students'] = {};
     for (const [studentId, entry] of Object.entries(draft.students)) {
       const matching = draftEntriesSaving<StudentSessionState>(uid, studentId).filter(s => sameEnteredWork(s.snapshot, entry));
-      if (matching.length > 0) watched.push(...matching.map(s => s.id));
-      else cards[studentId] = entry;
+      if (matching.length === 0) cards[studentId] = entry;
     }
     return { draftForCards: cards, watchedAtOpen: watched };
   });
@@ -216,12 +215,21 @@ export default function DataEntryContent() {
     return unsubscribe;
   }, [uid, saveOwner, toast, watchedAtOpen]);
 
-  // If another open tab saves the exact same work currently sitting on a card, clear that card so it isn't saved twice.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  // When another open tab saves the exact same work currently sitting on a card, clear that card so it isn't saved
+  // twice, without overwriting the shared localStorage draft (which may hold that other tab's other in-flight students).
+  const skipNextDraftWriteRef = useRef(false);
   useEffect(() => subscribeOtherTabDraftSaves(({ uid: savedFor, studentId, workMatches }) => {
     if (savedFor !== uid) return;
     setStudentSessionStates(prev => {
       const current = prev[studentId];
       if (!current || !workMatches(current)) return prev;
+      skipNextDraftWriteRef.current = true;
       return { ...prev, [studentId]: blankStudentState(current) };
     });
   }), [uid]);
@@ -269,6 +277,10 @@ export default function DataEntryContent() {
   // Keep the draft up to date. Only students with unsaved entries are stored.
   useEffect(() => {
     if (students.length > 0 && Object.keys(studentSessionStates).length === 0) return;
+    if (skipNextDraftWriteRef.current) {
+      skipNextDraftWriteRef.current = false;
+      return;
+    }
     const ok = saveDataEntryDraft(uid, buildDraft());
     if (!ok && !draftFailureToastShown.current) {
       draftFailureToastShown.current = true;
@@ -286,12 +298,12 @@ export default function DataEntryContent() {
     else toast({ title: "Still couldn't save the draft", description: "This device's storage is full or unavailable. Save the sessions now to keep the entries.", variant: 'destructive' });
   }, [uid, buildDraft, toast]);
 
-  // Students whose unsaved entries the failed draft is (not) keeping, for the recovery indicator.
+  // Students whose unsaved entries (or saves in progress) the failed draft is (not) keeping, for the recovery indicator.
   const unsavedStudentNames = useMemo(() =>
     selectedStudentIds
-      .filter(id => hasUnsavedEntry(studentSessionStates[id], goalDefaults))
+      .filter(id => inFlightSaves.some(s => s.studentId === id) || hasUnsavedEntry(studentSessionStates[id], goalDefaults))
       .map(id => studentSessionStates[id]?.studentName ?? 'A student'),
-    [selectedStudentIds, studentSessionStates, goalDefaults]);
+    [selectedStudentIds, inFlightSaves, studentSessionStates, goalDefaults]);
 
   useEffect(() => {
     if (draftHadEntries && !openedSinceAppLoad) {
@@ -355,7 +367,7 @@ export default function DataEntryContent() {
     // the state change goes nowhere and the saved entry would otherwise come back as unsaved work (or a failed one
     // would be lost). A Data Entry screen opened again meanwhile hears how it went.
     endDraftEntrySave(job.id, saved);
-    if (saved) return;
+    if (saved || !mountedRef.current) return;
     const { lost } = restoreAfterFailedSave(statesRef.current[job.studentId], job.cleared, job.snapshot);
     setStudentSessionStates(prev => ({ ...prev, [job.studentId]: restoreAfterFailedSave(prev[job.studentId], job.cleared, job.snapshot).state }));
     if (lost.length > 0) {
@@ -641,12 +653,12 @@ export default function DataEntryContent() {
     }
     const outgoingId = selectedStudentIds[index];
     const state = outgoingId ? studentSessionStates[outgoingId] : undefined;
-    if (state && hasUnsavedEntry(state, goalDefaults)) {
+    if (state && (inFlightSaves.some(s => s.studentId === outgoingId) || hasUnsavedEntry(state, goalDefaults))) {
       setPendingSlotChange({ studentId: outgoingId, studentName: state.studentName, apply });
       return;
     }
     apply();
-  }, [isStudentAccessLocked, selectedStudentIds, studentSessionStates, goalDefaults, toast]);
+  }, [isStudentAccessLocked, selectedStudentIds, studentSessionStates, inFlightSaves, goalDefaults, toast]);
   const handleStudentSelect = useCallback((studentId: string, index: number) => {
     if (selectedStudentIds[index] === studentId) return;
     guardSlotChange(index, () => applyStudentSelect(studentId, index));
@@ -667,17 +679,17 @@ export default function DataEntryContent() {
       return;
     }
     const unsaved = selectedStudentIds
-      .filter(id => hasUnsavedEntry(studentSessionStates[id], goalDefaults))
+      .filter(id => inFlightSaves.some(s => s.studentId === id) || hasUnsavedEntry(studentSessionStates[id], goalDefaults))
       .map(id => studentSessionStates[id]?.studentName ?? 'A student');
     setConfirmRemoveAll(unsaved);
-  }, [isStudentAccessLocked, selectedStudentIds, studentSessionStates, goalDefaults, toast]);
+  }, [isStudentAccessLocked, selectedStudentIds, inFlightSaves, studentSessionStates, goalDefaults, toast]);
 
   const removeStudentSlot = useCallback((indexToRemove: number) => {
     guardSlotChange(indexToRemove, () => applyRemoveStudentSlot(indexToRemove));
   }, [guardSlotChange, applyRemoveStudentSlot]);
 
   // Load Group: the group's (active) students fill the slots, in the group's order. A student already in a slot
-  // with unsaved entries keeps their slot (after the group), so nothing entered is lost.
+  // with unsaved entries (or a save in progress) keeps their slot (after the group), so nothing entered is lost.
   const loadGroup = useCallback((group: StudentGroup) => {
     if (isStudentAccessLocked) {
       toast({ title: 'Access Locked', description: 'Student access is locked. Unlock to make changes.' });
@@ -688,14 +700,14 @@ export default function DataEntryContent() {
       toast({ title: 'Nothing to load', description: `${group.name} has no active students.` });
       return;
     }
-    const kept = selectedStudentIds.filter(id => !ids.includes(id) && hasUnsavedEntry(studentSessionStates[id], goalDefaults));
+    const kept = selectedStudentIds.filter(id => !ids.includes(id) && (inFlightSaves.some(s => s.studentId === id) || hasUnsavedEntry(studentSessionStates[id], goalDefaults)));
     setSelectedStudentIds([...ids, ...kept]);
     setFocusedStudentSlotIndex(0);
     toast({
       title: `Loaded ${group.name}`,
       description: `${ids.length} student${ids.length === 1 ? '' : 's'}${kept.length ? `; kept ${kept.length} with unsaved entries` : ''}.`,
     });
-  }, [isStudentAccessLocked, activeStudents, selectedStudentIds, studentSessionStates, goalDefaults, setSelectedStudentIds, setFocusedStudentSlotIndex, toast]);
+  }, [isStudentAccessLocked, activeStudents, selectedStudentIds, inFlightSaves, studentSessionStates, goalDefaults, setSelectedStudentIds, setFocusedStudentSlotIndex, toast]);
 
   // The dashboard's group buttons open Data Entry as /data-entry?group=<id>: that group is loaded once, when the
   // students are there to load and their cards are built. Before the cards are built (with any unsaved entries

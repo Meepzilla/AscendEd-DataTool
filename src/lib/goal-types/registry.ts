@@ -118,6 +118,8 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
     if (raw === null) return null;
     const isPct = type === 'BEHAVIOR_INTERVAL' || (type === 'BEHAVIOR_ABC' && goalDirection(goal) === 'increase');
     const value = isPct ? Math.min(100, Math.max(0, raw)) : Math.max(0, raw);
+    // Latency and interval return null when untouched, so a non-null 0 (0s response or 0% intervals) is real data.
+    if (type === 'BEHAVIOR_LATENCY' || type === 'BEHAVIOR_INTERVAL') return value;
     return data.recorded === true || value !== 0 ? value : null;
   }
 

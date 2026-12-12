@@ -174,7 +174,8 @@ export function vocabularyPeriodHistory(
  * An item mastery goal's items for the report period: whether each is mastered (and its tries and correct) counts
  * the goal's sessions in `history` up to the period's last session, as the aim line does, so an item mastered before
  * the period isn't "not mastered" in it. `results` and `masteredBySession` line up with `recorded` (the period).
- * Only items on the goal's list or tried in the period are returned.
+ * When the goal has an item list, only items on the list or tried in the period are returned; without a list,
+ * every item recorded through the period is kept.
  */
 export function itemMasteryThroughPeriod(
   goal: Goal,

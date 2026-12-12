@@ -276,9 +276,29 @@ export function intervalSetup(data: Record<string, any> = {}, fallback: Partial<
 
 export function summarizeIntervals(data: Record<string, any> = {}, now = Date.now(), fallback: Partial<IntervalSetup> = {}) {
   const setup = intervalSetup(data, fallback);
-  const intervals: (boolean | null)[] = (Array.isArray(data.intervals) ? data.intervals : [])
+  const hasIntervals = Array.isArray(data.intervals);
+  const intervals: (boolean | null)[] = (hasIntervals ? data.intervals : [])
     .slice(0, setup.intervalCount)
     .map((v: unknown) => (v === true || v === false ? v : null));
+  if (!hasIntervals && !data.timerStartedAt) {
+    const rawPct = data.percentIntervals;
+    const parsedPct = rawPct !== null && rawPct !== undefined && rawPct !== '' ? Number(rawPct) : Number.NaN;
+    const percent = Number.isFinite(parsedPct) ? Math.min(100, Math.max(0, parsedPct)) : null;
+    const parsedScored = Number(data.scoredCount);
+    const scored = Number.isFinite(parsedScored) && parsedScored > 0 ? Math.round(parsedScored) : 0;
+    const occurred = percent !== null && scored > 0 ? Math.round((percent / 100) * scored) : 0;
+    return {
+      ...setup,
+      intervals,
+      occurred,
+      scored,
+      percent,
+      timerStarted: false,
+      running: false,
+      currentInterval: null,
+      secondsLeftInInterval: null,
+    };
+  }
   const occurred = intervals.filter(v => v === true).length;
   const scored = intervals.filter(v => v !== null).length;
   const elapsedSeconds = data.timerStartedAt ? Math.max(0, (now - Number(data.timerStartedAt)) / 1000) : null;

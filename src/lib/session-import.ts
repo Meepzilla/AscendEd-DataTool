@@ -280,7 +280,7 @@ export function planSessionImport(currentStudents: Student[], currentSessions: S
       }
       if (!student.goals.includes(goal)) needed.push(goal);
       if (goalFields.goalId) {
-        resolved.set(goalFields.goalId, goal);
+        if (!resolved.has(goalFields.goalId)) resolved.set(goalFields.goalId, goal);
         if (!claimedBy.has(goal)) claimedBy.set(goal, goalFields.goalId);
       }
       used.add(goal);

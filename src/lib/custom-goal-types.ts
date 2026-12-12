@@ -203,6 +203,7 @@ type CustomTypedItem = {
   targetDirection?: TargetDirection;
   sessionTargetValue?: number;
   baseline?: number;
+  baselineDate?: string;
 };
 
 /**
@@ -244,6 +245,7 @@ export function customGoalTypeUpdateFields(item: CustomTypedItem, latest: Custom
     && (latest.direction === 'increase' ? item.baseline > nextTarget : item.baseline < nextTarget);
   if (typeof item.baseline === 'number' && (!sameUnit || !fits(item.baseline) || wrongSide)) {
     fields.baseline = undefined;
+    if (item.baselineDate !== undefined) fields.baselineDate = undefined;
   }
   return fields;
 }
