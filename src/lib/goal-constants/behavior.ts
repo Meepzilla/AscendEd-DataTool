@@ -190,9 +190,18 @@ export function summarizeFrequency(data: Record<string, any> = {}) {
 
 export function summarizeDuration(data: Record<string, any> = {}, now = Date.now()) {
   // An episode that isn't a number (damaged data) is left out, so it can't turn the whole summary into NaN.
-  const episodes: number[] = Array.isArray(data.episodeSeconds) ? data.episodeSeconds.map(Number).filter(Number.isFinite) : [];
+  const hasEpisodes = Array.isArray(data.episodeSeconds);
+  const episodes: number[] = hasEpisodes ? data.episodeSeconds.map(Number).filter(Number.isFinite) : [];
   const runningSeconds = data.runningSince ? Math.max(0, Math.round((now - Number(data.runningSince)) / 1000)) : 0;
-  const totalSeconds = episodes.reduce((sum, s) => sum + s, 0) + runningSeconds;
+  const fromEpisodes = episodes.reduce((sum, s) => sum + s, 0) + runningSeconds;
+  // Sessions imported with only summary totals have no episodeSeconds array: fall back to the stored totals.
+  const importedOnly = !hasEpisodes && !data.runningSince;
+  const storedSeconds = Number(data.totalSeconds ?? data.seconds);
+  const totalSeconds = importedOnly && Number.isFinite(storedSeconds) && storedSeconds > 0 ? storedSeconds : fromEpisodes;
+  const storedCount = Number(data.episodeCount);
+  const episodeCount = importedOnly
+    ? (Number.isFinite(storedCount) && storedCount > 0 ? Math.round(storedCount) : (totalSeconds > 0 ? 1 : 0))
+    : episodes.length + (data.runningSince ? 1 : 0);
   const minutes = Number(data.observationMinutes) || 0;
   return {
     episodes,
@@ -200,16 +209,20 @@ export function summarizeDuration(data: Record<string, any> = {}, now = Date.now
     runningSeconds,
     totalSeconds,
     totalMinutes: totalSeconds / 60,
-    episodeCount: episodes.length + (data.runningSince ? 1 : 0),
+    episodeCount,
     longestSeconds: Math.max(0, runningSeconds, ...episodes),
     percentOfObservation: minutes > 0 ? Math.min(100, (totalSeconds / (minutes * 60)) * 100) : null,
   };
 }
 
 export function summarizeAbc(data: Record<string, any> = {}) {
-  const incidents: AbcIncident[] = Array.isArray(data.incidents) ? data.incidents : [];
+  const hasIncidents = Array.isArray(data.incidents);
+  const incidents: AbcIncident[] = hasIncidents ? data.incidents : [];
   const replacementCount = incidents.filter(isReplacementIncident).length;
-  const problemCount = incidents.length - replacementCount;
+  // Sessions imported with only an incidentCount (no incidents array) fall back to the stored count.
+  const storedCount = Number(data.incidentCount);
+  const incidentCount = !hasIncidents && Number.isFinite(storedCount) && storedCount > 0 ? Math.round(storedCount) : incidents.length;
+  const problemCount = hasIncidents ? incidents.length - replacementCount : incidentCount;
   const tally = (values: string[]) => Object.entries(values.reduce<Record<string, number>>((acc, v) => {
     if (v) acc[v] = (acc[v] || 0) + 1;
     return acc;
@@ -218,7 +231,7 @@ export function summarizeAbc(data: Record<string, any> = {}) {
   const problemIncidents = incidents.filter(i => !isReplacementIncident(i));
   return {
     incidents,
-    incidentCount: incidents.length,
+    incidentCount,
     problemCount,
     replacementCount,
     replacementPercent: incidents.length > 0 ? (replacementCount / incidents.length) * 100 : null,
@@ -295,9 +308,30 @@ export function median(values: number[]): number | null {
 }
 
 export function summarizeLatency(data: Record<string, any> = {}, now = Date.now()) {
-  const latencies: (number | null)[] = (Array.isArray(data.latencies) ? data.latencies : [])
+  const hasLatencies = Array.isArray(data.latencies);
+  const latencies: (number | null)[] = (hasLatencies ? data.latencies : [])
     .map((v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v)))
     .map((v: number | null) => (v === null || !Number.isFinite(v) ? null : v));
+  if (!hasLatencies && !data.cueGivenAt) {
+    const rawAvg = data.averageSeconds;
+    const parsedAvg = rawAvg !== null && rawAvg !== undefined && rawAvg !== '' ? Number(rawAvg) : Number.NaN;
+    const averageSeconds = Number.isFinite(parsedAvg) && parsedAvg >= 0 ? parsedAvg : null;
+    const parsedTrials = Number(data.trialCount);
+    const trialCount = Number.isFinite(parsedTrials) && parsedTrials > 0 ? Math.round(parsedTrials) : (averageSeconds !== null ? 1 : 0);
+    const respondedCount = averageSeconds !== null ? trialCount : 0;
+    return {
+      latencies,
+      trialCount,
+      respondedCount,
+      noResponseCount: trialCount - respondedCount,
+      averageSeconds,
+      medianSeconds: averageSeconds,
+      shortestSeconds: averageSeconds,
+      longestSeconds: averageSeconds,
+      timing: false,
+      timingSeconds: 0,
+    };
+  }
   const responded = latencies.filter((v): v is number => v !== null).sort((a, b) => a - b);
   return {
     latencies,

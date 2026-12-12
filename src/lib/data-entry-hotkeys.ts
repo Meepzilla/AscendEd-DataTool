@@ -12,13 +12,22 @@ import { scoreNextItem } from './item-mastery';
 // Task analysis: C (independent), N (not done) and the prompt keys score the next unscored step.
 // Item mastery: C and N mark the next unmarked item correct or incorrect.
 
+function isMacPlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent || '';
+  return /Mac|iPhone|iPad|iPod/i.test(platform);
+}
+
 /**
- * The key a hotkey event stands for, as an upper-case letter or digit ("A", "1") or "ENTER".
+ * The key a hotkey event stands for, as an upper-case letter or digit ("A", "1") or "ENTER" (or "" for no hotkey).
  * Usually the character typed, so the keys follow the keyboard's layout (C on a Dvorak or AZERTY keyboard is the
- * key labelled C). With Alt (Option) held, a plain letter or digit typed still counts as itself (Windows AZERTY
- * Alt + the key labelled A is "a"); only when it types something else is it the physical key, because on Apple
- * keyboards (including iPad keyboards) Option+letter types a symbol (Option+A is "å"), which would never match the
- * letter. The physical key is also used for a digit-row key that types a symbol or accented letter (AZERTY's
+ * key labelled C). With Alt (Option) held, a plain letter or digit typed still counts as itself (Windows/Linux
+ * AZERTY Alt + the key labelled A is "a"). On macOS/iPadOS, Option+letter produces a symbol in event.key, so
+ * falling back to event.code would read the US physical key (Mac French AZERTY Option+A has code KeyQ, which
+ * would trigger Alt+Q and remove the student); instead, when Option is held on Mac without a plain letter or digit
+ * in event.key, return no hotkey. On non-Mac platforms, Alt + a non-ASCII key still falls back to event.code.
+ * Without Alt, the physical key is used for a digit-row key that types a symbol or accented letter (AZERTY's
  * unshifted 1 is "&", 2 is "é") and for a letter key that types a non-Latin letter (a Cyrillic or Greek layout).
  * A Latin letter outside a–z on a letter key (Turkish ü, ç, ı) is a letter of its own: it is no shortcut, rather
  * than the US key in its place (ü sits on the US G key, which would record a Gestural prompt).
@@ -33,7 +42,7 @@ export function hotkeyChar(event: Pick<KeyboardEvent, 'code' | 'key'> & { altKey
   };
   if (code === 'Enter' || code === 'NumpadEnter' || key === 'Enter') return 'ENTER';
   if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase();
-  if (event.altKey) return fromCode(true) ?? key.toUpperCase();
+  if (event.altKey) return isMacPlatform() ? '' : (fromCode(true) ?? key.toUpperCase());
   // A typed character that isn't a plain letter or digit: a symbol on the digit row, or a non-Latin letter.
   const letter = key.length === 1 && /\p{L}/u.test(key);
   const latinLetter = letter && /\p{Script=Latin}/u.test(key);

@@ -249,6 +249,63 @@ it("a save in the same tab during the last step of turning protection off is sto
   expect(store.getItem(GROUPS)).toBe(newGroups);
 }, 60000);
 
+it("a removal in the same tab during the last step of turning protection off removes the key instead of bringing it back", async () => {
+  await store.setItemAsync(ABC, JSON.stringify({ antecedents: ['Custom trigger'] }));
+  await store.enablePasscode('passcode1');
+  let remove: Promise<void> | undefined;
+  // The first pass reads the sessions store once; the removal lands during the second (last) pass.
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    idb.setAfterNextMemoryRead('sessions', async () => {
+      remove = store.removeItemAsync(ABC);
+      remove.catch(() => {});
+    });
+  });
+  await store.disablePasscode('passcode1');
+  expect(remove).toBeDefined();
+  await expect(remove!).resolves.toBeUndefined();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  expect(storage.getItem(ABC)).toBeNull();
+  expect(store.getItem(ABC)).toBeNull();
+}, 60000);
+
+it("a waiting same-tab save from before protection finished turning off does not overwrite a newer plaintext value", async () => {
+  const baseLocks = sharedLocks();
+  let holdNextLock = false;
+  let releaseHeldLock: (() => void) | undefined;
+  vi.stubGlobal('navigator', {
+    locks: {
+      request(name: string, callback: () => Promise<unknown>) {
+        if (holdNextLock) {
+          holdNextLock = false;
+          return new Promise<void>(resolve => { releaseHeldLock = resolve; })
+            .then(() => baseLocks.request(name, callback));
+        }
+        return baseLocks.request(name, callback);
+      },
+    },
+  });
+  await store.setItemAsync(GROUPS, JSON.stringify([{ id: 'g1', name: 'Old', studentIds: [] }]));
+  await store.enablePasscode('passcode1');
+  const midGroups = JSON.stringify([{ id: 'g1', name: 'Mid', studentIds: [] }]);
+  const newestGroups = JSON.stringify([{ id: 'g1', name: 'Newest', studentIds: [] }]);
+  let save: Promise<void> | undefined;
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    idb.setAfterNextMemoryRead('sessions', async () => {
+      save = store.setItemAsync(GROUPS, midGroups);
+      save.catch(() => {});
+      holdNextLock = true;
+    });
+  });
+  await store.disablePasscode('passcode1');
+  // Protection is now off; save a newer plaintext value before the queued persistOnce enters withRowsLock.
+  store.setItem(GROUPS, newestGroups);
+  releaseHeldLock?.();
+  expect(save).toBeDefined();
+  await expect(save!).resolves.toBeUndefined();
+  expect(storage.getItem(GROUPS)).toBe(newestGroups);
+  expect(store.getItem(GROUPS)).toBe(newestGroups);
+}, 60000);
+
 it('turning protection off that fails before any row was made plain text keeps the seal', async () => {
   await store.enablePasscode('passcode1');
   expect(checkForm()).toBe('enc2:');
@@ -289,4 +346,67 @@ it("an open tab still opens the plain-text rows another tab's interrupted turn-o
   expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
   expect(tabB.store.getQuarantinedLists()).toEqual([]);
   expect(JSON.parse(tabB.store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(['Ava', 'Ben']);
+}, 60000);
+
+it("sealIfComplete runs under the rows lock and does not re-write passcode settings after another tab turns protection off", async () => {
+  const baseLocks = sharedLocks();
+  const held = new Set<string>();
+  let onContended: (() => void) | undefined;
+  vi.stubGlobal('navigator', {
+    locks: {
+      request(name: string, callback: () => Promise<unknown>) {
+        if (held.has(name)) onContended?.();
+        return baseLocks.request(name, async () => {
+          held.add(name);
+          try {
+            return await callback();
+          } finally {
+            held.delete(name);
+          }
+        });
+      },
+    },
+  });
+
+  await store.enablePasscode('passcode1');
+  const tabA = await otherTab();
+  expect(await tabA.store.unlock('passcode1')).toBe(true);
+  await tabA.dataStore.hydrateLists(keys);
+  // Leave the config unsealed so another tab's unlock runs sealIfComplete.
+  await tabA.store.unsealForTests();
+  expect(checkForm()).toBe('enc1:');
+
+  const tabB = await otherTab();
+  let disableA: Promise<unknown> | undefined;
+  const origEncrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+  const encryptSpy = vi.spyOn(crypto.subtle, 'encrypt').mockImplementation(async (algorithm, cryptoKey, data) => {
+    const ad = (algorithm as AesGcmParams).additionalData;
+    const context = ad ? new TextDecoder().decode(ad as BufferSource) : '';
+    if (context === 'ascended/check' && !disableA) {
+      const contended = new Promise<void>(resolve => { onContended = resolve; });
+      disableA = tabA.store.disablePasscode('passcode1');
+      // If sealIfComplete does not hold ROWS_LOCK, disableA runs to completion right here before sealIfComplete writes.
+      // If sealIfComplete DOES hold ROWS_LOCK, disableA blocks waiting for ROWS_LOCK and contended resolves.
+      await Promise.race([disableA, contended]);
+    }
+    return origEncrypt(algorithm, cryptoKey, data);
+  });
+
+  try {
+    expect(await tabB.store.unlock('passcode1')).toBe(true);
+    expect(disableA).toBeDefined();
+    await disableA;
+  } finally {
+    encryptSpy.mockRestore();
+  }
+
+  // Protection must stay off and every row must be readable plaintext (not sealed config over plaintext rows).
+  expect(storage.getItem(CONFIG_KEY)).toBeNull();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  expect([...(await allRows()).students, ...(await allRows()).sessions].every(r => !r.v.startsWith('enc'))).toBe(true);
+  await reopen();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  const results = await dataStore.hydrateLists(keys);
+  expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
+  expect(JSON.parse(store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(['Ava', 'Ben']);
 }, 60000);

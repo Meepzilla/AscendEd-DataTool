@@ -211,4 +211,12 @@ describe('what a restore left out is described (audit M2)', () => {
       'a goal in a session (g3, in session s1: goal type "Y" is not known)',
     ]);
   });
+
+  it('says "all the settings" rather than "the all settings" when the settings block is dropped', async () => {
+    const { describeLeftOut } = await import('../backup');
+    expect(describeLeftOut({ droppedSettings: ['settings'] })).toEqual(['all the settings']);
+    expect(describeLeftOut({ droppedSettings: ['settings'], settingsKept: ['settings'] })).toEqual([
+      "all the settings (damaged in the backup; this device's own were kept)",
+    ]);
+  });
 });

@@ -106,11 +106,19 @@ function ProgressReportPage() {
   // A different student or period starts from fresh figures and comments.
   useEffect(() => { setEdits({ status: {}, comment: {} }); setExcludedGoals(new Set()); }, [studentId]);
   useEffect(() => { setEdits({ status: {}, comment: {} }); }, [period, customRange]);
-  // The edits and the report date are kept on this page only: while they differ from what the page started with,
-  // an automatic app update waits instead of reloading the page and losing them.
+  // The edits, report date, goal exclusions, reporting period and display toggles are kept on this page only:
+  // while any of them differ from what the page started with, an automatic app update waits instead of reloading
+  // the page and losing them.
   useUnsavedWork(
     'progress-report',
-    Object.keys(edits.status).length > 0 || Object.keys(edits.comment).length > 0 || reportDate !== initialReportDate,
+    Object.keys(edits.status).length > 0
+      || Object.keys(edits.comment).length > 0
+      || reportDate !== initialReportDate
+      || excludedGoals.size > 0
+      || period !== 'last-9-weeks'
+      || !showCharts
+      || showNextSteps
+      || showService,
   );
 
   const range = rangeFor(period, customRange);

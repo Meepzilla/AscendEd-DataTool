@@ -184,10 +184,13 @@ export function itemMasteryThroughPeriod(
   const { rows, periodIndexes } = goalRowsThroughPeriod(goal, recorded, history);
   const current = listItems(goal);
   const onList = new Set(current.map(item => item.toLowerCase()));
-  // The history decides whether an item is mastered, but an item dropped from the goal's list (and not tried in
-  // the period) isn't reported, so a list change months ago doesn't bring the old items back.
-  const whole = itemHistory(rows.map(r => r.data), current)
-    .filter(h => onList.has(h.label.trim().toLowerCase()) || periodIndexes.some(i => (h.results[i] ?? null) !== null));
+  const all = itemHistory(rows.map(r => r.data), current);
+  // The history decides whether an item is mastered. When the goal has an item list, an item dropped from it (and
+  // not tried in the period) isn't reported, so a list change months ago doesn't bring old items back. Without a
+  // list (e.g. a goal added by a sessions import), keep every item recorded through the period.
+  const whole = current.length > 0
+    ? all.filter(h => onList.has(h.label.trim().toLowerCase()) || periodIndexes.some(i => (h.results[i] ?? null) !== null))
+    : all;
   const overTime = masteredOverTime(whole, rows.length);
   return {
     items: whole.map(h => ({

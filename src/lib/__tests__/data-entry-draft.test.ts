@@ -59,3 +59,40 @@ describe('saveDataEntryDraft', () => {
     expect(failures.getStorageFailures()).toHaveLength(0);
   });
 });
+
+describe('in-flight draft entry saves (keyed by save id)', () => {
+  const entry = (activity: string) => ({ activity, notes: '', goalData: { g1: { correct: 1 } } });
+
+  it('tracks multiple concurrent saves for the same student independently and restores an older failed save', () => {
+    const owner1 = {};
+    const owner2 = {};
+    const s1 = entry('First');
+    const s2 = entry('Second');
+    draft.saveDataEntryDraft('u', draftValue({ students: { s1: s2 } }));
+
+    const id1 = draft.beginDraftEntrySave('u', 's1', s1, owner1);
+    const id2 = draft.beginDraftEntrySave('u', 's1', s2, owner2);
+    expect(id1).not.toBe(id2);
+    expect(draft.draftEntriesSaving('u', 's1').map(s => s.id)).toEqual([id1, id2]);
+
+    // Newer save succeeds first (removes s2 from draft), then older save fails (restores s1 into draft).
+    draft.endDraftEntrySave(id2, true);
+    expect(draft.loadDataEntryDraft('u')?.students.s1).toBeUndefined();
+    expect(draft.draftEntriesSaving('u', 's1').map(s => s.id)).toEqual([id1]);
+
+    draft.endDraftEntrySave(id1, false);
+    expect(draft.loadDataEntryDraft('u')?.students.s1?.activity).toBe('First');
+    expect(draft.getEndedDraftSave(id1)?.saved).toBe(false);
+    expect(draft.draftEntriesSaving('u', 's1')).toEqual([]);
+  });
+
+  it('does not overwrite newer unsaved work in the draft when an older save fails', () => {
+    const s1 = entry('First');
+    const unsavedNewer = entry('Newer typed work');
+    draft.saveDataEntryDraft('u', draftValue({ students: { s1: unsavedNewer } }));
+
+    const id1 = draft.beginDraftEntrySave('u', 's1', s1, {});
+    draft.endDraftEntrySave(id1, false);
+    expect(draft.loadDataEntryDraft('u')?.students.s1?.activity).toBe('Newer typed work');
+  });
+});

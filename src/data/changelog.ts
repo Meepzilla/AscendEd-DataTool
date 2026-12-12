@@ -9,6 +9,25 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.6",
+    date: "2026-12-12",
+    title: "Data Safety, Report, Import and Passcode Fixes",
+    summary: "Fixes for custom goal type updates, deleting students or importing sessions when templates are damaged, Data Entry saves in progress, item mastery and imported totals in Reports, Progress Report view choices, Mac keyboard shortcuts, and passcode protection.",
+    changes: [
+      { category: "fixed", summary: "Custom Goal Targets When the Unit Changes", detail: "When a custom goal type changed to a different measurement unit (such as from percentage accuracy to a count of outbursts), Update to latest could keep the old number as the new target or baseline even though the unit changed. Targets and baselines are now kept only when the unit stays the same, and a baseline that ends up on the wrong side of the target after flipping increase/decrease is cleared." },
+      { category: "fixed", summary: "Deleting Students and Importing Sessions With Damaged Templates", detail: "Deleting one or more students or importing a sessions CSV failed if the goal templates list could not be read. Those actions now save only students and sessions, so they still work." },
+      { category: "fixed", summary: "Resetting Lists While Turning Off the Passcode", detail: "Resetting a custom list (such as ABC lists) back to defaults right as passcode protection finished turning off could bring the old custom list back, or let an older queued save overwrite a newer change. Pending removals are now applied cleanly and older queued writes no longer overwrite newer ones." },
+      { category: "fixed", summary: "Item Mastery History Without an Item List", detail: "For item mastery goals that have no item list configured (common after importing sessions from a CSV), Reports could drop items mastered in earlier sessions. All items practiced through the report period are now kept when no list is set." },
+      { category: "fixed", summary: "Same-Name Goals in Imported Sessions", detail: "When an imported sessions CSV had several different Goal IDs with the same name across sessions (including already-imported duplicate sessions), more than one Goal ID could be filed under the same goal on this device. Each Goal ID now keeps its own goal across the entire import." },
+      { category: "fixed", summary: "Data Entry Saves in Progress Across Revisits and Tabs", detail: "Reopening Data Entry and starting a new save while an earlier save was still running no longer drops the earlier session if it fails, new work typed on a card while a save is running is kept in the draft if you leave the page, saves that finish right as Data Entry opens no longer get stuck as saving, and saving in one tab clears the matching card in another open tab so it isn't saved twice." },
+      { category: "fixed", summary: "Passcode Tamper Check Across Open Tabs", detail: "Unlocking in one tab at the exact moment another tab turned passcode protection off could write the passcode settings back over unencrypted data. Sealing now waits its turn and checks that passcode protection is still on." },
+      { category: "fixed", summary: "Progress Report Choices Survive App Updates", detail: "Changing which goals are included, the reporting period, or the Charts, Suggested next steps, and Service minutes toggles on the Progress Report now holds back an automatic app reload until you are finished." },
+      { category: "fixed", summary: "Mac Option Shortcuts on Non-US Layouts", detail: "On Mac keyboards with layouts such as French AZERTY, pressing Option plus A could still trigger the shortcut for the US Q key and remove the student. Option plus a key that produces a symbol on Mac no longer falls back to the US key position." },
+      { category: "fixed", summary: "Imported Duration, Latency and ABC Totals in Reports", detail: "Sessions imported with only summary totals for built-in duration, response time, or ABC goals were read as 0 in Reports. Reports now fall back to those stored totals when individual timings or incidents are not present." },
+      { category: "improved", summary: "Clearer Backup Restore Wording", detail: "When a backup's entire settings section had to be left out during a restore, the message now reads \"all the settings\" instead of \"the all settings\"." },
+    ],
+  },
+  {
     version: "5.0.5",
     date: "2026-12-12",
     title: "Data Entry, Report and Passcode Fixes",
@@ -23,7 +42,7 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
       { category: "fixed", summary: "Renaming With Damaged Goal Templates", detail: "Renaming a student who has sessions failed if the goal templates couldn't be read. It now works." },
       { category: "fixed", summary: "Same-Name Goals Across Imported Sessions", detail: "When a sessions CSV had two goals with the same name recorded in different sessions, one goal's data could be filed under the other. Each now keeps its own data." },
       { category: "fixed", summary: "Restoring a Backup With Damaged Settings", detail: "Replacing data from a backup whose ABC lists, communication functions or student groups were damaged erased this device's own. They are now kept, and the restore message says so." },
-      { category: "fixed", summary: "Keyboard Shortcuts on More Layouts", detail: "Alt shortcuts now follow the letter on the key on layouts such as AZERTY (Alt plus A no longer removes the student), and accented letters such as ü or ç no longer trigger the shortcut of the key in the same place on a US keyboard." },
+      { category: "fixed", summary: "Keyboard Shortcuts on More Layouts", detail: "On Windows and Linux, Alt shortcuts now follow the letter on the key on layouts such as AZERTY (Alt plus A no longer removes the student), and accented letters such as ü or ç no longer trigger the shortcut of the key in the same place on a US keyboard." },
       { category: "fixed", summary: "Older Unsaved Entries After a Goal Type Change", detail: "Unsaved Data Entry work kept from before version 5.0.3 could come back on a goal whose type had changed since. That goal now starts over." },
       { category: "fixed", summary: "Open Tabs During an Interrupted Passcode Removal", detail: "If turning passcode protection off was interrupted in one tab, another open tab could report the students as damaged and suggest restoring a backup, which would have replaced intact data. It now opens them." },
       { category: "fixed", summary: "Tamper Protection After a Failed Passcode Removal", detail: "If turning passcode protection off failed before it had changed anything, the extra protection against tampered data stayed off until the next unlock. It is now back on straight away." },

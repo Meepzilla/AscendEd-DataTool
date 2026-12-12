@@ -197,6 +197,24 @@ describe('item mastery across report periods', () => {
     const withExtra = collectRecordedGoalSessions(swapped, [...dec, ...extra], false, [...all, ...extra]);
     expect(itemMasteryThroughPeriod(swapped, withExtra, [...all, ...extra]).items.map(h => h.label)).toEqual(['dog', 'sun', 'was']);
   });
+
+  it('keeps earlier mastered items when the goal has no item list (e.g. after a sessions import)', () => {
+    const noList: Goal = { ...items, listItems: undefined };
+    const earlierAll = [
+      scored('2026-09-01', { cat: 'correct', dog: 'correct', sun: 'correct' }),
+      scored('2026-09-08', { cat: 'correct', dog: 'correct', sun: 'correct' }),
+      scored('2026-09-15', { cat: 'correct', dog: 'correct', sun: 'correct' }),
+    ];
+    const nov = [scored('2026-11-03', { hat: 'incorrect' })];
+    const all = [...earlierAll, ...nov];
+    const recorded = collectRecordedGoalSessions(noList, nov, false, all);
+    const result = itemMasteryThroughPeriod(noList, recorded, all);
+    expect(result.items.map(h => h.label)).toEqual(['cat', 'dog', 'sun', 'hat']);
+    expect(result.items.filter(h => h.mastered).map(h => h.label)).toEqual(['cat', 'dog', 'sun']);
+    expect(result.masteredBySession).toEqual([3]);
+    const text = buildNarrative({ student, goals: [noList], sessions: nov, history: all });
+    expect(text).toMatch(/has mastered 3 of 4 items/);
+  });
 });
 
 describe('the student history both reports count from', () => {

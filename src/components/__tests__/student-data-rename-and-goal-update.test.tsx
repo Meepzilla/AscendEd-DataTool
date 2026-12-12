@@ -197,3 +197,56 @@ describe('updating a template with no change', () => {
     act(() => root.unmount());
   });
 });
+
+describe('deleting students and importing sessions with damaged goal templates', () => {
+  it('deleteStudent still works when the goal templates list is damaged (writes only students and sessions)', async () => {
+    const root = await mount();
+    unreadable.add(KEYS.templates);
+    writes.length = 0;
+    let ok = false;
+    await act(async () => { ok = await api.deleteStudent('s1'); });
+    expect(ok).toBe(true);
+    expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
+    expect((stored.get(KEYS.students) as Student[]).map(s => s.id)).toEqual(['s2']);
+    expect((stored.get(KEYS.sessions) as SessionData[]).map(s => s.sessionId)).toEqual(['b']);
+    act(() => root.unmount());
+  });
+
+  it('deleteStudents still works when the goal templates list is damaged (writes only students and sessions)', async () => {
+    const root = await mount();
+    unreadable.add(KEYS.templates);
+    writes.length = 0;
+    let ok = false;
+    await act(async () => { ok = await api.deleteStudents(['s1']); });
+    expect(ok).toBe(true);
+    expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
+    expect((stored.get(KEYS.students) as Student[]).map(s => s.id)).toEqual(['s2']);
+    expect((stored.get(KEYS.sessions) as SessionData[]).map(s => s.sessionId)).toEqual(['b']);
+    act(() => root.unmount());
+  });
+
+  it('importSessions still works when the goal templates list is damaged (writes only students and sessions)', async () => {
+    const root = await mount();
+    unreadable.add(KEYS.templates);
+    writes.length = 0;
+    let newCount = 0;
+    await act(async () => {
+      const res = await api.importSessions([{
+        studentId: 's1',
+        studentName: 'Jonathan Smith',
+        date: '2026-04-01',
+        time: '10:00',
+        activity: 'Reading',
+        notes: '',
+        goals: [{ goalId: 'g1', goalName: 'Follow directions', goalType: 'DISCRETE_TRIALS', data: { trials: ['correct'] } }],
+        originalGoalHeaders: [],
+        sourceSessionId: 'imported-1',
+      }]);
+      newCount = res.newCount;
+    });
+    expect(newCount).toBe(1);
+    expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
+    expect((stored.get(KEYS.sessions) as SessionData[]).some(s => s.sessionId === 'imported-1')).toBe(true);
+    act(() => root.unmount());
+  });
+});

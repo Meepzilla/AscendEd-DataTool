@@ -21,6 +21,27 @@ let editor: DocProps | null = null;
 vi.mock('@/components/reports/ProgressReportDocument', () => ({
   default: (props: DocProps) => { if (props.onEdit) editor = props; return null; },
 }));
+vi.mock('@/components/ui/select', async () => {
+  const ReactLocal = await import('react');
+  return {
+    Select: ({ value, onValueChange, children }: { value?: string; onValueChange?: (v: string) => void; children: React.ReactNode }) => {
+      let id: string | undefined;
+      ReactLocal.Children.forEach(children, child => {
+        if (ReactLocal.isValidElement<{ id?: string }>(child) && child.props.id) id = child.props.id;
+      });
+      return ReactLocal.createElement('select', {
+        id,
+        value: value ?? '',
+        onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onValueChange?.(e.target.value),
+      }, children);
+    },
+    SelectTrigger: () => null,
+    SelectValue: () => null,
+    SelectContent: ({ children }: { children?: React.ReactNode }) => ReactLocal.createElement(ReactLocal.Fragment, null, children),
+    SelectItem: ({ value, children }: { value: string; children?: React.ReactNode }) =>
+      ReactLocal.createElement('option', { value }, children),
+  };
+});
 
 import ProgressReportRoute from '@/app/(app)/progress-report/page';
 import { pageHasOpenWork } from '@/lib/service-worker-update';
@@ -41,6 +62,9 @@ const typeInto = (input: HTMLInputElement, value: string) => {
     setter.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+};
+const clickEl = (el: HTMLElement) => {
+  act(() => { el.click(); });
 };
 
 afterEach(() => {
@@ -71,5 +95,44 @@ describe('Progress Report unsaved edits hold back an automatic update', () => {
     expect(pageHasOpenWork(emptyDoc())).toBe(true);
     typeInto(input, initial);
     expect(pageHasOpenWork(emptyDoc())).toBe(false);
+  });
+
+  it('counts excluded goals as open work until re-included', () => {
+    open();
+    expect(pageHasOpenWork(emptyDoc())).toBe(false);
+    const checkbox = container!.querySelector<HTMLElement>('#report-goal-g1')!;
+    clickEl(checkbox);
+    expect(pageHasOpenWork(emptyDoc())).toBe(true);
+    clickEl(checkbox);
+    expect(pageHasOpenWork(emptyDoc())).toBe(false);
+  });
+
+  it('counts a changed reporting period as open work until set back to the default', () => {
+    open();
+    expect(pageHasOpenWork(emptyDoc())).toBe(false);
+    const select = container!.querySelector<HTMLSelectElement>('#report-period')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
+    act(() => {
+      setter.call(select, 'all');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(pageHasOpenWork(emptyDoc())).toBe(true);
+    act(() => {
+      setter.call(select, 'last-9-weeks');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(pageHasOpenWork(emptyDoc())).toBe(false);
+  });
+
+  it('counts display toggle changes (Charts, Suggested next steps, Service minutes) as open work until reset', () => {
+    open();
+    expect(pageHasOpenWork(emptyDoc())).toBe(false);
+    for (const id of ['#report-charts', '#report-next-steps', '#report-service-switch']) {
+      const toggle = container!.querySelector<HTMLElement>(id)!;
+      clickEl(toggle);
+      expect(pageHasOpenWork(emptyDoc()), id).toBe(true);
+      clickEl(toggle);
+      expect(pageHasOpenWork(emptyDoc()), id).toBe(false);
+    }
   });
 });

@@ -152,19 +152,43 @@ export function findNewerCustomGoalType(
   return latest.version > (goalOrTemplate.customType.version || 1) ? latest : null;
 }
 
+/** The unit/measure a custom goal type's numbers are in: two types share it when the same number still means the same thing. */
+function customUnitKey(ct: CustomGoalType | undefined): string {
+  if (!ct) return '';
+  switch (ct.kind) {
+    case 'accuracy':
+    case 'checklist':
+    case 'yesno':
+    case 'prompting':
+    case 'trials':
+      return 'percent';
+    case 'counter':
+      return ct.counter?.perMinute ? 'counter:per-minute' : 'counter:count';
+    case 'timer':
+      return 'timer:min';
+    case 'rating':
+      return 'rating';
+    case 'latency':
+      return 'latency:s';
+    case 'utterances':
+      return ct.utterances?.unit === 'morphemes' ? 'utterances:morphemes' : 'utterances:words';
+  }
+}
+
 /** The parts of a custom goal type that decide what a session's number means: kind, scale and direction. */
 function customMeasureKey(ct: CustomGoalType | undefined): string {
   if (!ct) return '';
   const scale = ct.kind === 'rating'
     ? `${ct.rating?.min ?? 1}-${ct.rating?.max ?? 5}`
-    : ct.kind === 'counter' ? (ct.counter?.perMinute ? 'per-minute' : 'count') : '';
+    : ct.kind === 'counter' ? (ct.counter?.perMinute ? 'per-minute' : 'count')
+    : ct.kind === 'utterances' ? (ct.utterances?.unit === 'morphemes' ? 'morphemes' : 'words') : '';
   return `${ct.kind}|${scale}|${ct.direction}`;
 }
 
 /**
- * Whether updating a goal or template to `latest` changes how it is measured (the kind, the rating scale or counting
- * per minute, or the direction). Its past sessions are then read the new way, so they can change or drop off the
- * charts, and the update needs an explicit "I understand" (as changing a goal's method in Edit Goal does).
+ * Whether updating a goal or template to `latest` changes how it is measured (the kind, the rating scale, counting
+ * per minute, utterance unit, or the direction). Its past sessions are then read the new way, so they can change or
+ * drop off the charts, and the update needs an explicit "I understand" (as changing a goal's method in Edit Goal does).
  */
 export function customGoalTypeUpdateChangesMeasure(
   item: { customType?: CustomGoalType },
@@ -183,11 +207,11 @@ type CustomTypedItem = {
 
 /**
  * The fields to change to bring a goal or template to the latest version of its custom goal type. When the way it is
- * measured changed, the direction follows the type, and a target or baseline that no longer fits is fixed so the goal
- * can be saved in Edit Goal and its target can be met. A target and baseline that still fit the new range are kept.
- * A target that doesn't fit takes the type's default target (or none) when the kind changed, and moves to the nearest
- * end of a changed scale otherwise; a baseline that doesn't fit is cleared.
- * A cleared field is present with the value undefined, so spreading the result over the goal clears it.
+ * measured changed, the direction follows the type. A target and baseline are kept only when the unit/measure stays
+ * the same and they still fit: when the unit changed, the target takes the type's default target (or none) and the
+ * baseline is cleared; when the unit stayed the same, a target outside a narrowed scale moves to the nearest end of
+ * it, and a baseline that no longer fits — or ends up on the wrong side of the target after a direction flip — is
+ * cleared. A cleared field is present with the value undefined, so spreading the result over the goal clears it.
  */
 export type CustomGoalTypeUpdateFields = Partial<Omit<CustomTypedItem, 'type'>>;
 
@@ -199,18 +223,26 @@ export function customGoalTypeUpdateFields(item: CustomTypedItem, latest: Custom
   const min = info.min ?? 0;
   const max = info.max;
   const fits = (v: number) => v >= min && (max === undefined || v <= max);
-  const kindChanged = item.customType?.kind !== latest.kind;
+  const sameUnit = customUnitKey(item.customType) === customUnitKey(latest);
   const target = item.sessionTargetValue;
-  if (typeof target === 'number' && !fits(target)) {
-    if (kindChanged) {
-      // A new kind: the type's default target when the old one doesn't fit (or none, rather than an impossible one).
+  if (typeof target === 'number') {
+    if (!sameUnit) {
+      // A different unit: 80% is not 80 outbursts or 80 seconds, so take the new type's default target (or none).
       const fallback = latest.defaultTarget;
-      fields.sessionTargetValue = typeof fallback === 'number' && fits(fallback) ? fallback : undefined;
-    } else {
+      const next = typeof fallback === 'number' && fits(fallback) ? fallback : undefined;
+      if (next !== target) fields.sessionTargetValue = next;
+    } else if (!fits(target)) {
       fields.sessionTargetValue = Math.min(max ?? target, Math.max(min, target));
     }
   }
-  if (typeof item.baseline === 'number' && !fits(item.baseline)) {
+  const nextTarget = 'sessionTargetValue' in fields ? fields.sessionTargetValue : target;
+  const prevDirection = item.targetDirection ?? item.customType?.direction;
+  const directionFlipped = prevDirection !== undefined && prevDirection !== latest.direction;
+  const wrongSide = directionFlipped
+    && typeof item.baseline === 'number'
+    && typeof nextTarget === 'number'
+    && (latest.direction === 'increase' ? item.baseline > nextTarget : item.baseline < nextTarget);
+  if (typeof item.baseline === 'number' && (!sameUnit || !fits(item.baseline) || wrongSide)) {
     fields.baseline = undefined;
   }
   return fields;

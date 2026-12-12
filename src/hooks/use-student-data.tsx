@@ -310,8 +310,9 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       sessions: sessionsRef.current.filter(s => s.studentId !== studentId),
     };
     // One transaction: a quota failure part way must not leave the sessions deleted
-    // while the student remains (or the other way round).
-    if (!(await applyTransaction(next))) return false;
+    // while the student remains (or the other way round). Only students and sessions are written so a damaged
+    // goal templates list doesn't block deleting a student.
+    if (!(await applyTransaction(next, ['students', 'sessions']))) return false;
     applyLists(next);
     // A deleted student no longer shows in the sidebar's progress panel (as with deleting several).
     setSelectedStudent(prev => (prev?.id === studentId ? null : prev));
@@ -328,7 +329,7 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       goalTemplates: templatesRef.current,
       sessions: sessionsRef.current.filter(s => !ids.has(s.studentId)),
     };
-    if (!(await applyTransaction(next))) return false;
+    if (!(await applyTransaction(next, ['students', 'sessions']))) return false;
     applyLists(next);
     setSelectedStudent(prev => (prev && ids.has(prev.id) ? null : prev));
     return true;
@@ -465,8 +466,9 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (newCount === 0 && addedGoalCount === 0) return { newCount, duplicateCount, unmatchedCount, addedGoalCount };
     const next = { students: plan.students, goalTemplates: templatesRef.current, sessions: plan.sessions };
     // One transaction: new goals on the students and the sessions that use them are
-    // stored together, so a quota failure cannot leave one without the other.
-    if (!(await applyTransaction(next))) {
+    // stored together, so a quota failure cannot leave one without the other. Only students and sessions are written
+    // so a damaged goal templates list doesn't block importing sessions.
+    if (!(await applyTransaction(next, ['students', 'sessions']))) {
       throw new Error("The device's storage is full, so the sessions couldn't be saved.");
     }
     applyLists(next);
