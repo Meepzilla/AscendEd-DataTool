@@ -398,6 +398,21 @@ const dirty = new Set<string>();
  * read and that write and be overwritten with the copy read before it (or a deleted record come back).
  */
 let rowsRewrite: Promise<void> | null = null;
+
+const ROWS_LOCK = 'ascended-stored-rows';
+
+/**
+ * Runs `fn` holding a lock shared by every tab of the app (Web Locks), so one tab's save can't land in the middle
+ * of another tab rewriting every row (turning protection on or off): rowsRewrite only holds back saves in the same
+ * tab. Saves check that their key is still current inside the lock, so a save that waited for another tab to turn
+ * protection off finds the settings gone and refuses rather than encrypting under a key nothing stores. Not
+ * reentrant: nothing that runs inside it may take it again. Without Web Locks (older browsers), runs `fn` as is.
+ */
+function withRowsLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  if (!locks?.request) return fn();
+  return locks.request(ROWS_LOCK, () => fn()) as Promise<T>;
+}
 /** Stored student-data values that couldn't be decrypted at unlock (damaged); they are left as stored. */
 const undecryptable = new Set<string>();
 let onWriteError: ((error: unknown, storageKey?: string) => void) | null = null;
@@ -443,7 +458,10 @@ let verifiedCheck: string | null = null;
  */
 export async function keyStillCurrent(): Promise<boolean> {
   const config = readConfig();
-  if (!key || !config || config.v !== 2 || typeof config.check !== 'string') return true;
+  if (!key) return true;
+  // Another tab turned protection off: this tab's key no longer belongs to anything stored.
+  if (!config) return false;
+  if (config.v !== 2 || typeof config.check !== 'string') return true;
   if (config.check === verifiedCheck) return true;
   try {
     if ((await openCheck(key, config.check)) !== CHECK_TEXT) return false;
@@ -457,7 +475,7 @@ export async function keyStillCurrent(): Promise<boolean> {
 /** Refuses to encrypt anything under a data key the stored settings no longer use (see keyStillCurrent). */
 async function assertKeyCurrent() {
   if (!(await keyStillCurrent())) {
-    throw new Error('Passcode protection was changed in another tab. Lock the app and unlock it again, then save again.');
+    throw new Error('Passcode protection was changed in another tab, so this tab has to reload before it can save. Reload the page, then save again.');
   }
 }
 
@@ -682,7 +700,11 @@ function fits(storageKey: string, newLength: number): boolean {
  * write landed as written. Throws on any failure, including a verification mismatch. A null cached
  * value clears the store.
  */
-async function persistListRecords(storageKey: string): Promise<void> {
+function persistListRecords(storageKey: string): Promise<void> {
+  return withRowsLock(() => writeListRecords(storageKey));
+}
+
+async function writeListRecords(storageKey: string): Promise<void> {
   const info = listKeyInfo(storageKey);
   if (!info) throw new Error(`Not a list key: ${storageKey}`);
   // A damaged value put back as it was stored (restoreItem) is left alone.
@@ -812,13 +834,15 @@ async function persistOnce(storageKey: string): Promise<void> {
   if (isListKey(storageKey) && getListBackend(storageKey) === 'idb') {
     await persistListRecords(storageKey);
   } else {
-    const value = cache.get(storageKey);
-    if (value !== null && value !== undefined) await assertKeyCurrent();
-    const stored = value === null || value === undefined ? null : await encryptBound(key!, value, valueContext(storageKey));
-    // A damaged value put back as it was stored (restoreItem) is left alone.
-    if (undecryptable.has(storageKey)) return;
-    if (stored === null) localStorage.removeItem(storageKey);
-    else localStorage.setItem(storageKey, stored);
+    await withRowsLock(async () => {
+      const value = cache.get(storageKey);
+      if (value !== null && value !== undefined) await assertKeyCurrent();
+      const stored = value === null || value === undefined ? null : await encryptBound(key!, value, valueContext(storageKey));
+      // A damaged value put back as it was stored (restoreItem) is left alone.
+      if (undecryptable.has(storageKey)) return;
+      if (stored === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, stored);
+    });
   }
   // The stored value is now under the data key, not the old passcode key.
   legacyKeys.delete(storageKey);
@@ -1645,11 +1669,15 @@ async function encodeCurrent(read: () => [string, string | null][], encode: (val
  * turn protection on before any list is loaded): `transform` maps a stored value to the value to store, null
  * leaves the row as it is, and throwing refuses. Every row of every list is read and transformed before anything
  * is written, so a refusal changes nothing. Pending writes finish first, and saves made meanwhile wait until the
- * rows are written (see rowsRewrite). Throws when a write fails; rows already
+ * rows are written (see rowsRewrite; other tabs' saves wait through withRowsLock). `whileLocked` runs once the rows
+ * are written, before any tab can save again. Throws when a write fails; rows already
  * written stay written, so callers order their steps so that any mix of old and new rows is still readable.
  */
-async function rewriteIdbRows(transform: (stored: string, context: string) => Promise<string | null>): Promise<void> {
-  if (!idb.isIndexedDbSupported()) return;
+async function rewriteIdbRows(
+  transform: (stored: string, context: string) => Promise<string | null>,
+  whileLocked?: () => void,
+): Promise<void> {
+  if (!idb.isIndexedDbSupported()) { whileLocked?.(); return; }
   // Pending writes finish first (a failed one was already reported; what is stored is what gets rewritten). No
   // await between the last check and taking the gate, so no write starts in between; later ones wait for it.
   while (rowsRewrite || writing.size) {
@@ -1659,16 +1687,21 @@ async function rewriteIdbRows(transform: (stored: string, context: string) => Pr
   let release!: () => void;
   rowsRewrite = new Promise<void>(resolve => { release = resolve; });
   try {
-    const plan: [idb.ListStoreName, idb.IdRecord[]][] = [];
-    for (const store of Object.values(idb.LIST_STORES)) {
-      const changed: idb.IdRecord[] = [];
-      for (const row of await idb.getAllRecords(store)) {
-        const next = await transform(row.v, rowContext(store, row.k));
-        if (next !== null && next !== row.v) changed.push({ ...row, v: next });
+    // Other tabs' saves wait too (see withRowsLock), so nothing changes between the read and the write.
+    await withRowsLock(async () => {
+      const plan: [idb.ListStoreName, idb.IdRecord[]][] = [];
+      for (const store of Object.values(idb.LIST_STORES)) {
+        const changed: idb.IdRecord[] = [];
+        for (const row of await idb.getAllRecords(store)) {
+          const next = await transform(row.v, rowContext(store, row.k));
+          if (next !== null && next !== row.v) changed.push({ ...row, v: next });
+        }
+        plan.push([store, changed]);
       }
-      plan.push([store, changed]);
-    }
-    for (const [store, rows] of plan) if (rows.length) await idb.putRecords(store, rows);
+      for (const [store, rows] of plan) if (rows.length) await idb.putRecords(store, rows);
+      // Still holding the lock: a step that must follow the rewrite before any tab saves again.
+      whileLocked?.();
+    });
   } finally {
     rowsRewrite = null;
     release();
@@ -1893,21 +1926,25 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
   }
   if (writing.size !== 0) throw new Error('Data is still being saved. Wait a moment, then try again.');
   const plain = await encodeCurrent(cachedValues, async value => value, true);
-  // Nothing awaits from here until the configuration is removed, so no write can start in between.
-  if (writing.size !== 0) throw new Error('Data is still being saved. Wait a moment, then try again.');
-  rewriteAll(plain, null);
-  // cache.clear() below would drop the IndexedDB lists (they have no localStorage value to restore
-  // from), so keep them; their rows are already plaintext.
-  const listCache = [...cache].filter(([storageKey]) => isListKey(storageKey) && getListBackend(storageKey) === 'idb');
-  key = null;
-  legacyKey = null;
-  sealedThisSession = false;
-  legacyKeys.clear();
-  legacyStores.clear();
-  clearDekIdbFlag();
-  cache.clear();
-  knownRows.clear();
-  listCache.forEach(([storageKey, value]) => cache.set(storageKey, value));
+  // A last pass that removes the configuration while still holding the lock every tab's saves take: a save another
+  // tab made since the passes above is made plaintext here, and one waiting for the lock then finds protection off
+  // and refuses (keyStillCurrent), instead of leaving a row encrypted under a key nothing stores. This tab's own
+  // saves made meanwhile are waiting for the rewrite (rowsRewrite) and run after it, with no key: plaintext.
+  await rewriteIdbRows(toPlain, () => {
+    rewriteAll(plain, null);
+    // cache.clear() below would drop the IndexedDB lists (they have no localStorage value to restore
+    // from), so keep them; their rows are already plaintext.
+    const listCache = [...cache].filter(([storageKey]) => isListKey(storageKey) && getListBackend(storageKey) === 'idb');
+    key = null;
+    legacyKey = null;
+    sealedThisSession = false;
+    legacyKeys.clear();
+    legacyStores.clear();
+    clearDekIdbFlag();
+    cache.clear();
+    knownRows.clear();
+    listCache.forEach(([storageKey, value]) => cache.set(storageKey, value));
+  });
   return { quarantined: [] };
 }
 

@@ -150,3 +150,46 @@ it('resetting the passcode with the recovery key keeps the seal it just made', a
   await dataStore.hydrateLists(keys);
   expect(store.isUndecryptable(S)).toBe(true);
 }, 60000);
+
+/** Web Locks shared by both "tabs" (the real ones are shared by every tab of the site): one holder at a time, in order. */
+function sharedLocks() {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    request(name: string, callback: () => Promise<unknown>) {
+      const run = (tails.get(name) ?? Promise.resolve()).then(() => callback());
+      tails.set(name, run.catch(() => {}));
+      return run;
+    },
+  };
+}
+
+it("a save from another tab while protection is being turned off is neither lost under a dead key nor written over", async () => {
+  vi.stubGlobal('navigator', { locks: sharedLocks() });
+  await store.enablePasscode('passcode1');
+  const tabB = { store, dataStore };
+  const tabA = await otherTab();
+  expect(await tabA.store.unlock('passcode1')).toBe(true);
+  await tabA.dataStore.hydrateLists(keys);
+
+  // Tab B saves after tab A's rewrite has read the rows and before it writes them back.
+  let saveB: Promise<void> | undefined;
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    saveB = tabB.store.setItemAsync(S, JSON.stringify([{ id: 's1', name: 'Ava B' }, { id: 's2', name: 'Ben' }, { id: 's3', name: 'Cy' }]));
+    saveB.catch(() => {});
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  });
+  await tabA.store.disablePasscode('passcode1');
+  expect(saveB).toBeDefined();
+  const savedB = await saveB!.then(() => true, (error: Error) => {
+    expect(error.message).toMatch(/changed in another tab/); // refused, and said so: not reported as saved
+    return false;
+  });
+
+  // Every row is plain text and opens; tab B's save is either all there or not there at all.
+  expect([...(await allRows()).students, ...(await allRows()).sessions].every(r => !r.v.startsWith('enc'))).toBe(true);
+  await reopen();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  const results = await dataStore.hydrateLists(keys);
+  expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
+  expect(JSON.parse(store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(savedB ? ['Ava B', 'Ben', 'Cy'] : ['Ava', 'Ben']);
+}, 60000);
