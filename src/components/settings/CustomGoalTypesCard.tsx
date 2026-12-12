@@ -408,7 +408,7 @@ export default function CustomGoalTypesCard() {
                   The latest version of “{pendingUpdate.ct.name}” measures differently (its kind, scale or direction changed).
                   Updating {pendingUpdate.changedCount === 1 ? '1 goal or template' : `${pendingUpdate.changedCount} goals and templates`} means
                   their past sessions are read the new way, so past results can change or no longer show in charts and reports.
-                  Each takes the type&apos;s direction. A target or baseline is kept only when the unit stays the same and it still fits; otherwise a target takes the type&apos;s default target (or the nearest end of a changed scale) or is cleared, and the baseline is cleared.
+                  Each takes the type&apos;s direction. A target or baseline is kept only when the unit (including a rating scale) stays the same and it still fits; otherwise the target takes the type&apos;s default target or is cleared, and the baseline is cleared. If the direction flips, a baseline on the wrong side of the target is cleared too.
                 </>
               )}
             </AlertDialogDescription>

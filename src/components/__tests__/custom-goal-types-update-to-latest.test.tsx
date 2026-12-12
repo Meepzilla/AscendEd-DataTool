@@ -77,6 +77,8 @@ describe('Update to latest', () => {
     await click(button(/Update 2 to latest/));
     expect(updateStudentGoal).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain('Past sessions will be read the new way');
+    expect(document.body.textContent).toContain('If the direction flips, a baseline on the wrong side of the target is cleared too.');
+    expect(document.body.textContent).not.toContain('nearest end');
     const confirm = button(/^Update$/);
     expect(confirm.disabled).toBe(true);
     await click(document.body.querySelector('button[role="checkbox"]') as HTMLElement);
