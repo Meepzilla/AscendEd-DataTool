@@ -51,25 +51,24 @@ describe('updating a goal to a changed custom goal type', () => {
     expect(AssignedGoalEditSchema.safeParse(editValues(updated)).success).toBe(true);
   });
 
-  it('changed to response time: the goal takes the type\'s "decrease", and keeps a target that still fits', () => {
+  it('changed to response time: the goal takes the type\'s "decrease" and default target, and clears the % baseline', () => {
     const v2: CustomGoalType = { ...v1, version: 2, kind: 'latency', direction: 'decrease', defaultTarget: 5 };
     const updated = applyCustomGoalTypeUpdate(goal, v2);
     expect(updated.targetDirection).toBe('decrease');
-    // 80 is a valid response time (no top), so the IEP target isn't replaced by the type's default.
-    expect(updated.sessionTargetValue).toBe(80);
-    expect(updated.baseline).toBe(40);
-    expect(meetsTarget(updated, 100, 80)).toBe(false);
-    expect(meetsTarget(updated, 30, 80)).toBe(true);
+    expect(updated.sessionTargetValue).toBe(5);
+    expect(updated.baseline).toBeUndefined();
+    expect(meetsTarget(updated, 30, 5)).toBe(false);
+    expect(meetsTarget(updated, 3, 5)).toBe(true);
   });
 
-  it('a new kind keeps a target and baseline that fit its range (accuracy to trials, both 0-100%)', () => {
+  it('a new kind keeps a target and baseline when the unit is the same (accuracy to trials, both 0-100%)', () => {
     const v2: CustomGoalType = { ...v1, version: 2, kind: 'trials', trials: { count: 10 }, defaultTarget: undefined };
     expect(customGoalTypeUpdateChangesMeasure(goal, v2)).toBe(true);
     const updated = applyCustomGoalTypeUpdate(goal, v2);
     expect(updated.sessionTargetValue).toBe(80);
     expect(updated.baseline).toBe(40);
     expect(updated.targetDirection).toBe('increase');
-    // A type default target doesn't replace a target that fits.
+    // A type default target doesn't replace a target that fits in the same unit.
     const withDefault = applyCustomGoalTypeUpdate({ ...goal, sessionTargetValue: 90 } as Goal, { ...v2, defaultTarget: 80 });
     expect(withDefault.sessionTargetValue).toBe(90);
     expect(withDefault.baseline).toBe(40);
@@ -78,11 +77,11 @@ describe('updating a goal to a changed custom goal type', () => {
     expect(Object.keys(customGoalTypeUpdateFields(goal, v2)).sort()).toEqual(['customType', 'targetDirection']);
   });
 
-  it('a new kind keeps a baseline that fits even when the target is replaced', () => {
+  it('a new kind with a different unit clears the baseline even when its number would fit the new range', () => {
     const v2: CustomGoalType = { ...v1, version: 2, kind: 'rating', rating: { min: 1, max: 5 }, defaultTarget: 4 };
     const updated = applyCustomGoalTypeUpdate({ ...goal, baseline: 2 } as Goal, v2);
     expect(updated.sessionTargetValue).toBe(4);
-    expect(updated.baseline).toBe(2);
+    expect(updated.baseline).toBeUndefined();
     expect(AssignedGoalEditSchema.safeParse(editValues(updated)).success).toBe(true);
   });
 
@@ -93,6 +92,60 @@ describe('updating a goal to a changed custom goal type', () => {
     expect(fields.targetDirection).toBe('decrease');
     expect('sessionTargetValue' in fields).toBe(false);
     expect(goalMeasure(applyCustomGoalTypeUpdate(goal, v2), { correct: 8, incorrect: 2 })).toBe(80);
+  });
+
+  it('clears or replaces target and baseline when the unit changes even if the number fits', () => {
+    // 80% accuracy -> outbursts counter (decrease, no default target): 80 is not 80 outbursts.
+    const toCounter: CustomGoalType = { ...v1, version: 2, kind: 'counter', counter: { label: 'Outbursts', perMinute: false }, direction: 'decrease', defaultTarget: undefined };
+    const cleared = applyCustomGoalTypeUpdate(goal, toCounter);
+    expect(cleared.targetDirection).toBe('decrease');
+    expect(cleared.sessionTargetValue).toBeUndefined();
+    expect(cleared.baseline).toBeUndefined();
+
+    // With a default target on the new type, it uses that default instead of keeping 80% as 80 outbursts.
+    const toCounterWithDefault: CustomGoalType = { ...toCounter, defaultTarget: 5 };
+    const withDefault = applyCustomGoalTypeUpdate(goal, toCounterWithDefault);
+    expect(withDefault.sessionTargetValue).toBe(5);
+    expect(withDefault.baseline).toBeUndefined();
+    expect(meetsTarget(withDefault, 79, withDefault.sessionTargetValue!)).toBe(false);
+
+    // Counter (count) -> counter (per minute): different unit, so count target/baseline are not kept as /min.
+    const countType: CustomGoalType = { ...v1, kind: 'counter', counter: { label: 'Requests', perMinute: false }, direction: 'increase', defaultTarget: 5 };
+    const countGoal = { ...goal, customType: countType, sessionTargetValue: 5, baseline: 1 } as Goal;
+    const rateType: CustomGoalType = { ...countType, version: 2, counter: { label: 'Requests', perMinute: true }, defaultTarget: undefined };
+    const toRate = applyCustomGoalTypeUpdate(countGoal, rateType);
+    expect(toRate.sessionTargetValue).toBeUndefined();
+    expect(toRate.baseline).toBeUndefined();
+
+    // Utterances (words) -> utterances (morphemes): different unit.
+    const wordsType: CustomGoalType = { ...v1, kind: 'utterances', utterances: { unit: 'words' }, direction: 'increase', defaultTarget: 4 };
+    const wordsGoal = { ...goal, customType: wordsType, sessionTargetValue: 4, baseline: 2 } as Goal;
+    const morphType: CustomGoalType = { ...wordsType, version: 2, utterances: { unit: 'morphemes' }, defaultTarget: 5 };
+    expect(customGoalTypeUpdateChangesMeasure(wordsGoal, morphType)).toBe(true);
+    const toMorph = applyCustomGoalTypeUpdate(wordsGoal, morphType);
+    expect(toMorph.sessionTargetValue).toBe(5);
+    expect(toMorph.baseline).toBeUndefined();
+  });
+
+  it('clears a baseline that ends up on the wrong side of the target when direction flips', () => {
+    // Increase (target 80, baseline 40) -> decrease: 40 < 80 is already below the decrease target.
+    const toDecrease: CustomGoalType = { ...v1, version: 2, direction: 'decrease' };
+    const dec = applyCustomGoalTypeUpdate(goal, toDecrease);
+    expect(dec.targetDirection).toBe('decrease');
+    expect(dec.sessionTargetValue).toBe(80);
+    expect(dec.baseline).toBeUndefined();
+
+    // Decrease (target 2, baseline 10) -> increase: 10 > 2 is already above the increase target.
+    const decCounter: CustomGoalType = { ...v1, kind: 'counter', counter: { label: 'Prompts', perMinute: false }, direction: 'decrease', defaultTarget: 2 };
+    const decGoal = { ...goal, customType: decCounter, sessionTargetValue: 2, targetDirection: 'decrease', baseline: 10 } as Goal;
+    const inc = applyCustomGoalTypeUpdate(decGoal, { ...decCounter, version: 2, direction: 'increase' });
+    expect(inc.targetDirection).toBe('increase');
+    expect(inc.sessionTargetValue).toBe(2);
+    expect(inc.baseline).toBeUndefined();
+
+    // Baseline already on the right side of the new direction is kept.
+    const rightSide = applyCustomGoalTypeUpdate({ ...goal, sessionTargetValue: 50, baseline: 70 } as Goal, toDecrease);
+    expect(rightSide.baseline).toBe(70);
   });
 
   it('templates get the same treatment, so goals assigned from them later can be met', () => {

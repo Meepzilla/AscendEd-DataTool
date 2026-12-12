@@ -249,6 +249,63 @@ it("a save in the same tab during the last step of turning protection off is sto
   expect(store.getItem(GROUPS)).toBe(newGroups);
 }, 60000);
 
+it("a removal in the same tab during the last step of turning protection off removes the key instead of bringing it back", async () => {
+  await store.setItemAsync(ABC, JSON.stringify({ antecedents: ['Custom trigger'] }));
+  await store.enablePasscode('passcode1');
+  let remove: Promise<void> | undefined;
+  // The first pass reads the sessions store once; the removal lands during the second (last) pass.
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    idb.setAfterNextMemoryRead('sessions', async () => {
+      remove = store.removeItemAsync(ABC);
+      remove.catch(() => {});
+    });
+  });
+  await store.disablePasscode('passcode1');
+  expect(remove).toBeDefined();
+  await expect(remove!).resolves.toBeUndefined();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  expect(storage.getItem(ABC)).toBeNull();
+  expect(store.getItem(ABC)).toBeNull();
+}, 60000);
+
+it("a waiting same-tab save from before protection finished turning off does not overwrite a newer plaintext value", async () => {
+  const baseLocks = sharedLocks();
+  let holdNextLock = false;
+  let releaseHeldLock: (() => void) | undefined;
+  vi.stubGlobal('navigator', {
+    locks: {
+      request(name: string, callback: () => Promise<unknown>) {
+        if (holdNextLock) {
+          holdNextLock = false;
+          return new Promise<void>(resolve => { releaseHeldLock = resolve; })
+            .then(() => baseLocks.request(name, callback));
+        }
+        return baseLocks.request(name, callback);
+      },
+    },
+  });
+  await store.setItemAsync(GROUPS, JSON.stringify([{ id: 'g1', name: 'Old', studentIds: [] }]));
+  await store.enablePasscode('passcode1');
+  const midGroups = JSON.stringify([{ id: 'g1', name: 'Mid', studentIds: [] }]);
+  const newestGroups = JSON.stringify([{ id: 'g1', name: 'Newest', studentIds: [] }]);
+  let save: Promise<void> | undefined;
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    idb.setAfterNextMemoryRead('sessions', async () => {
+      save = store.setItemAsync(GROUPS, midGroups);
+      save.catch(() => {});
+      holdNextLock = true;
+    });
+  });
+  await store.disablePasscode('passcode1');
+  // Protection is now off; save a newer plaintext value before the queued persistOnce enters withRowsLock.
+  store.setItem(GROUPS, newestGroups);
+  releaseHeldLock?.();
+  expect(save).toBeDefined();
+  await expect(save!).resolves.toBeUndefined();
+  expect(storage.getItem(GROUPS)).toBe(newestGroups);
+  expect(store.getItem(GROUPS)).toBe(newestGroups);
+}, 60000);
+
 it('turning protection off that fails before any row was made plain text keeps the seal', async () => {
   await store.enablePasscode('passcode1');
   expect(checkForm()).toBe('enc2:');

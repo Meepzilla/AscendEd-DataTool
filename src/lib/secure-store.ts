@@ -842,9 +842,9 @@ async function persistOnce(storageKey: string): Promise<void> {
     await withRowsLock(async () => {
       const value = cache.get(storageKey);
       if (!key) {
-        // Protection was turned off in this tab while this save waited (see disablePasscode): store it as plain text.
+        // Protection was turned off in this tab while this save waited (see disablePasscode):
+        // disablePasscode already wrote or removed the pending value in rewriteAll, so don't write an older copy back.
         if (isPasscodeEnabled()) throw new Error('Locked');
-        if (value !== null && value !== undefined) localStorage.setItem(storageKey, value);
         cache.delete(storageKey);
         return;
       }
@@ -1635,15 +1635,16 @@ async function newWrappedKey(passcode: string, recoveryKey?: string): Promise<{
 }
 
 /**
- * Writes the given student-data values, all or nothing (synchronously, so no other write can come between): if storage fills part way,
- * what was written is put back as it was.
+ * Writes (or removes, when null) the given student-data values, all or nothing (synchronously, so no other write can
+ * come between): if storage fills part way, what was written is put back as it was.
  */
-function rewriteAll(entries: [string, string][], configValue: string | null) {
+function rewriteAll(entries: [string, string | null][], configValue: string | null) {
   const previous = new Map<string, string | null>();
   try {
     for (const [storageKey, value] of entries) {
       previous.set(storageKey, localStorage.getItem(storageKey));
-      localStorage.setItem(storageKey, value);
+      if (value === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, value);
     }
     previous.set(CONFIG_KEY, localStorage.getItem(CONFIG_KEY));
     if (configValue === null) localStorage.removeItem(CONFIG_KEY);
@@ -1949,16 +1950,16 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
         if (stored === null || !isEncryptedValue(stored) || undecryptable.has(storageKey)) continue;
         plain.push([storageKey, await toPlain(stored, valueContext(storageKey)) ?? stored]);
       }
-      // From here to the end nothing awaits, so no save can start in between. A save this tab made while the rows were
-      // being rewritten is waiting (rowsRewrite) and newer than what is stored: its value is the one written, and it
-      // stays in memory so the waiting save stores it as plain text (persistOnce) instead of finding nothing.
-      const pending = [...writing.keys(), ...dirty].filter(storageKey => !(isListKey(storageKey) && getListBackend(storageKey) === 'idb'));
-      const pendingValues = pending.flatMap(storageKey => {
+      // From here to the end nothing awaits, so no save can start in between. A save or removal this tab made while
+      // the rows were being rewritten is waiting (rowsRewrite) and newer than what is stored: its value (or null,
+      // to remove it) is written in rewriteAll right here, and persistOnce only clears its cache entry afterwards.
+      const pending = [...new Set([...writing.keys(), ...dirty])].filter(storageKey => !(isListKey(storageKey) && getListBackend(storageKey) === 'idb'));
+      const values = new Map<string, string | null>(plain);
+      for (const storageKey of pending) {
+        if (undecryptable.has(storageKey)) continue;
         const value = cache.get(storageKey);
-        return value === null || value === undefined || undecryptable.has(storageKey) ? [] : [[storageKey, value] as [string, string]];
-      });
-      const values = new Map(plain);
-      pendingValues.forEach(([storageKey, value]) => values.set(storageKey, value));
+        if (value !== undefined) values.set(storageKey, value);
+      }
       rewriteAll([...values], null);
       // cache.clear() below would drop the IndexedDB lists (they have no localStorage value to restore
       // from), so keep them; their rows are already plaintext.
@@ -1972,7 +1973,6 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
       cache.clear();
       knownRows.clear();
       listCache.forEach(([storageKey, value]) => cache.set(storageKey, value));
-      pendingValues.forEach(([storageKey, value]) => cache.set(storageKey, value));
     });
   } catch (error) {
     // Failed before every row was plain text: seal again if none was made plain text yet (a refusal or a failed first
