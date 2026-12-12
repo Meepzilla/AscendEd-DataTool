@@ -410,3 +410,90 @@ it("sealIfComplete runs under the rows lock and does not re-write passcode setti
   expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
   expect(JSON.parse(store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(['Ava', 'Ben']);
 }, 60000);
+
+it("sealIfComplete does not overwrite a concurrent auto-lock or passcode config change made while encrypting the seal", async () => {
+  vi.stubGlobal('navigator', { locks: sharedLocks() });
+  await store.enablePasscode('passcode1');
+  await store.unsealForTests();
+  expect(checkForm()).toBe('enc1:');
+
+  const tabB = await otherTab();
+  const origEncrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+  let changed = false;
+  const encryptSpy = vi.spyOn(crypto.subtle, 'encrypt').mockImplementation(async (algorithm, cryptoKey, data) => {
+    const ad = (algorithm as AesGcmParams).additionalData;
+    const context = ad ? new TextDecoder().decode(ad as BufferSource) : '';
+    if (context === 'ascended/check' && !changed) {
+      changed = true;
+      // Another tab changes auto-lock minutes while sealIfComplete is awaiting encryptBound.
+      store.setAutoLockMinutes(42);
+    }
+    return origEncrypt(algorithm, cryptoKey, data);
+  });
+
+  try {
+    expect(await tabB.store.unlock('passcode1')).toBe(true);
+  } finally {
+    encryptSpy.mockRestore();
+  }
+
+  expect(changed).toBe(true);
+  expect(checkForm()).toBe('enc2:');
+  expect(store.getAutoLockMinutes()).toBe(42);
+}, 60000);
+
+it("rewriteAll rollback restores a removed key even when a later entry filled the freed quota space", async () => {
+  await store.setItemAsync(ABC, JSON.stringify({ antecedents: ['A'.repeat(200)] }));
+  await store.enablePasscode('passcode1');
+  const originalAbc = storage.getItem(ABC)!;
+  expect(originalAbc).toBeTruthy();
+
+  // Queue a removal of ABC and a new large GROUPS entry during the last pass of disablePasscode,
+  // then fail localStorage.setItem with QuotaExceededError once total stored size exceeds a tight budget.
+  let removeP: Promise<void> | undefined;
+  let saveP: Promise<void> | undefined;
+  const origSetItem = storage.setItem.bind(storage);
+  const origRemoveItem = storage.removeItem.bind(storage);
+  const totalBytes = () => {
+    let n = 0;
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i)!;
+      n += (storage.getItem(k) ?? '').length;
+    }
+    return n;
+  };
+  let abcRestoredToOriginal = false;
+  let quotaCap = Infinity;
+  storage.setItem = (k: string, v: string) => {
+    const prevLen = (storage.getItem(k) ?? '').length;
+    if (totalBytes() - prevLen + v.length > quotaCap) {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    }
+    origSetItem(k, v);
+    if (k === ABC && v === originalAbc) abcRestoredToOriginal = true;
+  };
+  storage.removeItem = (k: string) => origRemoveItem(k);
+
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    idb.setAfterNextMemoryRead('sessions', async () => {
+      removeP = store.removeItemAsync(ABC);
+      removeP.catch(() => {});
+      saveP = store.setItemAsync(GROUPS, JSON.stringify([{ id: 'g1', name: 'B'.repeat(originalAbc.length - 40), studentIds: [] }]));
+      saveP.catch(() => {});
+      // Cap just above current totalBytes so ABC + GROUPS cannot coexist simultaneously:
+      // forward-order rollback would fail restoring ABC while GROUPS is still present.
+      quotaCap = totalBytes() + 10;
+      storage.removeItem = (k: string) => {
+        if (k === CONFIG_KEY) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        origRemoveItem(k);
+      };
+    });
+  });
+
+  await expect(store.disablePasscode('passcode1')).rejects.toThrow();
+  storage.setItem = origSetItem;
+  storage.removeItem = origRemoveItem;
+  // rewriteAll's rollback must have restored ABC intact (two-pass rollback frees GROUPS before restoring ABC).
+  expect(abcRestoredToOriginal).toBe(true);
+  expect(storage.getItem(GROUPS)).toBeNull();
+}, 60000);

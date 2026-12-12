@@ -167,7 +167,8 @@ function customUnitKey(ct: CustomGoalType | undefined): string {
     case 'timer':
       return 'timer:min';
     case 'rating':
-      return 'rating';
+      // The scale is part of the unit: 4 on a 1-5 scale is not 4 on a 1-10 (or 0-4) scale.
+      return `rating:${ct.rating?.min ?? 1}-${ct.rating?.max ?? 5}`;
     case 'latency':
       return 'latency:s';
     case 'utterances':
@@ -203,15 +204,17 @@ type CustomTypedItem = {
   targetDirection?: TargetDirection;
   sessionTargetValue?: number;
   baseline?: number;
+  baselineDate?: string;
 };
 
 /**
  * The fields to change to bring a goal or template to the latest version of its custom goal type. When the way it is
  * measured changed, the direction follows the type. A target and baseline are kept only when the unit/measure stays
- * the same and they still fit: when the unit changed, the target takes the type's default target (or none) and the
- * baseline is cleared; when the unit stayed the same, a target outside a narrowed scale moves to the nearest end of
- * it, and a baseline that no longer fits — or ends up on the wrong side of the target after a direction flip — is
- * cleared. A cleared field is present with the value undefined, so spreading the result over the goal clears it.
+ * the same and they still fit: when the unit changed (including any change to a rating scale), the target takes the
+ * type's default target (or none) and the baseline is cleared; when the unit stayed the same, a target outside the
+ * range moves to the nearest end of it, and a baseline that no longer fits — or ends up on the wrong side of the
+ * target after a direction flip — is cleared. A cleared field is present with the value undefined, so spreading the
+ * result over the goal clears it.
  */
 export type CustomGoalTypeUpdateFields = Partial<Omit<CustomTypedItem, 'type'>>;
 
@@ -244,6 +247,7 @@ export function customGoalTypeUpdateFields(item: CustomTypedItem, latest: Custom
     && (latest.direction === 'increase' ? item.baseline > nextTarget : item.baseline < nextTarget);
   if (typeof item.baseline === 'number' && (!sameUnit || !fits(item.baseline) || wrongSide)) {
     fields.baseline = undefined;
+    if (item.baselineDate !== undefined) fields.baselineDate = undefined;
   }
   return fields;
 }

@@ -496,10 +496,11 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     const episodes = sum(durations.map(d => d.episodeCount));
     const totalMinutes = sum(durations.map(d => d.totalMinutes));
     const longest = Math.max(0, ...durations.map(d => d.longestSeconds));
+    const allHaveEpisodes = durations.every(d => d.episodeCount === 0 || d.episodes.length > 0 || d.running);
     if (episodes === 1) {
       lines.push(`1 ${episodeWord} was timed, lasting ${round(totalMinutes)} min.`);
     } else if (episodes > 1) {
-      const longestSuffix = longest > 0 ? ` (longest ${round(longest / 60)} min)` : '';
+      const longestSuffix = allHaveEpisodes && longest > 0 ? ` (longest ${round(longest / 60)} min)` : '';
       lines.push(`${plural(episodes, episodeWord)} were timed, averaging ${round(totalMinutes / episodes)} min each${longestSuffix}.`);
     }
     // Only sessions with an observation time count toward the percentage, on both sides of the division.
@@ -530,8 +531,10 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
       const middle = median(times);
       if (times.length === 0 && responded === 0) {
         lines.push(`${name} did not respond in any of the ${plural(trials, 'trial')}.`);
-      } else if (times.length > 0) {
-        lines.push(`${name} responded in ${times.length} of ${plural(trials, 'trial')} (median ${plural(round(middle!), 'second')}, fastest ${plural(round(times[0]), 'second')})${noResponse ? ` and did not respond in ${noResponse}` : ''}.`);
+      } else if (times.length > 0 && times.length === responded) {
+        lines.push(`${name} responded in ${responded} of ${plural(trials, 'trial')} (median ${plural(round(middle!), 'second')}, fastest ${plural(round(times[0]), 'second')})${noResponse ? ` and did not respond in ${noResponse}` : ''}.`);
+      } else if (responded > 0) {
+        lines.push(`${name} responded in ${responded} of ${plural(trials, 'trial')}${noResponse ? ` and did not respond in ${noResponse}` : ''}.`);
       }
     }
   }

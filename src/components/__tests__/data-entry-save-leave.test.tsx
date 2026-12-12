@@ -307,6 +307,15 @@ describe('leaving Data Entry while Save All is still saving', () => {
     open();
     expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('Cards');
 
+    // Simulate Tab A having already removed Ava from the shared draft while keeping Ben's entry in localStorage,
+    // and Tab B only having Ava open (or Tab A having an extra student in the shared draft).
+    const before = storedDraft();
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      ...before,
+      selectedStudentIds: ['ava', 'ben'],
+      students: { ben: before.students.ben },
+    }));
+
     // Simulate Tab A saving Ava's exact same entry and posting on the cross-tab channel.
     const { DRAFT_SAVED_CHANNEL, workFingerprint } = await import('@/lib/data-entry-draft');
     const tabAChannel = new BroadcastChannel(DRAFT_SAVED_CHANNEL);
@@ -330,6 +339,8 @@ describe('leaving Data Entry while Save All is still saving', () => {
 
     // Tab B's card for Ava should be cleared, so clicking Save in Tab B does NOT create a duplicate session.
     expect(cardsList!.dataEntryStudentSessionStates.ava.activity).toBe('');
+    // Shared draft in localStorage must NOT have been overwritten by Tab B's clearing effect (Ben still intact).
+    expect(storedDraft().students.ben.activity).toBe('Game');
     await act(async () => { await saveBar!.onSave(); });
     expect(addSession).toHaveBeenCalledTimes(0);
 
