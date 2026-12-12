@@ -229,9 +229,9 @@ describe('deleting students and importing sessions with damaged goal templates',
     const root = await mount();
     unreadable.add(KEYS.templates);
     writes.length = 0;
-    let res: { newCount: number } | null = null;
+    let newCount = 0;
     await act(async () => {
-      res = await api.importSessions([{
+      const res = await api.importSessions([{
         studentId: 's1',
         studentName: 'Jonathan Smith',
         date: '2026-04-01',
@@ -242,8 +242,9 @@ describe('deleting students and importing sessions with damaged goal templates',
         originalGoalHeaders: [],
         sourceSessionId: 'imported-1',
       }]);
+      newCount = res.newCount;
     });
-    expect(res?.newCount).toBe(1);
+    expect(newCount).toBe(1);
     expect(writes.sort()).toEqual([KEYS.sessions, KEYS.students].sort());
     expect((stored.get(KEYS.sessions) as SessionData[]).some(s => s.sessionId === 'imported-1')).toBe(true);
     act(() => root.unmount());
