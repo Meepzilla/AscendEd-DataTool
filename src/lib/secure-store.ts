@@ -469,6 +469,11 @@ export async function keyStillCurrent(): Promise<boolean> {
     return false;
   }
   verifiedCheck = config.check;
+  // The check opens with this tab's key but is no longer in the sealed form: the tab turning protection off took the
+  // seal off (see unseal), and its interrupted attempt can leave plain-text rows that must still open here. A copy of
+  // an older, unsealed check put back by someone else is no stronger than it is for a tab opened afterwards, which
+  // reads the seal from the stored check too.
+  if (!config.check.startsWith(BOUND_PREFIX)) sealedThisSession = false;
   return true;
 }
 
@@ -1919,55 +1924,63 @@ export async function disablePasscode(current: string): Promise<{ quarantined: Q
   // Unsealed before any row is made plain text: if this stops part way, the plain-text rows still open (protection is
   // still on until the settings are removed below), so turning it off can simply be tried again.
   await unseal();
-  // Until no background write is pending, so none lands encrypted after the rows were made plaintext.
-  for (let pass = 0; pass < 5; pass++) {
-    // A save started just before this (or during the last pass) is waited for, not raced: without the wait the
-    // passes could all finish while that one save was still encrypting, and turning protection off failed with
-    // "Data is still being saved" although nothing was wrong. A failed save was already reported where it failed.
-    await Promise.allSettled([...writing.values()]);
-    await rewriteIdbRows(toPlain);
-    if (writing.size === 0) break;
-  }
-  if (writing.size !== 0) throw new Error('Data is still being saved. Wait a moment, then try again.');
-  // A last pass that removes the configuration while still holding the lock every tab's saves take: a save another
-  // tab made since the passes above is made plaintext here, and one waiting for the lock then finds protection off
-  // and refuses (keyStillCurrent), instead of leaving a row encrypted under a key nothing stores. This tab's own
-  // saves made meanwhile are waiting for the rewrite (rowsRewrite) and run after it, with no key: plaintext.
-  await rewriteIdbRows(toPlain, async () => {
-    // The values in localStorage as they are stored now, not as this tab last read them: another tab may have saved
-    // since. Nothing can be left encrypted once the configuration (the only copy of the key) is removed.
-    const plain: [string, string][] = [];
-    for (const storageKey of sensitiveKeysInStorage()) {
-      const stored = localStorage.getItem(storageKey);
-      // A value already known to be damaged stays as it is stored, as before: no key opens it.
-      if (stored === null || !isEncryptedValue(stored) || undecryptable.has(storageKey)) continue;
-      plain.push([storageKey, await toPlain(stored, valueContext(storageKey)) ?? stored]);
+  try {
+    // Until no background write is pending, so none lands encrypted after the rows were made plaintext.
+    for (let pass = 0; pass < 5; pass++) {
+      // A save started just before this (or during the last pass) is waited for, not raced: without the wait the
+      // passes could all finish while that one save was still encrypting, and turning protection off failed with
+      // "Data is still being saved" although nothing was wrong. A failed save was already reported where it failed.
+      await Promise.allSettled([...writing.values()]);
+      await rewriteIdbRows(toPlain);
+      if (writing.size === 0) break;
     }
-    // From here to the end nothing awaits, so no save can start in between. A save this tab made while the rows were
-    // being rewritten is waiting (rowsRewrite) and newer than what is stored: its value is the one written, and it
-    // stays in memory so the waiting save stores it as plain text (persistOnce) instead of finding nothing.
-    const pending = [...writing.keys(), ...dirty].filter(storageKey => !(isListKey(storageKey) && getListBackend(storageKey) === 'idb'));
-    const pendingValues = pending.flatMap(storageKey => {
-      const value = cache.get(storageKey);
-      return value === null || value === undefined || undecryptable.has(storageKey) ? [] : [[storageKey, value] as [string, string]];
+    if (writing.size !== 0) throw new Error('Data is still being saved. Wait a moment, then try again.');
+    // A last pass that removes the configuration while still holding the lock every tab's saves take: a save another
+    // tab made since the passes above is made plaintext here, and one waiting for the lock then finds protection off
+    // and refuses (keyStillCurrent), instead of leaving a row encrypted under a key nothing stores. This tab's own
+    // saves made meanwhile are waiting for the rewrite (rowsRewrite) and run after it, with no key: plaintext.
+    await rewriteIdbRows(toPlain, async () => {
+      // The values in localStorage as they are stored now, not as this tab last read them: another tab may have saved
+      // since. Nothing can be left encrypted once the configuration (the only copy of the key) is removed.
+      const plain: [string, string][] = [];
+      for (const storageKey of sensitiveKeysInStorage()) {
+        const stored = localStorage.getItem(storageKey);
+        // A value already known to be damaged stays as it is stored, as before: no key opens it.
+        if (stored === null || !isEncryptedValue(stored) || undecryptable.has(storageKey)) continue;
+        plain.push([storageKey, await toPlain(stored, valueContext(storageKey)) ?? stored]);
+      }
+      // From here to the end nothing awaits, so no save can start in between. A save this tab made while the rows were
+      // being rewritten is waiting (rowsRewrite) and newer than what is stored: its value is the one written, and it
+      // stays in memory so the waiting save stores it as plain text (persistOnce) instead of finding nothing.
+      const pending = [...writing.keys(), ...dirty].filter(storageKey => !(isListKey(storageKey) && getListBackend(storageKey) === 'idb'));
+      const pendingValues = pending.flatMap(storageKey => {
+        const value = cache.get(storageKey);
+        return value === null || value === undefined || undecryptable.has(storageKey) ? [] : [[storageKey, value] as [string, string]];
+      });
+      const values = new Map(plain);
+      pendingValues.forEach(([storageKey, value]) => values.set(storageKey, value));
+      rewriteAll([...values], null);
+      // cache.clear() below would drop the IndexedDB lists (they have no localStorage value to restore
+      // from), so keep them; their rows are already plaintext.
+      const listCache = [...cache].filter(([storageKey]) => isListKey(storageKey) && getListBackend(storageKey) === 'idb');
+      key = null;
+      legacyKey = null;
+      sealedThisSession = false;
+      legacyKeys.clear();
+      legacyStores.clear();
+      clearDekIdbFlag();
+      cache.clear();
+      knownRows.clear();
+      listCache.forEach(([storageKey, value]) => cache.set(storageKey, value));
+      pendingValues.forEach(([storageKey, value]) => cache.set(storageKey, value));
     });
-    const values = new Map(plain);
-    pendingValues.forEach(([storageKey, value]) => values.set(storageKey, value));
-    rewriteAll([...values], null);
-    // cache.clear() below would drop the IndexedDB lists (they have no localStorage value to restore
-    // from), so keep them; their rows are already plaintext.
-    const listCache = [...cache].filter(([storageKey]) => isListKey(storageKey) && getListBackend(storageKey) === 'idb');
-    key = null;
-    legacyKey = null;
-    sealedThisSession = false;
-    legacyKeys.clear();
-    legacyStores.clear();
-    clearDekIdbFlag();
-    cache.clear();
-    knownRows.clear();
-    listCache.forEach(([storageKey, value]) => cache.set(storageKey, value));
-    pendingValues.forEach(([storageKey, value]) => cache.set(storageKey, value));
-  });
+  } catch (error) {
+    // Failed before every row was plain text: seal again if none was made plain text yet (a refusal or a failed first
+    // write), so the seal isn't left off until the next unlock. With plain-text rows stored it stays off, so they open
+    // and turning protection off can be tried again.
+    if (key && readConfig()) await sealIfComplete(key, true);
+    throw error;
+  }
   return { quarantined: [] };
 }
 
