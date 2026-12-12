@@ -12,7 +12,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useStudentData } from '@/hooks/use-student-data';
 import { useToast } from '@/hooks/use-toast';
 import {
-  applyCustomGoalTypeUpdate,
+  customGoalTypeUpdateChangesMeasure,
+  customGoalTypeUpdateFields,
   exportCustomGoalTypesJson,
 } from '@/lib/custom-goal-types';
 import { useCustomGoalTypes } from '@/hooks/use-custom-goal-types';
@@ -20,13 +21,23 @@ import { captureTypeOf } from '@/lib/goal-constants';
 import { CUSTOM_MEASURE_KIND_INFO, customTypeSummary } from '@/lib/goal-types/custom';
 import { saveTextFile } from '@/lib/save-file';
 import { plural } from '@/lib/helpers';
-import type { CustomGoalType } from '@/lib/types';
+import type { CustomGoalType, Goal } from '@/lib/types';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const CustomGoalTypeModal = retryableLazy(() => import('@/components/modals/custom-goal-type-modal'));
 
 export default function CustomGoalTypesCard() {
   const { currentUser } = useAuth();
-  const { students, goalTemplates, updateStudent, updateGoalTemplate } = useStudentData();
+  const { students, goalTemplates, updateStudentGoal, updateGoalTemplate } = useStudentData();
   const { toast } = useToast();
   const {
     customTypes,
@@ -93,34 +104,72 @@ export default function CustomGoalTypesCard() {
     setIsModalOpen(true);
   };
 
-  const handleUpdateExistingToLatest = async (ct: CustomGoalType) => {
+  const isOutdatedFor = (item: { type: string; dataCaptureType?: string; customType?: CustomGoalType }, ct: CustomGoalType) =>
+    captureTypeOf(item as Goal) === 'CUSTOM' && item.customType?.id === ct.id && (item.customType.version || 1) < (ct.version || 1);
+
+  // A pending update whose new version measures goals differently (kind, scale or direction): it waits for "I understand".
+  const [pendingUpdate, setPendingUpdate] = useState<{ ct: CustomGoalType; changedCount: number } | null>(null);
+  const [updateUnderstood, setUpdateUnderstood] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const handleUpdateExistingToLatest = (ct: CustomGoalType) => {
+    const outdated = [
+      ...students.flatMap(s => (s.goals || []).filter(g => isOutdatedFor(g, ct))),
+      ...goalTemplates.filter(t => isOutdatedFor(t, ct)),
+    ];
+    const changedCount = outdated.filter(item => customGoalTypeUpdateChangesMeasure(item, ct)).length;
+    if (changedCount > 0) {
+      setUpdateUnderstood(false);
+      setPendingUpdate({ ct, changedCount });
+      return;
+    }
+    void runUpdateToLatest(ct);
+  };
+
+  const runUpdateToLatest = async (ct: CustomGoalType) => {
+    setIsUpdating(true);
     let updatedGoals = 0;
     let updatedTemplates = 0;
-    for (const student of students) {
-      const hasOutdated = (student.goals || []).some(
-        g => captureTypeOf(g) === 'CUSTOM' && g.customType?.id === ct.id && (g.customType.version || 1) < (ct.version || 1),
-      );
-      if (hasOutdated) {
-        const nextGoals = (student.goals || []).map(g => {
-          if (captureTypeOf(g) === 'CUSTOM' && g.customType?.id === ct.id && (g.customType.version || 1) < (ct.version || 1)) {
-            updatedGoals++;
-            return applyCustomGoalTypeUpdate(g, ct);
-          }
-          return g;
-        });
-        await updateStudent(student.id, { goals: nextGoals });
+    let failed = 0;
+    try {
+      // Each change is worked out from the goal or template as it is stored when it is written (another change may
+      // have landed since this list was shown), and one that is already up to date is left as it is.
+      for (const student of students) {
+        for (const goal of student.goals || []) {
+          if (!isOutdatedFor(goal, ct)) continue;
+          const saved = await updateStudentGoal(
+            student.id,
+            goal.id,
+            current => (isOutdatedFor(current, ct) ? customGoalTypeUpdateFields(current, ct) : {}),
+            { quiet: true },
+          );
+          if (saved) updatedGoals++;
+          else failed++;
+        }
       }
-    }
-    for (const template of goalTemplates) {
-      if (captureTypeOf(template) === 'CUSTOM' && template.customType?.id === ct.id && (template.customType.version || 1) < (ct.version || 1)) {
-        updatedTemplates++;
-        await updateGoalTemplate(template.id, { customType: applyCustomGoalTypeUpdate(template, ct).customType });
+      for (const template of goalTemplates) {
+        if (!isOutdatedFor(template, ct)) continue;
+        const saved = await updateGoalTemplate(
+          template.id,
+          current => (isOutdatedFor(current, ct) ? customGoalTypeUpdateFields(current, ct) : {}),
+          { quiet: true },
+        );
+        if (saved) updatedTemplates++;
+        else failed++;
       }
+    } finally {
+      setIsUpdating(false);
     }
-    toast({
-      title: 'Goals Updated',
-      description: `Updated ${plural(updatedGoals, 'student goal')} and ${plural(updatedTemplates, 'template')} to the latest version of “${ct.name}”.`,
-    });
+    const done = `Updated ${plural(updatedGoals, 'student goal')} and ${plural(updatedTemplates, 'template')} to the latest version of “${ct.name}”.`;
+    if (failed > 0) {
+      toast({
+        title: 'Some goals weren\'t updated',
+        description: `${done} ${failed} couldn't be updated (removed meanwhile, or not saved). Try again.`,
+        variant: 'destructive',
+      });
+    } else {
+      toast({ title: 'Goals Updated', description: done });
+    }
   };
 
   const handleExport = async () => {
@@ -252,7 +301,8 @@ export default function CustomGoalTypesCard() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => void handleUpdateExistingToLatest(ct)}
+                        onClick={() => handleUpdateExistingToLatest(ct)}
+                        disabled={isUpdating}
                         title="Update existing goals and templates using this type to the latest version"
                       >
                         <RefreshCw className="h-3.5 w-3.5 mr-1" />
@@ -338,6 +388,42 @@ export default function CustomGoalTypesCard() {
           />
         </div>
       </CardContent>
+
+      <AlertDialog open={!!pendingUpdate} onOpenChange={open => { if (!open) setPendingUpdate(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Past sessions will be read the new way</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingUpdate && (
+                <>
+                  The latest version of “{pendingUpdate.ct.name}” measures differently (its kind, scale or direction changed).
+                  Updating {pendingUpdate.changedCount === 1 ? '1 goal or template' : `${pendingUpdate.changedCount} goals and templates`} means
+                  their past sessions are read the new way, so past results can change or no longer show in charts and reports.
+                  Each takes the type&apos;s direction, and a target or baseline that doesn&apos;t fit the new scale is changed or cleared.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox checked={updateUnderstood} onCheckedChange={v => setUpdateUnderstood(v === true)} />
+            I understand
+          </label>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button
+              type="button"
+              disabled={!updateUnderstood || isUpdating}
+              onClick={() => {
+                const ct = pendingUpdate?.ct;
+                setPendingUpdate(null);
+                if (ct) void runUpdateToLatest(ct);
+              }}
+            >
+              Update
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {isModalOpen && (
         <LazyBoundary label="The goal type editor" onDismiss={() => setIsModalOpen(false)}>

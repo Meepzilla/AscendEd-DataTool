@@ -13,8 +13,8 @@ import { aimValueAt, type AimLine } from './aim-line';
 import { pooledAccuracy } from './trial-weights';
 import { isSampleGoal, sessionMatchesGoalUnit, utteranceLengths } from './language-sample';
 import { taskAnalysisSummary } from './task-analysis';
-import { itemMasterySummary } from './item-mastery';
-import { vocabularyGrowthHistory } from './vocabulary-growth';
+import { itemHistory, itemMasterySummary, listItems, masteredOverTime, type ItemHistory } from './item-mastery';
+import { vocabularyGrowthHistory, type VocabularyGrowthHistory } from './vocabulary-growth';
 import type { TimeGrouping } from './report-filters';
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -97,18 +97,107 @@ export function vocabularyTotals(
   recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
   history?: SessionData[],
 ): number[] {
+  return vocabularyRunningTotals(goal, recorded, history).totals;
+}
+
+/**
+ * The running word total just before the first of `recorded` (0 when nothing came before it), so what the period
+ * added is the latest total minus this, not the whole total: words known before the period aren't new in it.
+ */
+export function vocabularyTotalBefore(
+  goal: Goal,
+  recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
+  history?: SessionData[],
+): number {
+  return vocabularyRunningTotals(goal, recorded, history).before;
+}
+
+function vocabularyRunningTotals(
+  goal: Goal,
+  recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
+  history?: SessionData[],
+): { totals: number[]; before: number } {
+  const { rows, periodIndexes } = goalRowsThroughPeriod(goal, recorded, history);
+  const perSession = vocabularyGrowthHistory(goal, rows.map(r => ({ date: r.session.date, data: r.data }))).perSession;
+  const firstIndex = periodIndexes[0] ?? -1;
+  const before = firstIndex > 0 ? perSession[firstIndex - 1]?.cumulativeTotal ?? 0 : 0;
+  return { totals: periodIndexes.map(i => perSession[i]?.cumulativeTotal ?? 0), before };
+}
+
+/**
+ * The goal's data in every session of `history` up to the last of `recorded` (the report period's sessions with
+ * data), oldest first, with the period's own rows in it, and where each of `recorded` sits in that list. For
+ * figures that build up over time (word totals, item mastery): the period carries on from what came before it,
+ * and sessions after the period don't count. Without `history`, just `recorded`.
+ */
+export function goalRowsThroughPeriod<R extends Pick<RecordedGoalSession, 'session' | 'data'>>(
+  goal: Goal,
+  recorded: R[],
+  history?: SessionData[],
+): { rows: Pick<RecordedGoalSession, 'session' | 'data'>[]; periodIndexes: number[] } {
   const inRecorded = new Set(recorded.map(r => r.session.sessionId));
+  const last = recorded.reduce<SessionData | undefined>(
+    (latest, r) => (!latest || compareSessionsOldestFirst(r.session, latest) > 0 ? r.session : latest),
+    undefined,
+  );
   const earlier = (history ?? [])
-    .filter(s => !inRecorded.has(s.sessionId) && !s.missed)
+    .filter(s => !inRecorded.has(s.sessionId) && !s.missed && !!last && compareSessionsOldestFirst(s, last) <= 0)
     .flatMap(s => {
       const stored = (s.goals ?? []).find(g => g.goalId === goal.id)?.data;
       return stored ? [{ session: s, data: withoutRunningTimers(stored) }] : [];
     });
-  const all = [...earlier, ...recorded].sort((x, y) => compareSessionsOldestFirst(x.session, y.session));
-  const totals = new Map<string, number>();
-  vocabularyGrowthHistory(goal, all.map(r => ({ date: r.session.date, data: r.data })))
-    .perSession.forEach((point, i) => totals.set(all[i].session.sessionId, point.cumulativeTotal));
-  return recorded.map(r => totals.get(r.session.sessionId) ?? 0);
+  const rows = [...earlier, ...recorded.map(r => ({ session: r.session, data: r.data }))]
+    .sort((x, y) => compareSessionsOldestFirst(x.session, y.session));
+  const indexOf = new Map(rows.map((r, i) => [r.session.sessionId, i]));
+  return { rows, periodIndexes: recorded.map(r => indexOf.get(r.session.sessionId) ?? -1) };
+}
+
+/**
+ * A vocabulary growth goal's word history for the report period's charts: counted from the goal's first session in
+ * `history` up to the period's last session, so words used before the period aren't new again in it and the totals
+ * agree with the main line. `perSession` holds the period's sessions only (with their chart labels).
+ */
+export function vocabularyPeriodHistory(
+  goal: Goal,
+  recorded: Pick<RecordedGoalSession, 'session' | 'data' | 'label'>[],
+  history?: SessionData[],
+): VocabularyGrowthHistory {
+  const { rows, periodIndexes } = goalRowsThroughPeriod(goal, recorded, history);
+  const whole = vocabularyGrowthHistory(goal, rows.map(r => ({ date: r.session.date, data: r.data })));
+  return {
+    ...whole,
+    perSession: periodIndexes.map((i, n) => ({ ...whole.perSession[i], label: recorded[n].label })),
+  };
+}
+
+/**
+ * An item mastery goal's items for the report period: whether each is mastered (and its tries and correct) counts
+ * the goal's sessions in `history` up to the period's last session, as the aim line does, so an item mastered before
+ * the period isn't "not mastered" in it. `results` and `masteredBySession` line up with `recorded` (the period).
+ */
+export function itemMasteryThroughPeriod(
+  goal: Goal,
+  recorded: Pick<RecordedGoalSession, 'session' | 'data'>[],
+  history?: SessionData[],
+): { items: ItemHistory[]; masteredBySession: number[] } {
+  const { rows, periodIndexes } = goalRowsThroughPeriod(goal, recorded, history);
+  const whole = itemHistory(rows.map(r => r.data), listItems(goal));
+  const overTime = masteredOverTime(whole, rows.length);
+  return {
+    items: whole.map(h => ({
+      ...h,
+      results: periodIndexes.map(i => h.results[i] ?? null),
+      masteredAt: h.masteredAt === null ? null : Math.max(0, periodIndexes.findIndex(i => i >= h.masteredAt!)),
+    })),
+    masteredBySession: periodIndexes.map(i => overTime[i] ?? 0),
+  };
+}
+
+/** Items not yet mastered that were missed at least once, the lowest share correct first: the ones to practice. */
+export function itemsNeedingPractice(items: ItemHistory[]): ItemHistory[] {
+  return items
+    .filter(h => !h.mastered && h.tries > 0 && h.correct < h.tries)
+    .sort((a, b) => a.correct / a.tries - b.correct / b.tries);
 }
 
 /**

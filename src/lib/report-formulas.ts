@@ -53,6 +53,8 @@ export function goalStatExplanations(
   aim: AimLine | null,
   mastery: number,
   totalSessions = recorded.length,
+  /** Vocabulary growth: the running word total before the first of `recorded` (see vocabularyTotalBefore). */
+  vocabTotalBefore = 0,
 ): GoalStatExplanations {
   const info = goalMeasureInfo(goal);
   const type = captureTypeOf(goal);
@@ -90,7 +92,9 @@ export function goalStatExplanations(
       : `The ${label} in the most recent session. ${measureFormula(goal)}`,
     average: isVocabGrowth
       ? (last && recorded.length > 0
-          ? `Average new unique words added per session: ${last.value} ÷ ${recorded.length} = ${round(last.value / recorded.length)}.`
+          ? (vocabTotalBefore > 0
+              ? `Average new unique words added per session: (${last.value} − ${vocabTotalBefore} known before these sessions) ÷ ${recorded.length} = ${round((last.value - vocabTotalBefore) / recorded.length)}.`
+              : `Average new unique words added per session: ${last.value} ÷ ${recorded.length} = ${round(last.value / recorded.length)}.`)
           : 'Average new unique words added per session.')
       : average
         ? `The average of each session's ${label}: ${average}. Each session counts the same, however many trials it had.`

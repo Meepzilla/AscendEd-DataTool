@@ -40,7 +40,8 @@ export const CustomGoalTypeSchema = z.object({
   rating: z.object({
     min: z.number().int().min(0).max(9),
     max: z.number().int().min(1).max(10),
-    levelLabels: z.array(z.string().max(30)).max(11),
+    // Optional, as in isValidStoredCustomGoalType: a type without labels shows its levels as numbers.
+    levelLabels: z.array(z.string().max(30)).max(11).optional(),
   }).optional(),
   checklist: z.object({
     steps: z.array(z.string().trim().min(1, 'Step text is required.').max(120)).min(1, 'Add at least 1 step.').max(40, 'At most 40 steps.'),

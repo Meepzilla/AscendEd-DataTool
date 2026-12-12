@@ -15,8 +15,10 @@ const ManageGroupsDialog = retryableLazy(() => import('./ManageGroupsDialog'));
 // Manage Groups.
 
 export default function LoadGroupMenu({ onLoad, disabled, size = 'lg', className }: { onLoad: (group: StudentGroup) => void; disabled?: boolean; size?: 'sm' | 'lg'; className?: string }) {
-  const { currentUser } = useStudentData();
+  const { currentUser, students } = useStudentData();
   const { groups } = useStudentGroups(currentUser?.uid);
+  // The students loading the group puts in the slots: deleted and archived ones are left out (as Today's Work counts).
+  const activeCount = (ids: string[]) => ids.filter(id => students.some(s => s.id === id && !s.isArchived)).length;
   const [managing, setManaging] = useState(false);
 
   return (
@@ -35,7 +37,7 @@ export default function LoadGroupMenu({ onLoad, disabled, size = 'lg', className
           ) : groups.map(g => (
             <DropdownMenuItem key={g.id} onSelect={() => onLoad(g)}>
               <span className="flex-1 truncate">{g.name}</span>
-              <span className="ml-2 text-xs text-muted-foreground">{g.studentIds.length}</span>
+              <span className="ml-2 text-xs text-muted-foreground">{activeCount(g.studentIds)}</span>
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />

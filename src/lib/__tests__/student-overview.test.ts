@@ -189,8 +189,8 @@ describe('periodService byType', () => {
     }, from, to);
     expect(result).toMatchObject({ delivered: 75, required: 90, expected: 180 });
     expect(result.byType).toEqual([
-      { type: 'related', label: 'Related Service', delivered: 65, required: 60, expected: 120 },
-      { type: 'aac', label: 'AAC', delivered: 10, required: 30, expected: 60 },
+      { type: 'related', label: 'Related Service', delivered: 65, required: 60, per: 'week', expected: 120 },
+      { type: 'aac', label: 'AAC', delivered: 10, required: 30, per: 'week', expected: 60 },
     ]);
   });
   it('includes a type that delivered minutes without a requirement line', () => {
@@ -200,8 +200,8 @@ describe('periodService byType', () => {
       new Date(2026, 9, 5), new Date(2026, 9, 11),
     );
     expect(result.byType).toEqual([
-      { type: 'related', label: 'Related Service', delivered: 0, required: 60, expected: 60 },
-      { type: 'aac', label: 'AAC', delivered: 30, required: null, expected: null },
+      { type: 'related', label: 'Related Service', delivered: 0, required: 60, per: 'week', expected: 60 },
+      { type: 'aac', label: 'AAC', delivered: 30, required: null, per: null, expected: null },
     ]);
   });
   it('expects a per-year requirement in proportion to the share of the school year the period covers', () => {

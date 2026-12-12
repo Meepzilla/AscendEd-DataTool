@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { goalDirection, hasTargetDirection } from '@/lib/goal-constants';
 import { goalMeasureInfo } from '@/lib/goal-measures';
 import { generateUUID } from '@/lib/helpers';
+import { AssignedGoalEditSchema } from '@/lib/schemas';
 import { classifyGoal, goalDirectionFor, goalName, goalTarget, goalTargetDate, splitGoals } from '@/lib/student-import';
 import type { CustomGoalType, Goal, GoalTemplate, GoalType, Student, TargetDirection } from '@/lib/types';
 import { GoalTextPreview, PlaceholderChips } from './PlaceholderChips';
@@ -71,8 +72,33 @@ export default function CustomGoalForm({ student, disabled }: { student: Student
     : Number.isNaN(targetNumber) || targetNumber < minTarget ? `Enter a number of ${minTarget} or more.`
     : info.max !== undefined && targetNumber > info.max ? `The most it can be is ${info.max}.` : null;
   const masteryNumber = Number(mastery);
+  const baselineNumber = baseline === '' ? undefined : Number(baseline);
   const busy = disabled || saving;
-  const canSave = !!text.trim() && !!name.trim() && !targetError && masteryNumber >= 1 && masteryNumber <= 20;
+  // Checked against Edit Goal's own rules (AssignedGoalEditSchema), so a goal added here can be edited and saved
+  // later without first fixing fields nobody touched (a 2-letter name, short goal text, 2.5 sessions for mastery).
+  const fieldErrors = useMemo(() => {
+    const parsed = AssignedGoalEditSchema.safeParse({
+      name: name.trim(),
+      smartGoal: text.trim(),
+      dataCaptureType: type,
+      ...(customType ? { customType } : {}),
+      ...(BEHAVIOR(type) ? { targetDirection: direction } : {}),
+      sessionTargetValue: targetNumber,
+      baseline: baselineNumber,
+      masterySessions: mastery === '' ? undefined : masteryNumber,
+    });
+    const errors: Partial<Record<'name' | 'smartGoal' | 'sessionTargetValue' | 'baseline' | 'masterySessions', string>> = {};
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0] as keyof typeof errors;
+        if (field in errors) continue;
+        errors[field] = field === 'smartGoal' ? 'Goal text must be at least 10 characters.' : issue.message;
+      }
+    }
+    return errors;
+  }, [name, text, type, customType, direction, targetNumber, baselineNumber, mastery, masteryNumber]);
+  const masteryError = mastery === '' ? 'Enter a whole number from 1 to 20.' : fieldErrors.masterySessions;
+  const canSave = !!text.trim() && !!name.trim() && !targetError && !masteryError && Object.keys(fieldErrors).length === 0;
 
   const reset = () => {
     savedTemplateRef.current = null;
@@ -107,7 +133,7 @@ export default function CustomGoalForm({ student, disabled }: { student: Student
         ...(targetNumber !== undefined ? { sessionTargetValue: targetNumber } : {}),
         ...(BEHAVIOR(type) ? { targetDirection: direction } : {}),
         ...(targetDate ? { targetDate } : {}),
-        ...(baseline !== '' && !Number.isNaN(Number(baseline)) ? { baseline: Number(baseline) } : {}),
+        ...(baselineNumber !== undefined && !Number.isNaN(baselineNumber) ? { baseline: baselineNumber } : {}),
         ...(baselineDate ? { baselineDate } : {}),
         ...(masteryNumber !== 3 ? { masterySessions: masteryNumber } : {}),
         ...(template ? { templateId: template.id } : {}),
@@ -138,6 +164,7 @@ export default function CustomGoalForm({ student, disabled }: { student: Student
           disabled={busy}
         />
         <PlaceholderChips textareaId="customGoalSmartText" value={text} onChange={setText} disabled={busy} />
+        {text.trim() && fieldErrors.smartGoal && <p className="text-xs text-destructive">{fieldErrors.smartGoal}</p>}
         {suggested && (
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Wand2 className="h-3.5 w-3.5" aria-hidden /> The name, type, target and target date below are filled in from the goal text. Change any that are wrong.
@@ -148,7 +175,9 @@ export default function CustomGoalForm({ student, disabled }: { student: Student
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="customGoalName">Goal name{hint('name')}</Label>
-          <Input id="customGoalName" value={name} onChange={e => set('name')(e.target.value)} placeholder="e.g. Follow 2-step directions" disabled={busy} />
+          <Input id="customGoalName" value={name} onChange={e => set('name')(e.target.value)} placeholder="e.g. Follow 2-step directions" disabled={busy}
+            aria-invalid={!!name.trim() && !!fieldErrors.name} />
+          {name.trim() && fieldErrors.name && <p className="text-xs text-destructive">{fieldErrors.name}</p>}
         </div>
         <div className="space-y-1">
           <Label htmlFor="customGoalType">Goal type (how data is recorded){hint('type')}</Label>
@@ -174,7 +203,7 @@ export default function CustomGoalForm({ student, disabled }: { student: Student
           <Label htmlFor="customGoalSessionTarget">Target: {info.label.toLowerCase()}{info.unit ? ` (${info.unit.trim()})` : ''}{hint('target')}</Label>
           <Input id="customGoalSessionTarget" type="number" step="any" inputMode="decimal" min={minTarget} max={info.max} value={target}
             onChange={e => set('target')(e.target.value)} disabled={busy} aria-invalid={!!targetError} />
-          {targetError && <p className="text-xs text-destructive">{targetError}</p>}
+          {(targetError || fieldErrors.sessionTargetValue) && <p className="text-xs text-destructive">{targetError || fieldErrors.sessionTargetValue}</p>}
         </div>
         {BEHAVIOR(type) && (
           <div className="space-y-1">
@@ -194,12 +223,15 @@ export default function CustomGoalForm({ student, disabled }: { student: Student
         </div>
         <div className="space-y-1">
           <Label htmlFor="customGoalMastery">Mastery: sessions in a row</Label>
-          <Input id="customGoalMastery" type="number" inputMode="numeric" min={1} max={20} value={mastery} onChange={e => setMastery(e.target.value)} disabled={busy} />
+          <Input id="customGoalMastery" type="number" inputMode="numeric" step={1} min={1} max={20} value={mastery} onChange={e => setMastery(e.target.value)} disabled={busy}
+            aria-invalid={!!masteryError} />
+          {masteryError && <p className="text-xs text-destructive">{masteryError}</p>}
         </div>
         <div className="space-y-1">
           <Label htmlFor="customGoalBaseline">Baseline (optional)</Label>
           <Input id="customGoalBaseline" type="number" step="any" inputMode="decimal" min={-2} value={baseline} onChange={e => setBaseline(e.target.value)}
-            placeholder={info.unit === '%' ? 'e.g. 40' : ''} disabled={busy} />
+            placeholder={info.unit === '%' ? 'e.g. 40' : ''} disabled={busy} aria-invalid={!!fieldErrors.baseline} />
+          {fieldErrors.baseline && <p className="text-xs text-destructive">{fieldErrors.baseline}</p>}
         </div>
         <div className="space-y-1">
           <Label htmlFor="customGoalBaselineDate">Baseline date (optional)</Label>

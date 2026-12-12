@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 import { flushWrites, isPasscodeEnabled, isUnlocked } from '@/lib/secure-store';
-import { applyWaitingUpdate, reloadFromUpdateNotice, shouldApplyUpdateNow, watchForWaitingUpdate } from '@/lib/service-worker-update';
+import { applyWaitingUpdate, pageHasOpenWork, reloadFromUpdateNotice, shouldApplyUpdateNow, watchForWaitingUpdate } from '@/lib/service-worker-update';
 
 // When the app last reloaded itself to apply an update, so a worker that won't activate can't cause a reload loop.
 const LAST_AUTO_UPDATE_KEY = 'ascended_last_auto_update';
@@ -136,6 +136,7 @@ export default function ServiceWorkerRegistration() {
         unlocked: isUnlocked(),
         returningToForeground,
         recentlyAutoUpdated: recentlyAutoUpdated(),
+        workOpen: pageHasOpenWork(document),
       });
       if (applyNow) {
         pendingNotice = false;

@@ -13,16 +13,27 @@ import { scoreNextItem } from './item-mastery';
 // Item mastery: C and N mark the next unmarked item correct or incorrect.
 
 /**
- * The key a hotkey event stands for, as an upper-case letter or digit ("A", "1") or "ENTER". Uses the
- * physical key, because on Apple keyboards (including iPad keyboards) Option+letter types a symbol
- * (Option+A is "å"), which would never match the letter.
+ * The key a hotkey event stands for, as an upper-case letter or digit ("A", "1") or "ENTER".
+ * Usually the character typed, so the keys follow the keyboard's layout (C on a Dvorak or AZERTY keyboard is the
+ * key labelled C). With Alt (Option) held it is the physical key instead, because on Apple keyboards (including
+ * iPad keyboards) Option+letter types a symbol (Option+A is "å"), which would never match the letter. The physical
+ * key is also used for a digit-row key that types a symbol (AZERTY's unshifted 1 is "&") and for a letter key that
+ * types a non-Latin letter (a Cyrillic or Greek layout).
  */
-export function hotkeyChar(event: Pick<KeyboardEvent, 'code' | 'key'>): string {
+export function hotkeyChar(event: Pick<KeyboardEvent, 'code' | 'key'> & { altKey?: boolean }): string {
   const code = event.code || '';
-  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
-  if (/^(Digit|Numpad)[0-9]$/.test(code)) return code.slice(-1);
-  if (code === 'Enter' || code === 'NumpadEnter') return 'ENTER';
-  return (event.key || '').toUpperCase();
+  const key = event.key || '';
+  const fromCode = (letters: boolean): string | null => {
+    if (letters && /^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^(Digit|Numpad)[0-9]$/.test(code)) return code.slice(-1);
+    return null;
+  };
+  if (code === 'Enter' || code === 'NumpadEnter' || key === 'Enter') return 'ENTER';
+  if (event.altKey) return fromCode(true) ?? key.toUpperCase();
+  if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase();
+  // A typed character that isn't a plain letter or digit: a symbol on the digit row, or a non-Latin letter.
+  const nonLatinLetter = key.length === 1 && /\p{L}/u.test(key);
+  return fromCode(nonLatinLetter) ?? key.toUpperCase();
 }
 
 /** Whether a dialog is open (its own keys, and Ctrl+Enter, belong to it). */

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, Suspense, useEffect } from 'react';
+import React, { useState, useMemo, Suspense, useEffect, useRef } from 'react';
 import { LazyBoundary, retryableLazy } from '@/components/ui/lazy-boundary';
 import { useStudentData } from '@/hooks/use-student-data';
 import type { GoalTemplate } from '@/lib/types';
@@ -63,6 +63,17 @@ export default function GoalTemplatesPage() {
   const [builtInToDelete, setBuiltInToDelete] = useState<GoalTemplate | null>(null);
   const [assigningTemplate, setAssigningTemplate] = useState<GoalTemplate | null>(null);
   const [isDuplicateFinderOpen, setIsDuplicateFinderOpen] = useState(false);
+
+  // The Add, Edit and Archive/Delete template dialogs are kept in app-wide state, so one left open when the page is
+  // left (Back, a sidebar link) would show again on the next visit and act on the template as it was then. They
+  // close when the page closes (as the profile's dialogs do).
+  const deletingRef = useRef(deletingStudent);
+  deletingRef.current = deletingStudent;
+  useEffect(() => () => {
+    closeAddGoalTemplateModal();
+    closeEditGoalTemplateModal();
+    if (deletingRef.current?.type === 'goalTemplate') closeDeleteConfirmationModal();
+  }, [closeAddGoalTemplateModal, closeEditGoalTemplateModal, closeDeleteConfirmationModal]);
 
   const filteredAndSortedTemplates = useMemo(() => {
     const getSafeTimestamp = (date: Date | string): number => {

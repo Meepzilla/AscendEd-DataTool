@@ -124,7 +124,8 @@ export interface CustomGoalType {
   utterances?: { unit: 'words' | 'morphemes' };
   /** Reports: the progress chart's style and which extra charts to show. Unset: a line and every extra chart that fits. */
   charts?: { style: 'line' | 'bar'; show: CustomChartId[] };
-  rating?: { min: number; max: number; levelLabels: string[] };
+  /** levelLabels may be missing on a type made by another version or edited by hand: levels then show as numbers. */
+  rating?: { min: number; max: number; levelLabels?: string[] };
   checklist?: { steps: string[] };
   yesno?: { question: string };
   defaultTarget?: number;

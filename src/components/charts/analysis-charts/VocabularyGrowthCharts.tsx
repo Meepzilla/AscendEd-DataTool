@@ -3,23 +3,25 @@
 import React, { useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import type { Goal } from '@/lib/types';
+import type { Goal, SessionData } from '@/lib/types';
 import { formatDateOnly } from '@/lib/helpers';
+import { vocabularyPeriodHistory } from '@/lib/report-chart-views';
 import {
   VOCAB_CATEGORY_META,
   VOCAB_GENERALIZED_SESSIONS,
   goalWordCategory,
   vocabUnitWord,
-  vocabularyGrowthHistory,
 } from '@/lib/vocabulary-growth';
 
 // Report charts tailored to VOCABULARY_GROWTH goals, rendered under the primary cumulative growth chart:
 // 1. New vs. repeated words per session (stacked bar chart, showing how many brand-new words each session added)
 // 2. Unique words by word type (horizontal stacked bars: unprompted vs. prompted only across verbs, nouns, descriptive, etc.)
 // 3. Cumulative Word Bank table (every unique word, its word type, first date logged, sessions used, and status)
+// All three count from the goal's first session (with `history`) up to the end of the period, like the main line:
+// a word used before the period isn't new again in it.
 
 interface Recorded {
-  session: { date: string };
+  session: SessionData;
   data: Record<string, any>;
   label: string;
 }
@@ -35,15 +37,8 @@ const CATEGORY_CONFIG: ChartConfig = {
   promptedOnly: { label: 'Prompted only', color: 'hsl(var(--chart-4))' },
 };
 
-export function VocabularyGrowthCharts({ goal, recorded }: { goal: Goal; recorded: Recorded[] }) {
-  const history = useMemo(
-    () =>
-      vocabularyGrowthHistory(
-        goal,
-        recorded.map(r => ({ date: r.session.date, label: r.label, data: r.data })),
-      ),
-    [goal, recorded],
-  );
+export function VocabularyGrowthCharts({ goal, recorded, studentHistory }: { goal: Goal; recorded: Recorded[]; studentHistory?: SessionData[] }) {
+  const history = useMemo(() => vocabularyPeriodHistory(goal, recorded, studentHistory), [goal, recorded, studentHistory]);
 
   if (history.wordBank.length === 0) return null;
 
@@ -107,7 +102,7 @@ export function VocabularyGrowthCharts({ goal, recorded }: { goal: Goal; recorde
           <div>
             <p className="mb-1 text-sm font-medium">Unique words by word type</p>
             <p className="mb-1 text-xs text-muted-foreground">
-              Unique words acquired in each grammatical category across the selected period.
+              Unique words in each word type, up to the end of the selected dates.
             </p>
             <div className="w-full" style={{ height: Math.max(160, 36 * categoryRows.length + 50) }}>
               <ChartContainer config={CATEGORY_CONFIG} className="h-full w-full">

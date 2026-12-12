@@ -1,4 +1,4 @@
-import type { AppBackup, BackupData, RestoreMode, RestoreSummary } from './backup';
+import type { AppBackup, BackupData, ParsedBackup, RestoreMode, RestoreSummary, SettingName } from './backup';
 import { mergeBackupData } from './backup';
 import { loadAbcLists, mergeAbcLists, saveAbcLists, saveAbcListsForRestore } from './abc-lists';
 import { loadCommFunctions, mergeCommFunctions, saveCommFunctions, saveCommFunctionsForRestore } from './comm-functions';
@@ -28,43 +28,51 @@ export function planRestore(current: BackupData, backup: AppBackup, mode: Restor
 
 /**
  * Restores the backup's settings: custom ABC lists, the communication functions list, saved student groups and custom goal types. Replace uses the
- * backup's (leaving existing custom goal types intact only when the backup was made before custom types existed);
- * merge adds what this device doesn't have. A failure saving any setting is passed to onError.
+ * backup's (leaving existing custom goal types intact only when the backup was made before custom types existed, and leaving
+ * alone any setting the backup names as not backed up because it couldn't be read); merge adds what this device doesn't have.
+ * A failure saving any setting is passed to onError and returned. It is also recorded on the backup (settingsNotRestored),
+ * so the restore's message (describeLeftOut) says which settings weren't restored.
  */
-export function restoreBackupSettings(backup: AppBackup, mode: RestoreMode, userId: string | undefined, onError: (error: unknown) => void) {
+export function restoreBackupSettings(backup: AppBackup, mode: RestoreMode, userId: string | undefined, onError: (error: unknown) => void): { name: SettingName; message: string }[] {
+  const failures: { name: SettingName; message: string }[] = [];
+  const notBackedUp = new Set(backup.settings?.notBackedUp ?? []);
+  const attempt = (name: SettingName, restore: () => void) => {
+    // Not in the backup because it couldn't be read: Replace keeps this device's, as Merge does.
+    if (mode === 'replace' && notBackedUp.has(name)) return;
+    try {
+      restore();
+    } catch (error) {
+      onError(error);
+      failures.push({ name, message: error instanceof Error ? error.message : String(error) });
+    }
+  };
   const abcLists = backup.settings?.abcLists;
-  try {
+  attempt('abcLists', () => {
     if (mode === 'replace') saveAbcListsForRestore(abcLists ?? null);
     else if (abcLists) saveAbcLists(mergeAbcLists(loadAbcLists(), abcLists));
-  } catch (error) {
-    onError(error);
-  }
+  });
   const commFunctions = backup.settings?.commFunctions;
-  try {
+  attempt('commFunctions', () => {
     if (mode === 'replace') saveCommFunctionsForRestore(commFunctions ?? null);
     else if (commFunctions?.length) saveCommFunctions(mergeCommFunctions(loadCommFunctions(), commFunctions));
-  } catch (error) {
-    onError(error);
-  }
+  });
   const groups = backup.settings?.studentGroups;
-  try {
+  attempt('studentGroups', () => {
     if (mode === 'replace') saveStudentGroupsForRestore(userId, groups ?? []);
     else if (groups?.length) {
       const existing = getStudentGroups(userId);
       saveStudentGroups(userId, [...existing, ...groups.filter(g => !existing.some(e => e.id === g.id))]);
     }
-  } catch (error) {
-    onError(error);
-  }
+  });
   const customTypes = backup.settings?.customGoalTypes;
-  try {
+  attempt('customGoalTypes', () => {
     if (mode === 'replace' && customTypes !== undefined) {
       saveCustomGoalTypesForRestore(userId, customTypes);
     } else if (customTypes?.length) {
       const existing = getCustomGoalTypes(userId);
       saveCustomGoalTypes(userId, [...existing, ...customTypes.filter(t => !existing.some(e => e.id === t.id))]);
     }
-  } catch (error) {
-    onError(error);
-  }
+  });
+  if (failures.length) (backup as ParsedBackup).settingsNotRestored = failures;
+  return failures;
 }

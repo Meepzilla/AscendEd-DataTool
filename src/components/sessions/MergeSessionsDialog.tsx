@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Merge } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,15 +15,30 @@ interface Props {
   sessions: SessionData[];
   open: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** Runs the merge; the button stays disabled until it has finished, so a double click can't merge twice. */
+  onConfirm: () => void | Promise<unknown>;
 }
 
 export default function MergeSessionsDialog({ sessions, open, onCancel, onConfirm }: Props) {
+  const [merging, setMerging] = useState(false);
+  // Set at once (state updates later), so a second click before the re-render is ignored too.
+  const mergingRef = useRef(false);
+  const confirm = async () => {
+    if (mergingRef.current) return;
+    mergingRef.current = true;
+    setMerging(true);
+    try {
+      await onConfirm();
+    } finally {
+      mergingRef.current = false;
+      setMerging(false);
+    }
+  };
   if (sessions.length < 2) return null;
   const merged = mergeSessions(sessions);
   const minutes = mergedMinutes(sessions);
   return (
-    <Dialog open={open} onOpenChange={o => { if (!o) onCancel(); }}>
+    <Dialog open={open} onOpenChange={o => { if (!o && !merging) onCancel(); }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Merge className="h-5 w-5 text-primary" aria-hidden />Merge {sessions.length} sessions?</DialogTitle>
@@ -51,8 +66,8 @@ export default function MergeSessionsDialog({ sessions, open, onCancel, onConfir
           </p>
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={onConfirm}>Merge Sessions</Button>
+          <Button variant="outline" onClick={onCancel} disabled={merging}>Cancel</Button>
+          <Button onClick={confirm} disabled={merging}>{merging ? 'Merging...' : 'Merge Sessions'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

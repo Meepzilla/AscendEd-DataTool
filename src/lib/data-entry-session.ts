@@ -1,6 +1,7 @@
 import type { Goal, SessionData, SessionGoalData, Student, StudentSessionState } from './types';
 import { captureTypeOf } from './goal-constants';
 import { getGoalTypeDef } from './goal-types';
+import { PROMPT_TYPES } from './promptConstants';
 
 // Data Entry's per-student state (what is entered on each student's card before it is saved), as plain
 // functions: blank data for a goal, keeping the state in step with the students' goals, and the session saved.
@@ -22,6 +23,35 @@ export function freshStudentState(student: Student): StudentSessionState {
   };
 }
 
+/**
+ * What a goal's entered data is shaped by: its data capture type, and for a custom type its kind. Data entered for
+ * one doesn't fit another. Stored with each goal's entry in the unsaved draft, so a draft restored after the goal's
+ * type changed starts that goal over instead of putting the old data on the new type.
+ */
+export function goalKindOf(goal: Goal): string {
+  const capture = captureTypeOf(goal);
+  return goal.customType?.kind ? `${capture}:${goal.customType.kind}` : capture;
+}
+
+/** A student's unsaved entry as the draft stores it. `goalKinds` (each goal's goalKindOf) is missing in older drafts. */
+export type DraftedEntry = Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes'> & { goalKinds?: Record<string, string> };
+
+// Fields many goal types share, which say nothing about which type the data was entered for.
+const SHARED_FIELDS = new Set<string>(['notes', 'recorded', ...PROMPT_TYPES]);
+
+/**
+ * Whether drafted data for a goal still fits it. With the goal's kind stored, the kinds must match. An older draft
+ * has none: its data fits unless it has fields of its own (not the shared notes and prompt counts) and none of them
+ * is one the goal's type uses (trials drafted on a goal that now counts correct and incorrect).
+ */
+function draftedDataFits(goal: Goal, data: Record<string, unknown>, goalKinds: Record<string, string> | undefined): boolean {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  if (goalKinds) return goalKinds[goal.id] === goalKindOf(goal);
+  const fresh = freshGoalData(goal);
+  const own = Object.keys(data).filter(key => !SHARED_FIELDS.has(key));
+  return own.length === 0 || own.some(key => key in fresh);
+}
+
 // Rebuilt when goals are added or removed, and when a goal is edited mid-session (its name, type, data capture
 // type, target or archived state), so the cards and the save use the current goal.
 // The order doesn't count: goals moved up or down on a card keep their place.
@@ -37,7 +67,7 @@ const goalSignature = (goals: Goal[]) =>
 export function syncSessionStates(
   prev: Record<string, StudentSessionState>,
   students: Student[],
-  drafted: Record<string, Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes'>> | undefined,
+  drafted: Record<string, DraftedEntry> | undefined,
 ): Record<string, StudentSessionState> {
   const next: Record<string, StudentSessionState> = {};
   let changed = false;
@@ -76,7 +106,10 @@ export function syncSessionStates(
     for (const goal of goals) {
       const previous = previousGoals.get(goal.id);
       // Data entered with another type's inputs doesn't fit the new ones, so that goal starts over.
-      const typeChanged = previous && (captureTypeOf(previous) !== captureTypeOf(goal) || previous.customType?.kind !== goal.customType?.kind);
+      const typeChanged = previous
+        ? goalKindOf(previous) !== goalKindOf(goal)
+        // Restored from the draft: the goal's type may have changed since it was saved.
+        : !existing && !!goalData[goal.id] && !draftedDataFits(goal, goalData[goal.id], draft?.goalKinds);
       if (!goalData[goal.id] || typeChanged) goalData[goal.id] = freshGoalData(goal);
     }
     next[student.id] = {

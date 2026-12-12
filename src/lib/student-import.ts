@@ -106,6 +106,13 @@ export function parseDate(value: CellValue): string | undefined {
     const year = m[3].length === 2 ? twoDigitYear(+m[3]) : +m[3];
     return isRealDate(year, +m[1], +m[2]) ? `${year}-${pad(+m[1])}-${pad(+m[2])}` : undefined;
   }
+  // "1-Aug-26" or "29-Oct-2025": how Excel (en-US) saves a written date such as the sessions export's "Aug 1, 2026".
+  m = /^(\d{1,2})-([a-z]{3,9})-(\d{2}|\d{4})$/i.exec(text);
+  if (m) {
+    const monthIndex = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+    const fullYear = m[3].length === 2 ? twoDigitYear(+m[3]) : +m[3];
+    return monthIndex >= 0 && isRealDate(fullYear, monthIndex + 1, +m[1]) ? `${fullYear}-${pad(monthIndex + 1)}-${pad(+m[1])}` : undefined;
+  }
   // "Oct 29, 2025", "October 29 2025" or "29 Oct 2025": read here, since browsers parse written dates differently.
   m = /^([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(text) ?? null;
   const day = m ? +m[2] : 0;

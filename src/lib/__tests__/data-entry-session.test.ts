@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { freshGoalData, freshStudentState, moveGoal, sessionFromState, syncSessionStates } from '../data-entry-session';
+import { freshGoalData, freshStudentState, goalKindOf, moveGoal, sessionFromState, syncSessionStates } from '../data-entry-session';
+import type { Goal } from '../types';
+import { draftEntryOf } from '../data-entry-draft';
 import { goal } from './helpers';
 import type { Student } from '../types';
 
@@ -90,4 +92,40 @@ it('updates studentName when a student is renamed while keeping entered goal dat
   const next = syncSessionStates(prev, [renamed], undefined);
   expect(next.ava.studentName).toBe('Ava Martinez');
   expect(next.ava.goalData.g1).toEqual({ correct: 5 });
+});
+
+// A draft restored after the goal's type changed (on the student's profile, with Data Entry closed) used to put the
+// old type's data on the new type: the card showed 0/0, still counted as unsaved, and saving stored trials on an
+// Articulation goal.
+describe('restoring the unsaved draft after a goal changed type', () => {
+  const trials = goal({ id: 'g1', type: 'DISCRETE_TRIALS' });
+  const trialsData = { numberOfTrials: 5, trials: ['correct', 'correct', 'incorrect', 'untouched', 'untouched'], recorded: true };
+
+  it('starts the goal over when the stored kind no longer matches', () => {
+    const entry = draftEntryOf({ ...freshStudentState(ava([trials])), activity: 'cards', goalData: { g1: trialsData } });
+    expect(entry.goalKinds).toEqual({ g1: 'DISCRETE_TRIALS' });
+    const states = syncSessionStates({}, [ava([artic])], { ava: entry });
+    expect(states.ava.goalData.g1).toEqual(freshGoalData(artic));
+    expect(states.ava.activity).toBe('cards');
+    expect(sessionFromState(states.ava, { date: new Date(), time: '09:00', endTime: '09:30' }).goals[0].data).not.toHaveProperty('trials');
+  });
+
+  it('starts a custom goal over when its kind changed, and keeps data whose kind still matches', () => {
+    const custom = (kind: string) => goal({ id: 'g1', type: 'CUSTOM', customType: { id: 'ct', name: 'Mine', kind, version: 1 } as unknown as Goal['customType'] });
+    const entry = { activity: '', notes: '', goalData: { g1: { correct: 2, incorrect: 1 } }, goalKinds: { g1: goalKindOf(custom('accuracy')) } };
+    expect(syncSessionStates({}, [ava([custom('accuracy')])], { ava: entry }).ava.goalData.g1).toEqual({ correct: 2, incorrect: 1 });
+    expect(syncSessionStates({}, [ava([custom('counter')])], { ava: entry }).ava.goalData.g1).toEqual(freshGoalData(custom('counter')));
+  });
+
+  it('checks an older draft (no stored kinds) by the fields its data has', () => {
+    // Trials data on what is now an Articulation goal: nothing in it fits.
+    const old = syncSessionStates({}, [ava([artic])], { ava: { activity: '', notes: '', goalData: { g1: trialsData } } });
+    expect(old.ava.goalData.g1).toEqual(freshGoalData(artic));
+    // Data that fits the goal's type, even partly, is kept.
+    const fits = syncSessionStates({}, [ava([artic])], { ava: { activity: '', notes: '', goalData: { g1: { correct: 3, recorded: true } } } });
+    expect(fits.ava.goalData.g1).toEqual({ correct: 3, recorded: true });
+    // Only notes and prompt counts: those fit any type.
+    const shared = syncSessionStates({}, [ava([trials])], { ava: { activity: '', notes: '', goalData: { g1: { notes: 'n', Verbal: 2 } } } });
+    expect(shared.ava.goalData.g1).toEqual({ notes: 'n', Verbal: 2 });
+  });
 });

@@ -10,11 +10,11 @@ import { compareSessionsOldestFirst, formatDate, formatDateOnly, formatGoalTarge
 import { timePatterns, TIMING_MEASURE_LABELS, WEEKDAY_NAMES } from './behavior-timing';
 import { formatGasLevel } from './gas';
 import { formatSampleLength, goalSampleUnit, isSampleGoal, sessionMatchesGoalUnit, sessionSampleUnit, summarizeSample, utteranceLengths } from './language-sample';
-import { ITEM_MASTERY_RUN, itemHistory, listItems } from './item-mastery';
+import { ITEM_MASTERY_RUN, itemHistory, listItems, type ItemHistory } from './item-mastery';
 import { VOCAB_GENERALIZED_SESSIONS, goalWordCategory, vocabUnitWord, vocabularyGrowthHistory } from './vocabulary-growth';
 import type { TaskStepScore } from './task-analysis';
 import { trendWeight } from './trial-weights';
-import { aimStartDate, vocabularyTotals } from './report-chart-views';
+import { aimStartDate, itemMasteryThroughPeriod, itemsNeedingPractice, vocabularyTotals } from './report-chart-views';
 import { AIM_RULE_SESSIONS, aimLine, aimStatus, aimValueAt, masterySessions, type AimLine, type AimStatus } from './aim-line';
 
 // A written summary of a student's data for a date range, built from fixed sentence patterns (no AI).
@@ -87,6 +87,8 @@ interface GoalAnalysis {
   streak: number;
   trend: { kind: TrendKind; from: number; to: number };
   status: GoalStatus;
+  /** Item mastery goals: each item, mastered or not, counting the sessions before the period too. */
+  items?: ItemHistory[];
   /** Latency data with trials but no measure (no response in any trial). */
   unmeasured: Record<string, any>[];
   /** Dates of the sessions in `unmeasured`. */
@@ -210,6 +212,7 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
   return {
     mastery, aim, aimStatus: aimStatus(goal, aim, points),
     excludedSampleCount,
+    items: captureTypeOf(goal) === 'ITEM_MASTERY' ? itemMasteryThroughPeriod(goal, recorded, history).items : undefined,
     goal, number, recorded, values, target, streak, trend, status, unmeasured,
     unmeasuredDates: unmeasuredRows.map(r => r.session.date),
     latestUnanswered,
@@ -314,13 +317,16 @@ function languageSampleSentence(name: string, goal: Goal, data: Record<string, a
   return `${plural(summary.utterances, 'utterance')} were sampled, with an overall MLU of ${formatSampleLength(summary.mlu ?? 0, unit)}; the longest utterance was ${formatSampleLength(summary.longest, unit)}.${change}${note}`;
 }
 
-/** Item mastery: how many of the items are mastered, which ones, and which still need work. */
-function itemMasterySentence(name: string, goal: Goal, data: Record<string, any>[]): string | null {
-  const history = itemHistory(data, listItems(goal)).filter(h => h.tries > 0);
+/**
+ * Item mastery: how many of the items are mastered, which ones, and which still need work (missed at least once).
+ * `items` counts the sessions before the period too (see itemMasteryThroughPeriod); without it, just `data`.
+ */
+function itemMasterySentence(name: string, goal: Goal, data: Record<string, any>[], items?: ItemHistory[]): string | null {
+  const history = (items ?? itemHistory(data, listItems(goal))).filter(h => h.tries > 0);
   if (!history.length) return null;
   const total = Math.max(listItems(goal).length, history.length);
   const mastered = history.filter(h => h.mastered).map(h => h.label);
-  const working = history.filter(h => !h.mastered).sort((a, b) => a.correct / a.tries - b.correct / b.tries).slice(0, 5).map(h => h.label);
+  const working = itemsNeedingPractice(history).slice(0, 5).map(h => h.label);
   const quote = (items: string[]) => items.map(i => `"${i}"`).join(', ');
   const lines = [`${name} has mastered ${mastered.length} of ${plural(total, 'item')} (correct ${ITEM_MASTERY_RUN} sessions in a row)${mastered.length ? `: ${quote(mastered.slice(0, 15))}${mastered.length > 15 ? ' and more' : ''}` : ''}.`];
   if (working.length) lines.push(`Items that most need practice: ${quote(working)}.`);
@@ -357,7 +363,7 @@ function vocabularyGrowthSentence(name: string, goal: Goal, data: Record<string,
 }
 
 /** Extra sentences that fit the goal's type, over the sessions with data. */
-function detailSentences(name: string, goal: Goal, data: Record<string, any>[], excludedSampleCount = 0): string[] {
+function detailSentences(name: string, goal: Goal, data: Record<string, any>[], excludedSampleCount = 0, items?: ItemHistory[]): string[] {
   const type = captureTypeOf(goal);
   // Communication goals recorded with a behavior tool get the tool's figures, in their own words.
   const tool = toolTypeOf(type);
@@ -375,7 +381,7 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     if (line) lines.push(line);
   }
   if (type === 'ITEM_MASTERY') {
-    const line = itemMasterySentence(name, goal, data);
+    const line = itemMasterySentence(name, goal, data, items);
     if (line) lines.push(line);
   }
   if (type === 'VOCABULARY_GROWTH') {
@@ -607,7 +613,7 @@ function goalParagraph(name: string, a: GoalAnalysis, options: Required<Narrativ
     const n = a.unmeasured.length;
     sentences.push(`In ${n === 1 ? '1 more session' : `${n} more sessions`} (${a.unmeasuredDates.map(d => formatDateOnly(d)).join(', ')}), ${name} did not respond in any trial; ${n === 1 ? 'it is' : 'they are'} not included in the average time.`);
   }
-  sentences.push(...detailSentences(name, goal, [...a.recorded.map(r => r.data), ...a.unmeasured], a.excludedSampleCount));
+  sentences.push(...detailSentences(name, goal, [...a.recorded.map(r => r.data), ...a.unmeasured], a.excludedSampleCount, a.items));
   if (BEHAVIOR_GOAL_TYPES.includes(toolTypeOf(type))) {
     const timing = timingSentence(type, a.recorded);
     if (timing) sentences.push(timing);

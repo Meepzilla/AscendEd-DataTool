@@ -1,4 +1,5 @@
-import type { StudentSessionState } from './types';
+import type { Goal, StudentSessionState } from './types';
+import { goalKindOf, type DraftedEntry } from './data-entry-session';
 import * as secureStore from './secure-store';
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
 
@@ -28,7 +29,8 @@ export interface DataEntryDraft {
   focusedGoalIndexByStudentId: Record<string, number>;
   isStudentAccessLocked: boolean;
   isHeaderCardCollapsed: boolean;
-  students: Record<string, Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes'>>;
+  /** Each student's entry; `goalKinds` (added later, so missing in older drafts) checks it still fits the goals on restore. */
+  students: Record<string, DraftedEntry>;
 }
 
 export function loadDataEntryDraft(uid: string | undefined): DataEntryDraft | null {
@@ -63,6 +65,41 @@ export function saveDataEntryDraft(uid: string | undefined, draft: DataEntryDraf
     reportStorageFailure('draft', error);
     return false;
   }
+}
+
+type DraftEntry = DataEntryDraft['students'][string];
+
+/** A student's entry as the draft stores it, with the kind of each goal it was entered for (see goalKindOf). */
+export function draftEntryOf(state: DraftEntry & { originalGoalHeaders?: Goal[] }): DraftEntry {
+  const goalKinds = state.originalGoalHeaders
+    ? Object.fromEntries(state.originalGoalHeaders.map(goal => [goal.id, goalKindOf(goal)]))
+    : state.goalKinds;
+  return {
+    activity: state.activity, notes: state.notes, goalData: state.goalData,
+    ...(state.serviceMinutes ? { serviceMinutes: state.serviceMinutes } : {}),
+    ...(goalKinds ? { goalKinds } : {}),
+  };
+}
+
+/** What was entered, without the goal kinds (for telling whether two entries hold the same work). */
+const enteredWork = (entry: DraftEntry) => {
+  const { goalKinds: _kinds, ...work } = draftEntryOf(entry);
+  return JSON.stringify(work);
+};
+
+/**
+ * Takes a student's entry out of the stored draft once their session is saved, if it is still exactly what was
+ * saved. The Data Entry screen keeps a saving student's entry in the draft until the save lands (so closing the app
+ * mid-save loses nothing) and normally rewrites the draft when it does; but if the screen was left while the save
+ * ran, nothing would, and the saved entry came back as unsaved work the next time (saving it again made a
+ * duplicate session). An entry that changed since (new work typed in) is left alone.
+ */
+export function forgetSavedDraftEntry(uid: string | undefined, studentId: string, saved: DraftEntry): void {
+  const draft = loadDataEntryDraft(uid);
+  const stored = draft?.students[studentId];
+  if (!draft || !stored || enteredWork(stored) !== enteredWork(saved)) return;
+  const { [studentId]: _saved, ...rest } = draft.students;
+  saveDataEntryDraft(uid, { ...draft, students: rest });
 }
 
 /**

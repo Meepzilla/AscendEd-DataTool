@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import TopEdgeBar from '@/components/layout/TopEdgeBar';
 import PasscodeScreens from './passcode/PasscodeScreens';
-import { getAutoLockMinutes, isPasscodeEnabled, isUnlocked, lockNow, PASSCODE_CONFIG_KEY, PASSCODE_ERASED_KEY, removeStoredStudentLinkedPrefs } from '@/lib/secure-store';
+import { getAutoLockMinutes, isPasscodeEnabled, isUnlocked, keyStillCurrent, lockNow, PASSCODE_CONFIG_KEY, PASSCODE_ERASED_KEY, removeStoredStudentLinkedPrefs } from '@/lib/secure-store';
 import { DATA_CHANGED_CHANNEL, isOwnDataChangedMessage } from '@/lib/data-transaction';
 import { needsFirstRunPrompt, needsPasscodeOffer, passcodeGateStatus } from '@/lib/passcode-onboarding';
 
@@ -62,6 +62,13 @@ export default function PasscodeGate({ children }: { children: React.ReactNode }
       }
       if (event.key === PASSCODE_CONFIG_KEY || event.key === null) {
         check();
+        // Another tab turned protection off and on again (a new data key): this tab's key no longer opens what is
+        // stored, and anything it saved would be lost, so it locks (a reload) and is unlocked with the new passcode.
+        void keyStillCurrent().then(current => {
+          if (current) return;
+          setStatus('checking');
+          window.location.reload();
+        });
       }
     };
     let channel: BroadcastChannel | null = null;

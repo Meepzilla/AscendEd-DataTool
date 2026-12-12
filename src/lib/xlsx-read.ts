@@ -233,6 +233,9 @@ export function readXlsx(data: Uint8Array): CellValue[][] {
       else if (type === 's') value = shared[Number(raw)] ?? null;
       else if (type === 'str' || type === 'e') value = decode(raw);
       else if (type === 'b') value = raw === '1';
+      // An ISO 8601 date cell (some libraries write these instead of serials): its day, like a serial date's.
+      // Anything else in one (a time alone) is kept as its text rather than read as a number.
+      else if (type === 'd') value = /^\d{4}-\d{2}-\d{2}/.exec(decode(raw).trim())?.[0] ?? decode(raw);
       else {
         const n = Number(raw);
         // A time with no date (0 up to 1, e.g. 0.375 for 9:00) in a date-and-time format isn't a date either.

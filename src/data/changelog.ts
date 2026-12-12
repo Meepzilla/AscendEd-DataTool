@@ -9,6 +9,43 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.0.3",
+    date: "2026-12-12",
+    title: "Report, Import and Everyday Fixes",
+    summary: "Reports count what came before the date range where it matters, backups and imports cope with unusual data, and a batch of smaller fixes across Data Entry, goals, open tabs and app updates.",
+    changes: [
+      { category: "fixed", summary: "Vocabulary New vs. Repeated", detail: "Words a student already knew before the date range were counted as new again in the New vs. repeated chart, so its caption disagreed with the main line. They now count as repeated." },
+      { category: "fixed", summary: "Custom Latency Goals on Reports", detail: "On the Reports card, a custom latency goal left out sessions where the student didn't respond, so it could show Mastered while the progress report said otherwise. Both now count them the same way." },
+      { category: "fixed", summary: "Item Mastery Across the Year", detail: "An item mastered before the report's date range was reported as not mastered, and items answered correctly every time could be listed as needing practice. Mastery now counts earlier sessions, and only missed items are listed." },
+      { category: "fixed", summary: "Printed Service Minutes", detail: "When an IEP's service lines use different periods (per week and per month), the progress report printed \"Required by the IEP: Not set\". It now shows each line's requirement, and per-school-year requirements show what was expected for the period." },
+      { category: "fixed", summary: "Comparison Bars for Vocabulary", detail: "The At a glance comparison no longer draws an average bar for vocabulary goals, whose values are running totals." },
+      { category: "fixed", summary: "Drafts After a Goal Type Change", detail: "If a goal's type changed while Data Entry had unsaved entries for it, the old entries came back on the new type and saved as data that didn't fit. That goal now starts over." },
+      { category: "fixed", summary: "Hotkeys on Other Keyboard Layouts", detail: "Single-key Data Entry shortcuts followed the key's position on a US keyboard, so Dvorak and AZERTY users recorded the wrong thing. They now follow the letter typed; Alt shortcuts are unchanged." },
+      { category: "fixed", summary: "Merging and Editing Sessions", detail: "Double-clicking Merge no longer shows an error after the merge succeeded, and saving an edited custom latency session stops a cue that was still running, as Data Entry does." },
+      { category: "fixed", summary: "Updating Goals to a Changed Custom Type", detail: "Update to latest now asks first when a custom goal type measures differently than before, and sets each goal's target and direction to fit, so targets can't become impossible or read the wrong way." },
+      { category: "fixed", summary: "Renaming a Student", detail: "A new name now also shows on that student's earlier sessions, in Manage Sessions and in exported CSV files." },
+      { category: "fixed", summary: "Goal Forms and Dialogs", detail: "Saving a goal that was removed in another tab now says so instead of reporting success. Goals page dialogs no longer reappear when you come back to the page, Write a custom goal uses the same limits as Edit Goal, and Load Group counts only active students." },
+      { category: "fixed", summary: "Backups With Unusual Data", detail: "A custom goal type made by another version could make every later backup impossible to restore; now only that definition is left out, with a warning. Settings that can't be read are no longer backed up as empty, and settings that fail to restore are named." },
+      { category: "fixed", summary: "CSV and Spreadsheet Imports", detail: "Dates re-saved by Excel (such as 1-Aug-26) and spreadsheet date cells are read, two goals with the same name in one session stay separate, sessions don't gain a fixed minutes split after export and import, and duplicating a custom type with a long name works." },
+      { category: "fixed", summary: "Saving in Two Tabs", detail: "A save made in one tab while another tab was turning passcode protection off could be lost or left unreadable. Tabs now take turns, and the other tab is told to reload." },
+      { category: "fixed", summary: "App Updates Keep Open Forms", detail: "Without a passcode, coming back to the app with an update waiting no longer reloads it over an open dialog or a half-typed form; the update notice shows instead. The error screen's Reload also saves pending changes first." },
+      { category: "fixed", summary: "Sharing Files on Android", detail: "With the app set to lock as soon as it is put away, an exported file could be deleted while Drive or Gmail was still saving it. It is now kept until the app is next started." },
+    ],
+  },
+  {
+    version: "5.0.2",
+    date: "2026-12-12",
+    title: "Passcode, Data Entry and Vocabulary Fixes",
+    summary: "Turning the passcode off can be retried if it is interrupted, other open tabs can no longer save data that can't be opened, leaving Data Entry mid-save no longer leads to duplicate sessions, and the vocabulary average counts only new words.",
+    changes: [
+      { category: "fixed", summary: "Interrupted Passcode Removal", detail: "If turning passcode protection off was interrupted part way (the app closed, or storage failed), the next unlock could treat the student data as damaged and refuse to try again, so only a backup could get it back. The data now stays readable and turning protection off can simply be tried again." },
+      { category: "fixed", summary: "Other Open Tabs After a Passcode Re-Setup", detail: "If protection was turned off and on again in one tab, another tab that was already open kept saving with the old key, and what it saved could never be opened again. That tab now locks and asks for the new passcode, and its saves are refused instead of lost." },
+      { category: "fixed", summary: "Recovery Key Reset Keeps Data Protection", detail: "Resetting a forgotten passcode with the recovery key could undo the extra protection against tampered data until the next unlock. It now stays on." },
+      { category: "fixed", summary: "No Duplicate Sessions After Leaving Data Entry", detail: "Leaving Data Entry while Save or Save All was still running brought the saved entries back as unsaved work, and saving them again made duplicate sessions. Saved entries now leave the draft even when you have moved to another page." },
+      { category: "fixed", summary: "Vocabulary Average New Words", detail: "On the Reports card, Avg new / session divided every word the student had ever used by the sessions in the date range (a student who knew 100 words and learned 2 a session showed 35). It now counts only the words added in the range." },
+    ],
+  },
+  {
     version: "5.0.1",
     date: "2026-12-11",
     title: "Security Updates",

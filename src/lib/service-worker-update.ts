@@ -313,16 +313,37 @@ export interface ApplyUpdateState {
   returningToForeground: boolean;
   /** The app reloaded itself for an update in the last minute (so a worker that won't activate can't loop). */
   recentlyAutoUpdated: boolean;
+  /** Something the user may be in the middle of is on screen (see pageHasOpenWork): a reload would lose it. */
+  workOpen?: boolean;
+}
+
+const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'email', 'tel', 'url', 'number', 'password', 'date', 'time', 'datetime-local', 'month', 'week']);
+
+/**
+ * Whether the page shows something a reload would throw away: an open dialog (Add Student, Edit Goal, a
+ * confirmation) or a text field the user was typing in (it keeps focus while the app is in the background).
+ * Data Entry's entries are kept in a draft, but its notes box counts too, to be safe.
+ */
+export function pageHasOpenWork(doc: Document): boolean {
+  if (doc.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
+  const active = doc.activeElement as HTMLElement | null;
+  if (!active) return false;
+  if (active.isContentEditable) return true;
+  const tag = active.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') return TEXT_INPUT_TYPES.has(((active as HTMLInputElement).type || '').toLowerCase());
+  return false;
 }
 
 /**
  * Whether a waiting update can be put in use right away without costing the user anything:
  * while the lock screen is showing (nothing is open yet), or without a passcode when the app comes
- * back to the foreground (a reload keeps unsaved Data Entry work and there is nothing to unlock).
- * In the middle of an unlocked session it waits for the user to choose Reload.
+ * back to the foreground with nothing open (a reload keeps unsaved Data Entry work and there is nothing
+ * to unlock, but an open dialog or a half-typed form would be lost).
+ * Otherwise it waits for the user to choose Reload.
  */
 export function shouldApplyUpdateNow(state: ApplyUpdateState): boolean {
   if (!state.visible || state.recentlyAutoUpdated) return false;
   if (state.passcodeOn) return !state.unlocked;
-  return state.returningToForeground;
+  return state.returningToForeground && !state.workOpen;
 }
