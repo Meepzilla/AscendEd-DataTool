@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.3.0",
+    date: "2026-12-12",
+    title: "Re-enter Sessions After a Goal Type Change",
+    summary: "Lets you re-enter an older session in a goal's new type from Edit Session, and puts Reset Time to Before ahead of Reset Time to Now in Data Entry.",
+    changes: [
+      { category: "added", summary: "Re-enter Sessions in a Goal's New Type", detail: "When you change a goal's type in Edit Goal, sessions saved before the change keep the type they were recorded as. Edit Session now says so for that goal and offers Re-enter as the new type, which gives blank inputs of the new type to enter that session again. The old data is replaced only when you save, and Keep the old data undoes it." },
+      { category: "improved", summary: "Swapped Reset Buttons", detail: "In Data Entry, Reset Time to Before now comes first, beside the session date, and Reset Time to Now second." },
+    ],
+  },
+  {
     version: "5.2.0",
     date: "2026-12-12",
     title: "IEP Dates on Analysis & Reports",

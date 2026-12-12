@@ -69,19 +69,19 @@ const SessionDateTimePickers: React.FC<SessionDateTimePickersProps> = ({
           type="button"
           variant="outline"
           className="flex-1 h-auto min-h-10 whitespace-normal"
-          onClick={resetToNow}
-          title={`Set the date to today, the start time to now and the end time to ${DEFAULT_SESSION_MINUTES} minutes from now`}
+          onClick={resetToBefore}
+          title={`Set the date to today, the end time to now and the start time to ${DEFAULT_SESSION_MINUTES} minutes before now, for a session that just happened`}
         >
-          <RotateCcw className="mr-2 h-4 w-4 shrink-0" /> Reset Time to Now
+          <History className="mr-2 h-4 w-4 shrink-0" /> Reset Time to Before
         </Button>
         <Button
           type="button"
           variant="outline"
           className="flex-1 h-auto min-h-10 whitespace-normal"
-          onClick={resetToBefore}
-          title={`Set the date to today, the end time to now and the start time to ${DEFAULT_SESSION_MINUTES} minutes before now, for a session that just happened`}
+          onClick={resetToNow}
+          title={`Set the date to today, the start time to now and the end time to ${DEFAULT_SESSION_MINUTES} minutes from now`}
         >
-          <History className="mr-2 h-4 w-4 shrink-0" /> Reset Time to Before
+          <RotateCcw className="mr-2 h-4 w-4 shrink-0" /> Reset Time to Now
         </Button>
       </div>
       <div className="w-full">

@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { GOAL_TYPE_FIELDS, captureTypeOf } from '@/lib/goal-constants';
 import { getGoalTypeDef } from '@/lib/goal-types';
 import { freshGoalData } from '@/lib/data-entry-session';
-import { formatDate, parseDateOnly } from '@/lib/helpers';
+import { formatDate, goalTypeLabel, parseDateOnly } from '@/lib/helpers';
 import { sessionMinutes } from '@/lib/student-overview';
 import ServiceMinutesField from '@/components/ServiceMinutesField';
 import { format, parse } from 'date-fns';
@@ -52,9 +52,43 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
 
   // Older or imported sessions may lack the goal list they were recorded with; fall back to the student's goals.
   // (Imported sessions have an empty list.)
-  const goalHeaders: Goal[] = currentSession?.originalGoalHeaders?.length
-    ? currentSession.originalGoalHeaders
-    : students.find(s => s.id === currentSession?.studentId)?.goals ?? [];
+  // The form's copy is read first: re-entering a goal in its new type (below) replaces that goal's header there.
+  const studentGoals = students.find(s => s.id === currentSession?.studentId)?.goals ?? [];
+  const goalHeaders: Goal[] = formData.originalGoalHeaders?.length
+    ? formData.originalGoalHeaders
+    : currentSession?.originalGoalHeaders?.length ? currentSession.originalGoalHeaders : studentGoals;
+
+  // A goal whose type was changed (Edit Goal) after this session was saved: the session keeps the type it was
+  // recorded as, so its inputs are the old type's. The goal as it is now, when its type differs; else undefined.
+  const changedTypeGoal = (header: Goal): Goal | undefined => {
+    const current = studentGoals.find(g => g.id === header.id);
+    if (!current) return undefined;
+    return captureTypeOf(current) !== captureTypeOf(header) || goalTypeLabel(current) !== goalTypeLabel(header) ? current : undefined;
+  };
+  // Goals re-entered in their new type in this form, with what they were before, so the change can be undone.
+  const [reentered, setReentered] = useState<Record<string, { header: Goal; data: Record<string, unknown> | undefined }>>({});
+
+  // Replaces a goal's recorded data with blank inputs of the goal's current type, to enter this session again
+  // in that type. Nothing is stored until Save Changes.
+  const reenterInNewType = (header: Goal, current: Goal) => {
+    const old = formData.goals?.find(g => g.goalId === header.id);
+    setReentered(r => ({ ...r, [header.id]: { header, data: old?.data } }));
+    setFormData(prev => ({
+      ...prev,
+      originalGoalHeaders: goalHeaders.map(h => (h.id === header.id ? current : h)),
+      goals: prev.goals?.map(g => (g.goalId === header.id ? { ...g, goalName: current.name, goalType: current.type, data: freshGoalData(current) } : g)),
+    }));
+  };
+  const undoReenter = (goalId: string) => {
+    const before = reentered[goalId];
+    if (!before) return;
+    setFormData(prev => ({
+      ...prev,
+      originalGoalHeaders: goalHeaders.map(h => (h.id === goalId ? before.header : h)),
+      goals: prev.goals?.map(g => (g.goalId === goalId ? { ...g, goalName: before.header.name, goalType: before.header.type, data: before.data ?? {} } : g)),
+    }));
+    setReentered(r => { const next = { ...r }; delete next[goalId]; return next; });
+  };
 
   // The form is filled when a session is opened for editing, not each time the stored list is reloaded (a save in another
   // tab reloads it, giving the same session as a new object), which would throw away what has been edited so far.
@@ -66,6 +100,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
     if (session) {
       // Left empty if the date can't be read.
       const parsed = session.date ? parseDateOnly(session.date) : null;
+      setReentered({});
       setFormData({
         ...session,
         goals: session.goals ?? [],
@@ -214,10 +249,31 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                                 {formData.goals.map((sessionGoal) => {
                                     const originalGoal = goalHeaders.find(og => og.id === sessionGoal.goalId);
                                     if (!originalGoal) return null;
+                                    const newTypeGoal = changedTypeGoal(originalGoal);
+                                    const wasReentered = !!reentered[sessionGoal.goalId];
 
                                     return (
+                                        <div key={sessionGoal.goalId} className="space-y-2">
+                                        {newTypeGoal && (
+                                          <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-sm">
+                                            <span>
+                                              This goal is now <span className="font-medium">{goalTypeLabel(newTypeGoal)}</span>. This session was recorded as {goalTypeLabel(originalGoal)}, so it shows that type&apos;s inputs.
+                                            </span>
+                                            <Button type="button" size="sm" variant="outline" onClick={() => reenterInNewType(originalGoal, newTypeGoal)}>
+                                              Re-enter as {goalTypeLabel(newTypeGoal)}
+                                            </Button>
+                                          </div>
+                                        )}
+                                        {wasReentered && (
+                                          <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+                                            <span>Enter this session&apos;s data as {goalTypeLabel(originalGoal)}. The {goalTypeLabel(reentered[sessionGoal.goalId].header)} data is replaced when you save.</span>
+                                            <Button type="button" size="sm" variant="ghost" onClick={() => undoReenter(sessionGoal.goalId)}>
+                                              Keep the {goalTypeLabel(reentered[sessionGoal.goalId].header)} data
+                                            </Button>
+                                          </div>
+                                        )}
                                         <GoalDataInputComponent
-                                        key={sessionGoal.goalId}
+                                        key={`${sessionGoal.goalId}-${goalTypeLabel(originalGoal)}`}
                                         id={`edit-session-goal-${sessionGoal.goalId}`}
                                         goal={originalGoal}
                                         data={sessionGoal.data || freshGoalData(originalGoal)}
@@ -228,6 +284,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                                         excludeSessionId={currentSession.sessionId}
                                         studentIep={students.find(s => s.id === currentSession.studentId)?.iep}
                                         />
+                                        </div>
                                     );
                                 })}
                             </div>
