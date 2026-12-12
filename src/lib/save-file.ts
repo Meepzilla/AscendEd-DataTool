@@ -91,18 +91,36 @@ export async function saveTextFile(fileName: string, text: string, mimeType = 'a
 /**
  * Android app only: deletes any files left in the share cache. `saveTextFile` deletes its file when the share
  * sheet closes, but if the app is closed or killed while the sheet is open, that cleanup never runs and the
- * exported student data stays in the cache. Called once when the app starts, when no share can be open.
+ * exported student data stays in the cache. Called on every page load, but sweeps only on the first load
+ * after the app starts, when no share can be open. A later load in the same run (the reload that locks the
+ * app as it is put away, or one after an update) can happen while a share sheet is open and the receiving
+ * app (Drive, Gmail) has yet to read the file, so it leaves the cache alone. Session storage, which a
+ * reload keeps and a fresh start of the app clears, tells the two apart.
  * Best-effort: does nothing in a browser, and a failure is ignored.
  */
 export async function sweepShareCache(): Promise<void> {
   try {
     const { Capacitor } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return;
+    if (!firstLoadThisRun()) return;
     const { Filesystem, Directory } = await import('@capacitor/filesystem');
     await Filesystem.rmdir({ path: SHARE_CACHE_DIR, directory: Directory.Cache, recursive: true });
   } catch {
     /* no share cache yet, or it could not be removed: nothing to do */
   }
+}
+
+const SHARE_SWEEP_MARK = 'ascended_share_cache_swept';
+
+/** True only on the first page load since the app started (and marks it): see sweepShareCache. */
+function firstLoadThisRun(): boolean {
+  try {
+    if (sessionStorage.getItem(SHARE_SWEEP_MARK)) return false;
+    sessionStorage.setItem(SHARE_SWEEP_MARK, '1');
+  } catch {
+    /* session storage unavailable: sweep, as before */
+  }
+  return true;
 }
 
 /** Cache subdirectory Android shares are written to (and the only path the FileProvider exposes). */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { activateForLock, applyWaitingUpdate, reloadFromUpdateNotice, shouldApplyUpdateNow, type ActivationResult, type ApplyUpdateState } from '../service-worker-update';
+import { activateForLock, applyWaitingUpdate, pageHasOpenWork, reloadFromUpdateNotice, shouldApplyUpdateNow, type ActivationResult, type ApplyUpdateState } from '../service-worker-update';
 
 const base: ApplyUpdateState = {
   visible: true,
@@ -24,6 +24,14 @@ describe('shouldApplyUpdateNow', () => {
     const open = { ...base, passcodeOn: false, unlocked: true };
     expect(shouldApplyUpdateNow(open)).toBe(false);
     expect(shouldApplyUpdateNow({ ...open, returningToForeground: true })).toBe(true);
+  });
+
+  it('without a passcode, waits for Reload when a dialog or a half-typed form is open', () => {
+    const open = { ...base, passcodeOn: false, unlocked: true, returningToForeground: true };
+    expect(shouldApplyUpdateNow({ ...open, workOpen: true })).toBe(false);
+    expect(shouldApplyUpdateNow({ ...open, workOpen: false })).toBe(true);
+    // The lock screen has nothing to lose.
+    expect(shouldApplyUpdateNow({ ...base, workOpen: true })).toBe(true);
   });
 
   it('never applies while hidden', () => {
@@ -269,5 +277,24 @@ describe('activateForLock', () => {
     const s = setup(['failed', 'failed'], [true, false]);
     await expect(activateForLock(s, 0)).resolves.toBe('settled');
     expect(s.attempt).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('pageHasOpenWork', () => {
+  // A minimal stand-in for a document: what querySelector finds and what has focus.
+  const doc = (dialog: boolean, active: Partial<HTMLElement & { type: string }> | null) =>
+    ({ querySelector: () => (dialog ? {} : null), activeElement: active }) as unknown as Document;
+
+  it('counts an open dialog', () => {
+    expect(pageHasOpenWork(doc(true, null))).toBe(true);
+  });
+
+  it('counts a focused text field, not a focused button or checkbox', () => {
+    expect(pageHasOpenWork(doc(false, { tagName: 'INPUT', type: 'text' }))).toBe(true);
+    expect(pageHasOpenWork(doc(false, { tagName: 'TEXTAREA' }))).toBe(true);
+    expect(pageHasOpenWork(doc(false, { tagName: 'DIV', isContentEditable: true }))).toBe(true);
+    expect(pageHasOpenWork(doc(false, { tagName: 'INPUT', type: 'checkbox' }))).toBe(false);
+    expect(pageHasOpenWork(doc(false, { tagName: 'BUTTON' }))).toBe(false);
+    expect(pageHasOpenWork(doc(false, { tagName: 'BODY' }))).toBe(false);
   });
 });
