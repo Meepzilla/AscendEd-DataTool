@@ -193,3 +193,58 @@ it("a save from another tab while protection is being turned off is neither lost
   expect(results.find(r => r.key === S)?.status).not.toBe('skipped-corrupt');
   expect(JSON.parse(store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(savedB ? ['Ava B', 'Ben', 'Cy'] : ['Ava', 'Ben']);
 }, 60000);
+
+const GROUPS = 'ascended_student_groups_v1_u';
+const ABC = 'ascended_abc_lists';
+const storedSensitive = () => [GROUPS, ABC, S, X].map(k => [k, storage.getItem(k)] as const).filter(([, v]) => v !== null);
+
+it("settings another tab saves while protection is being turned off are kept, as plain text", async () => {
+  vi.stubGlobal('navigator', { locks: sharedLocks() });
+  await store.setItemAsync(GROUPS, JSON.stringify([{ id: 'g1', name: 'Old group', studentIds: [] }]));
+  await store.enablePasscode('passcode1');
+  const tabB = { store, dataStore };
+  const tabA = await otherTab();
+  expect(await tabA.store.unlock('passcode1')).toBe(true);
+  await tabA.dataStore.hydrateLists(keys);
+  expect(tabA.store.getItem(GROUPS)).toContain('Old group');
+
+  // Tab B saves an existing setting and a new one after tab A has its own copy, during A's first pass.
+  const newGroups = JSON.stringify([{ id: 'g1', name: 'New group', studentIds: ['s1'] }]);
+  const newAbc = JSON.stringify({ antecedents: ['Asked to wait'] });
+  let saves: Promise<boolean>[] = [];
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    saves = [GROUPS, ABC].map((k, i) => tabB.store.setItemAsync(k, i ? newAbc : newGroups).then(() => true, (error: Error) => {
+      expect(error.message).toMatch(/changed in another tab/);
+      return false;
+    }));
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  });
+  await tabA.store.disablePasscode('passcode1');
+  const [groupsSaved, abcSaved] = await Promise.all(saves);
+
+  // Nothing is left encrypted with the key gone, and a save reported as done is what is stored.
+  for (const [k, v] of storedSensitive()) expect(v!.startsWith('enc'), k).toBe(false);
+  expect(storage.getItem(GROUPS)).toBe(groupsSaved ? newGroups : JSON.stringify([{ id: 'g1', name: 'Old group', studentIds: [] }]));
+  expect(storage.getItem(ABC)).toBe(abcSaved ? newAbc : null);
+  expect(groupsSaved || abcSaved).toBe(true); // the race happened: B's saves landed before A's last pass
+}, 60000);
+
+it("a save in the same tab during the last step of turning protection off is stored, not deleted", async () => {
+  await store.setItemAsync(GROUPS, JSON.stringify([{ id: 'g1', name: 'Old group', studentIds: [] }]));
+  await store.enablePasscode('passcode1');
+  const newGroups = JSON.stringify([{ id: 'g1', name: 'New group', studentIds: ['s1'] }]);
+  let save: Promise<void> | undefined;
+  // The first pass reads the sessions store once; the save lands during the second (last) pass.
+  idb.setAfterNextMemoryRead('sessions', async () => {
+    idb.setAfterNextMemoryRead('sessions', async () => {
+      save = store.setItemAsync(GROUPS, newGroups);
+      save.catch(() => {});
+    });
+  });
+  await store.disablePasscode('passcode1');
+  expect(save).toBeDefined();
+  await expect(save!).resolves.toBeUndefined();
+  expect(store.isPasscodeEnabled()).toBe(false);
+  expect(storage.getItem(GROUPS)).toBe(newGroups);
+  expect(store.getItem(GROUPS)).toBe(newGroups);
+}, 60000);
