@@ -14,7 +14,7 @@ import { session } from '@/lib/__tests__/helpers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 if (!('ResizeObserver' in globalThis)) {
-  (globalThis as any).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 }
 
 let root: Root | null = null;

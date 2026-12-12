@@ -44,7 +44,7 @@ const SHARED_FIELDS = new Set<string>(['notes', 'recorded', ...PROMPT_TYPES]);
  * has none: its data fits unless it has fields of its own (not the shared notes and prompt counts) and none of them
  * is one the goal's type uses (trials drafted on a goal that now counts correct and incorrect).
  */
-function draftedDataFits(goal: Goal, data: Record<string, any>, goalKinds: Record<string, string> | undefined): boolean {
+function draftedDataFits(goal: Goal, data: Record<string, unknown>, goalKinds: Record<string, string> | undefined): boolean {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   if (goalKinds) return goalKinds[goal.id] === goalKindOf(goal);
   const fresh = freshGoalData(goal);

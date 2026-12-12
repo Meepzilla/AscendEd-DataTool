@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freshGoalData, freshStudentState, goalKindOf, moveGoal, sessionFromState, syncSessionStates } from '../data-entry-session';
+import type { Goal } from '../types';
 import { draftEntryOf } from '../data-entry-draft';
 import { goal } from './helpers';
 import type { Student } from '../types';
@@ -110,7 +111,7 @@ describe('restoring the unsaved draft after a goal changed type', () => {
   });
 
   it('starts a custom goal over when its kind changed, and keeps data whose kind still matches', () => {
-    const custom = (kind: string) => goal({ id: 'g1', type: 'CUSTOM', customType: { id: 'ct', name: 'Mine', kind, version: 1 } as any });
+    const custom = (kind: string) => goal({ id: 'g1', type: 'CUSTOM', customType: { id: 'ct', name: 'Mine', kind, version: 1 } as unknown as Goal['customType'] });
     const entry = { activity: '', notes: '', goalData: { g1: { correct: 2, incorrect: 1 } }, goalKinds: { g1: goalKindOf(custom('accuracy')) } };
     expect(syncSessionStates({}, [ava([custom('accuracy')])], { ava: entry }).ava.goalData.g1).toEqual({ correct: 2, incorrect: 1 });
     expect(syncSessionStates({}, [ava([custom('counter')])], { ava: entry }).ava.goalData.g1).toEqual(freshGoalData(custom('counter')));
