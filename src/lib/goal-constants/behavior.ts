@@ -162,6 +162,62 @@ export function alignTimes(times: unknown, length: number): (string | null)[] {
   return list;
 }
 
+// The stored data of the timer-based tools. A session recorded in the app has the tool's per-record list (episodes,
+// incidents, intervals, latencies) plus the totals worked out from it when saved. A session imported from a file (or
+// saved by an older version) can have only the totals, so each list is optional: a reader that uses a list without
+// checking it is there doesn't compile, and must fall back to the totals instead (reading them as 0 was a bug).
+// Numbers typed by hand or read from a file can be strings, and setup fields are '' until chosen.
+
+/** BEHAVIOR_DURATION / COMMUNICATION_DURATION (and a custom timer) session data. */
+export interface DurationData {
+  /** Seconds per episode; absent on an imported session that has only the totals. */
+  episodeSeconds?: number[];
+  episodeStarts?: (string | null)[];
+  /** Epoch ms while the timer runs. */
+  runningSince?: number | null;
+  totalSeconds?: number | string;
+  /** Older name for totalSeconds. */
+  seconds?: number | string;
+  episodeCount?: number | string;
+  observationMinutes?: number | string;
+  notes?: string;
+}
+
+/** BEHAVIOR_ABC session data. */
+export interface AbcData {
+  /** Absent on an imported session that has only incidentCount. */
+  incidents?: AbcIncident[];
+  incidentCount?: number | string;
+  notes?: string;
+}
+
+/** BEHAVIOR_INTERVAL session data. */
+export interface IntervalData {
+  method?: IntervalMethod | '';
+  intervalSeconds?: number | string;
+  intervalCount?: number | string;
+  /** + (true), − (false) or not scored (null), one per interval; absent on an imported session. */
+  intervals?: (boolean | null)[];
+  /** Epoch ms while the timer runs. */
+  timerStartedAt?: number | null;
+  startedAt?: string | null;
+  scoredCount?: number | string;
+  percentIntervals?: number | string | null;
+  notes?: string;
+}
+
+/** BEHAVIOR_LATENCY / RESPONSE_TIME session data. */
+export interface LatencyData {
+  /** Seconds per trial, null for no response; absent on an imported session that has only the totals. */
+  latencies?: (number | string | null)[];
+  trialTimes?: (string | null)[];
+  /** Epoch ms while a trial is being timed. */
+  cueGivenAt?: number | null;
+  averageSeconds?: number | string | null;
+  trialCount?: number | string;
+  notes?: string;
+}
+
 /**
  * The type a goal's data is entered and measured as: its data capture type when one is set (a goal can be
  * entered with another type's inputs), otherwise its own type.
@@ -188,10 +244,11 @@ export function summarizeFrequency(data: Record<string, any> = {}) {
   return { count, minutes, ratePerHour: minutes > 0 ? (count / minutes) * 60 : null };
 }
 
-export function summarizeDuration(data: Record<string, any> = {}, now = Date.now()) {
+export function summarizeDuration(data: DurationData = {}, now = Date.now()) {
   // An episode that isn't a number (damaged data) is left out, so it can't turn the whole summary into NaN.
-  const hasEpisodes = Array.isArray(data.episodeSeconds);
-  const episodes: number[] = hasEpisodes ? data.episodeSeconds.map(Number).filter(Number.isFinite) : [];
+  const storedEpisodes = data.episodeSeconds;
+  const hasEpisodes = Array.isArray(storedEpisodes);
+  const episodes: number[] = hasEpisodes ? storedEpisodes.map(Number).filter(Number.isFinite) : [];
   const runningSeconds = data.runningSince ? Math.max(0, Math.round((now - Number(data.runningSince)) / 1000)) : 0;
   const fromEpisodes = episodes.reduce((sum, s) => sum + s, 0) + runningSeconds;
   // Sessions imported with only summary totals have no episodeSeconds array: fall back to the stored totals.
@@ -215,9 +272,10 @@ export function summarizeDuration(data: Record<string, any> = {}, now = Date.now
   };
 }
 
-export function summarizeAbc(data: Record<string, any> = {}) {
-  const hasIncidents = Array.isArray(data.incidents);
-  const incidents: AbcIncident[] = hasIncidents ? data.incidents : [];
+export function summarizeAbc(data: AbcData = {}) {
+  const storedIncidents = data.incidents;
+  const hasIncidents = Array.isArray(storedIncidents);
+  const incidents: AbcIncident[] = hasIncidents ? storedIncidents : [];
   const replacementCount = incidents.filter(isReplacementIncident).length;
   // Sessions imported with only an incidentCount (no incidents array) fall back to the stored count.
   const storedCount = Number(data.incidentCount);
@@ -263,9 +321,11 @@ export function incidentFunctions(incident: AbcIncident): BehaviorFunction[] {
 }
 
 /** The interval setup in use: the session's own choices, else `fallback` (the goal's last setup), else the default. */
-export function intervalSetup(data: Record<string, any> = {}, fallback: Partial<IntervalSetup> = {}): IntervalSetup {
-  const method = INTERVAL_METHODS.some(m => m.value === data.method) ? data.method
-    : INTERVAL_METHODS.some(m => m.value === fallback.method) ? fallback.method! : DEFAULT_INTERVAL_SETUP.method;
+const isIntervalMethod = (value: unknown): value is IntervalMethod => INTERVAL_METHODS.some(m => m.value === value);
+
+export function intervalSetup(data: IntervalData = {}, fallback: Partial<IntervalSetup> = {}): IntervalSetup {
+  const method = isIntervalMethod(data.method) ? data.method
+    : isIntervalMethod(fallback.method) ? fallback.method : DEFAULT_INTERVAL_SETUP.method;
   const positive = (...values: unknown[]) => values.map(Number).find(v => Number.isFinite(v) && v > 0);
   return {
     method,
@@ -274,10 +334,11 @@ export function intervalSetup(data: Record<string, any> = {}, fallback: Partial<
   };
 }
 
-export function summarizeIntervals(data: Record<string, any> = {}, now = Date.now(), fallback: Partial<IntervalSetup> = {}) {
+export function summarizeIntervals(data: IntervalData = {}, now = Date.now(), fallback: Partial<IntervalSetup> = {}) {
   const setup = intervalSetup(data, fallback);
-  const hasIntervals = Array.isArray(data.intervals);
-  const intervals: (boolean | null)[] = (hasIntervals ? data.intervals : [])
+  const storedIntervals = data.intervals;
+  const hasIntervals = Array.isArray(storedIntervals);
+  const intervals: (boolean | null)[] = (hasIntervals ? storedIntervals : [])
     .slice(0, setup.intervalCount)
     .map((v: unknown) => (v === true || v === false ? v : null));
   if (!hasIntervals && !data.timerStartedAt) {
@@ -327,9 +388,10 @@ export function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-export function summarizeLatency(data: Record<string, any> = {}, now = Date.now()) {
-  const hasLatencies = Array.isArray(data.latencies);
-  const latencies: (number | null)[] = (hasLatencies ? data.latencies : [])
+export function summarizeLatency(data: LatencyData = {}, now = Date.now()) {
+  const storedLatencies = data.latencies;
+  const hasLatencies = Array.isArray(storedLatencies);
+  const latencies: (number | null)[] = (hasLatencies ? storedLatencies : [])
     .map((v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v)))
     .map((v: number | null) => (v === null || !Number.isFinite(v) ? null : v));
   if (!hasLatencies && !data.cueGivenAt) {

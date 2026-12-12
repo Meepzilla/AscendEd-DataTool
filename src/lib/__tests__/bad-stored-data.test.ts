@@ -178,7 +178,7 @@ describe('small summaries given damaged data', () => {
     expect(goalTarget('DISCRETE_TRIALS', 'respond in 3/4 trials')).toBe(75);
   });
   it('one episode that is not a number does not turn the duration summary into NaN (audit L17)', () => {
-    const summary = summarizeDuration({ episodeSeconds: [60, 'x', 30, null as never, undefined as never], observationMinutes: '10' });
+    const summary = summarizeDuration({ episodeSeconds: [60, 'x' as never, 30, null as never, undefined as never], observationMinutes: '10' });
     expect(summary.totalSeconds).toBe(90);
     expect(Number.isFinite(summary.longestSeconds)).toBe(true);
     expect(Number.isFinite(summary.percentOfObservation as number)).toBe(true);
