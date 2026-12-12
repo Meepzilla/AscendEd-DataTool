@@ -5,6 +5,13 @@ import vm from 'node:vm';
 import capacitorConfig from '../../../../capacitor.config';
 import worker from '../../../../worker/index.js';
 
+/** The XML with its comments removed, repeated until none are left (one pass can leave a comment pieced together). */
+function withoutXmlComments(xml: string): string {
+  let previous: string;
+  do { previous = xml; xml = xml.replace(/<!--[\s\S]*?-->/g, ''); } while (xml !== previous);
+  return xml;
+}
+
 // Attacks on the hosting, build and Android settings, checked from the repository's own files (the built app in
 // out/ is attacked in a real browser by scripts/security-e2e.mjs, which CI runs after the build). Each check here
 // covers something scripts/verify-security.mjs and deploy-config.test.ts don't:
@@ -287,7 +294,7 @@ describe('Android app attack surface', () => {
   it('the FileProvider is private and shares only the share folder in the cache, not the app\'s data', () => {
     const provider = components.find(c => c.kind === 'provider' && c.name === 'androidx.core.content.FileProvider');
     expect(provider?.whole).toMatch(/android:exported="false"/);
-    const paths = read(`${MAIN}/res/xml/file_paths.xml`).replace(/<!--[\s\S]*?-->/g, '');
+    const paths = withoutXmlComments(read(`${MAIN}/res/xml/file_paths.xml`));
     const entries = [...paths.matchAll(/<([a-z-]+-path)\b([^>]*)\/?>/g)].map(([, tag, attrs]) => ({ tag, path: /path="([^"]*)"/.exec(attrs)?.[1] }));
     expect(entries).toEqual([{ tag: 'cache-path', path: 'shares/' }]);
   });

