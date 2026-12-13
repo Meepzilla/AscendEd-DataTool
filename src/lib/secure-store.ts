@@ -540,8 +540,16 @@ export function isPasscodeEnabled(): boolean {
 export function isUnlocked(): boolean {
   return !isPasscodeEnabled() || key !== null;
 }
+/** The auto-lock choices Settings offers (0 = when the app is hidden). */
+export const AUTO_LOCK_OPTIONS: readonly number[] = [0, 5, 15, 30, 60];
+/**
+ * The auto-lock time. The stored value isn't protected (it sits beside the passcode settings), so only a value
+ * Settings offers is used: a huge number or text, written there with the browser's tools, would have turned
+ * auto-lock off (the idle check never passed). Anything else reads as the default, 15 minutes.
+ */
 export function getAutoLockMinutes(): number {
-  return readConfig()?.autoLockMinutes ?? 15;
+  const minutes = readConfig()?.autoLockMinutes;
+  return typeof minutes === 'number' && AUTO_LOCK_OPTIONS.includes(minutes) ? minutes : 15;
 }
 export function setAutoLockMinutes(minutes: number) {
   const config = readConfig();
@@ -904,8 +912,22 @@ function persist(storageKey: string) {
 
 // ---- Storage access used by the app (same shape as localStorage) ----
 
+/**
+ * An encrypted value under a student-data key while protection is off: left by passcode settings that were
+ * removed or damaged (someone with the browser's tools could delete them to get past the lock screen). It can't
+ * be read without them, and it must never be written over with plain text, so it reads as damaged.
+ */
+function isOrphanedCiphertext(storageKey: string): boolean {
+  if (!isSensitiveKey(storageKey) || isPasscodeEnabled()) return false;
+  if (isListKey(storageKey) && getListBackend(storageKey) === 'idb') return false; // rows are checked at hydrate
+  const raw = localStorage.getItem(storageKey);
+  return raw !== null && (raw.startsWith(PREFIX) || raw.startsWith(BOUND_PREFIX));
+}
+const ORPHANED_MESSAGE = 'This data is encrypted, but the passcode settings that open it are missing, so it can\'t be read or saved over. Restore a backup, or erase the data on this device in Settings.';
+
 /** Reads a stored value. Student data comes from memory (decrypted at unlock) when protection is on. */
 export function getItem(storageKey: string): string | null {
+  if (isOrphanedCiphertext(storageKey)) return null;
   if (isListKey(storageKey) && getListBackend(storageKey) === 'idb') {
     // IndexedDB lists have no localStorage blob to read: the cache (filled by hydrateLists) is the read path.
     if (isSensitiveKey(storageKey) && isPasscodeEnabled() && !key) return null;
@@ -924,6 +946,7 @@ export function getItem(storageKey: string): string | null {
  * This is fire-and-forget: it returns before the write lands. Committed data must use setItemAsync.
  */
 export function setItem(storageKey: string, value: string) {
+  if (isOrphanedCiphertext(storageKey)) throw new Error(ORPHANED_MESSAGE);
   if (isSensitiveKey(storageKey) && isPasscodeEnabled()) {
     if (!key) throw new Error('Locked');
     if (!(isListKey(storageKey) && getListBackend(storageKey) === 'idb') && !fits(storageKey, encryptedLength(value))) {
@@ -949,6 +972,7 @@ export function setItem(storageKey: string, value: string) {
  * caller must not update state or report success.
  */
 export async function setItemAsync(storageKey: string, value: string): Promise<void> {
+  if (isOrphanedCiphertext(storageKey)) throw new Error(ORPHANED_MESSAGE);
   if (isSensitiveKey(storageKey) && isPasscodeEnabled()) {
     if (!key) throw new Error('Locked');
     if (!(isListKey(storageKey) && getListBackend(storageKey) === 'idb') && !fits(storageKey, encryptedLength(value))) {
@@ -991,6 +1015,7 @@ export async function setItemAsync(storageKey: string, value: string): Promise<v
 }
 
 export function removeItem(storageKey: string) {
+  if (isOrphanedCiphertext(storageKey)) throw new Error(ORPHANED_MESSAGE);
   if (isSensitiveKey(storageKey) && isPasscodeEnabled()) {
     if (!key) throw new Error('Locked');
     undecryptable.delete(storageKey);
@@ -1008,6 +1033,7 @@ export function removeItem(storageKey: string) {
 
 /** Removes a value and resolves only after the removal has landed. */
 export async function removeItemAsync(storageKey: string): Promise<void> {
+  if (isOrphanedCiphertext(storageKey)) throw new Error(ORPHANED_MESSAGE);
   if ((isSensitiveKey(storageKey) && isPasscodeEnabled()) || (isListKey(storageKey) && getListBackend(storageKey) === 'idb')) {
     if (isSensitiveKey(storageKey) && isPasscodeEnabled() && !key) throw new Error('Locked');
     const hadCache = cache.has(storageKey);
@@ -1030,7 +1056,7 @@ export async function removeItemAsync(storageKey: string): Promise<void> {
 }
 
 export function isUndecryptable(storageKey: string) {
-  return undecryptable.has(storageKey);
+  return undecryptable.has(storageKey) || isOrphanedCiphertext(storageKey);
 }
 
 /** A human-readable name for a stored list, for telling the user which list could not be read. */

@@ -78,7 +78,9 @@ async function verifyStored(uid: string, pin: string, stored: string): Promise<b
   // Both come from storage and PBKDF2 runs them as given: a huge count would hang every PIN check, a huge length
   // would ask for an enormous derived key. Anything outside what this app writes (with room to raise the count)
   // is treated as not matching.
-  if (!Number.isInteger(iterations) || iterations <= 0 || iterations > MAX_PIN_ITERATIONS || parts.length !== 5) return false;
+  // Fewer iterations than the app uses is refused: a hash written with the browser's tools at 1 iteration, for a PIN
+  // of the writer's choosing, would otherwise unlock (and make the PIN quick to guess).
+  if (!Number.isInteger(iterations) || iterations < ITERATIONS || iterations > MAX_PIN_ITERATIONS || parts.length !== 5) return false;
   try {
     const salt = unb64(parts[3]);
     const expected = unb64(parts[4]);

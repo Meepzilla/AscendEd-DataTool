@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useStudentData } from '@/hooks/use-student-data';
 import {
   MIN_PASSCODE_LENGTH, changePasscode, createRecoveryKey, disablePasscode, enablePasscode, generateRecoveryKey,
-  getAutoLockMinutes, hasRecoveryKey, isPasscodeEnabled, lockNow, setAutoLockMinutes,
+  AUTO_LOCK_OPTIONS, getAutoLockMinutes, hasRecoveryKey, isPasscodeEnabled, lockNow, setAutoLockMinutes,
 } from '@/lib/secure-store';
 import { hasBackupOnRecord, recordBackupDeclinedBeforePasscode, shouldPromptForBackupBeforePasscode } from '@/lib/passcode-onboarding';
 import { PASSCODE_CHANGE_EVENT } from '@/components/PasscodeGate';
@@ -27,7 +27,6 @@ type Mode = null | 'enable' | 'change' | 'disable';
 type EnableStep = 'form' | 'backup' | 'recovery';
 // 0 = lock as soon as the app is put away (another app opened, the screen turned off), and after 5 minutes
 // without use while it is open.
-const AUTO_LOCK_OPTIONS = [0, 5, 15, 30, 60];
 const autoLockLabel = (m: number) => (m === 0 ? 'As soon as the app is put away' : `${m} minutes without use`);
 
 export default function PasscodeCard() {

@@ -1,6 +1,6 @@
 # AscendEd Security Test Report
 
-Last updated: December 12, 2026 · AscendEd 5.3.2
+Last updated: December 13, 2026 · AscendEd 5.3.3
 
 This report covers AscendEd's own attack tests: what was attacked, what held, and the weak points found. The tests are
 in the repository and run in CI on every pull request, so a change that reopens a hole fails the build. They are not a
@@ -25,6 +25,7 @@ therefore:
 | Imported files, exports, stored script | `src/lib/__tests__/security/attack-imports.test.ts`, `attack-exports.test.ts`, `attack-stored-script.test.tsx` (49 tests) | `npm test` |
 | Stored data, passcode, recovery key, access lock | `attack-storage.test.ts`, `attack-passcode.test.ts`, `attack-access-lock.test.ts`, helper `harness.ts` (72 tests) | `npm test` |
 | Weak points fixed in 5.3.2 | `attack-findings-fixed.test.ts` (13 tests; fail on 5.3.1) | `npm test` |
+| Weak points fixed in 5.3.3 | `attack-lock-weak-points-fixed.test.ts` (3 tests; fail on 5.3.2) | `npm test` |
 | Hosting, service worker, Android config | `attack-hosting-build.test.ts` (21 tests) | `npm test` |
 | The built app in a real browser | `scripts/security-e2e.mjs` | `npm run test:security-e2e`, in CI after the build |
 
@@ -76,17 +77,17 @@ The browser test also has a self-test mode (`SECURITY_E2E_SELF_TEST=1`) that pla
 | F3 | ABC choices with those names were counted as nonsense text. | Choices are counted in a Map. |
 | F4 | A custom goal type's colour could be any text, including CSS. | Only hex colours are accepted. |
 
-## Open weak points
+## Weak points found by the storage tests
 
 All of these need someone who already has the unlocked or locked device **and** the browser's developer tools.
 
 | # | Weakness | Severity | Status |
 |---|---|---|---|
-| S1 | Deleting the passcode settings removes the lock screen. The main student lists stay encrypted and unreadable, but groups, ABC lists and new Data Entry notes are then saved as plain text over their encrypted copies. | Low–Medium | Open |
+| S1 | Deleting the passcode settings removes the lock screen. The main student lists stay encrypted and unreadable, but groups, ABC lists and new Data Entry notes were then saved as plain text over their encrypted copies. | Low–Medium | **Fixed in 5.3.3:** encrypted values without passcode settings read as damaged and can't be saved over or removed. |
 | S2 | An older encrypted copy of a record can be put back, and a deleted record isn't noticed. Encryption ties a record to its place, not to its version. | Low | Open; would need an integrity layer |
-| S3 | Setting the auto-lock time to a huge number in storage stops auto-lock. | Low | Open |
+| S3 | Setting the auto-lock time to a huge number in storage stopped auto-lock. | Low | **Fixed in 5.3.3:** only the times Settings offers are used. |
 | S4 | Guess counters for the passcode and PIN are plain values and can be reset. For the passcode this gives nothing beyond offline guessing against 600,000 rounds; for the PIN a student with developer tools can skip the lockout. | Low | By design: a browser app can't keep a counter the device's user can't edit |
-| S5 | A forged PIN record with a weak hash setting is accepted. That is no worse than deleting the PIN. | Low | Open |
+| S5 | A forged PIN record with a weak hash setting was accepted. That is no worse than deleting the PIN. | Low | **Fixed in 5.3.3:** records with fewer rounds than the app's are refused. |
 | S6 | A 4-digit PIN can be guessed offline in a few minutes from a copy of storage. The PIN only guards unsaved Data Entry edits. | Info | By design |
 
 Hardening notes with no exposure today:

@@ -9,6 +9,17 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.3.3",
+    date: "2026-12-13",
+    title: "Passcode and PIN Hardening",
+    summary: "Closes three ways someone with the browser's developer tools could weaken passcode protection, auto-lock or the Student Access Lock.",
+    changes: [
+      { category: "fixed", summary: "Encrypted Data Is Never Saved Over When the Passcode Settings Are Missing", detail: "If the passcode settings were deleted from the browser's storage, the lock screen no longer appeared, and student groups, ABC lists and new Data Entry notes could be saved in plain text over their encrypted copies. Encrypted data now reads as damaged and can't be saved over or removed until the settings are back, from a backup, or the data is erased in Settings." },
+      { category: "fixed", summary: "Auto-Lock Can't Be Turned Off From Storage", detail: "An auto-lock time other than the ones Settings offers (such as a huge number written into storage) stopped auto-lock. Only the offered times are used now; anything else reads as 15 minutes." },
+      { category: "fixed", summary: "Student Access Lock PIN Records", detail: "A PIN record written into storage with weaker hashing than the app uses, for a PIN of the writer's choosing, was accepted. Records with fewer hashing rounds than the app's are now refused." },
+    ],
+  },
+  {
     version: "5.3.2",
     date: "2026-12-12",
     title: "Security Test Fixes",
