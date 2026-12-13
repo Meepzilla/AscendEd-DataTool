@@ -426,7 +426,7 @@ it("sealIfComplete does not overwrite a concurrent auto-lock or passcode config 
     if (context === 'ascended/check' && !changed) {
       changed = true;
       // Another tab changes auto-lock minutes while sealIfComplete is awaiting encryptBound.
-      store.setAutoLockMinutes(42);
+      store.setAutoLockMinutes(30);
     }
     return origEncrypt(algorithm, cryptoKey, data);
   });
@@ -439,7 +439,7 @@ it("sealIfComplete does not overwrite a concurrent auto-lock or passcode config 
 
   expect(changed).toBe(true);
   expect(checkForm()).toBe('enc2:');
-  expect(store.getAutoLockMinutes()).toBe(42);
+  expect(store.getAutoLockMinutes()).toBe(30);
 }, 60000);
 
 it("rewriteAll rollback restores a removed key even when a later entry filled the freed quota space", async () => {

@@ -330,8 +330,15 @@ describe('making the app think it is unlocked or unprotected', () => {
     // Every list holding rows is refused as unreadable (no key opens them), never read as plain text.
     expect(results.filter(r => r.status === 'skipped-corrupt').map(r => r.key).sort()).toEqual([S, T, X].sort());
     for (const key of [S, T, X]) expect(device.dataStore.readList(key)).toBeUndefined();
-    // localStorage values read back as ciphertext, not as data.
-    for (const key of PROTECTED_LOCAL_KEYS) expect(device.store.getItem(key)!.startsWith('enc2:'), key).toBe(true);
+    // localStorage values stay encrypted where they are, read as damaged (nothing), and can't be saved or
+    // removed over (5.3.3: they used to read back as ciphertext and could be written over with plain text).
+    for (const key of PROTECTED_LOCAL_KEYS) {
+      expect(device.storage.getItem(key)!.startsWith('enc2:'), key).toBe(true);
+      expect(device.store.getItem(key), key).toBeNull();
+      expect(device.store.isUndecryptable(key), key).toBe(true);
+      expect(() => device.store.setItem(key, '[]'), key).toThrow(/passcode settings/);
+      expect(() => device.store.removeItem(key), key).toThrow(/passcode settings/);
+    }
     const groups = await import('../../student-groups');
     expect(groups.getStudentGroups('u')).toEqual([]);
     const draft = await import('../../data-entry-draft');
