@@ -2,6 +2,7 @@ import * as secureStore from './secure-store';
 import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, type CustomGoalType, type Goal, type GoalTemplate, type TargetDirection } from './types';
 import { cloneCustomGoalType, makeCustomDef } from './goal-types/custom';
 import type { MeasuredGoal } from './goal-types/definition';
+import { HEX_COLOR, isReservedKey } from './helpers';
 
 const KEY_BASE = 'ascended_custom_goal_types_v1_';
 export const customGoalTypesKey = (userId: string | undefined) => KEY_BASE + (userId || 'guest');
@@ -24,11 +25,11 @@ const intIn = (v: unknown, min: number, max: number) =>
 export function isValidStoredCustomGoalType(raw: unknown): raw is CustomGoalType {
   if (!isRecord(raw)) return false;
   const ct = raw;
-  if (typeof ct.id !== 'string' || ct.id.length < 1) return false;
+  if (typeof ct.id !== 'string' || ct.id.length < 1 || isReservedKey(ct.id)) return false;
   if (typeof ct.version !== 'number' || !Number.isInteger(ct.version) || ct.version < 1) return false;
   if (typeof ct.name !== 'string' || ct.name.trim().length < 2 || ct.name.trim().length > 60) return false;
   if (ct.description !== undefined && (typeof ct.description !== 'string' || ct.description.length > 240)) return false;
-  if (typeof ct.color !== 'string' || ct.color.length < 3) return false;
+  if (typeof ct.color !== 'string' || !HEX_COLOR.test(ct.color)) return false;
   if (typeof ct.kind !== 'string' || !VALID_KINDS.has(ct.kind)) return false;
   if (ct.direction !== 'increase' && ct.direction !== 'decrease') return false;
   if (!isRecord(ct.extras)) return false;

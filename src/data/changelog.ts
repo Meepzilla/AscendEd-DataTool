@@ -9,6 +9,18 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.3.2",
+    date: "2026-12-12",
+    title: "Security Test Fixes",
+    summary: "Fixes four weak points that new attack tests found in imports, backups and ABC tallies.",
+    changes: [
+      { category: "fixed", summary: "Large Session Imports No Longer Freeze the Page", detail: "A crafted sessions file within the 10 MB limit could freeze the page for minutes while it was checked. Imports now check goals in one step each, and a file over 50,000 rows is refused with a message to split it." },
+      { category: "fixed", summary: "Reserved Ids in Backups and Imports", detail: "A backup or sessions file could give a student, goal or session an id such as \"constructor\", which every object already has, and Data Entry then stopped working. Backups with such ids are refused, and a sessions file's reserved ids are read as no id." },
+      { category: "fixed", summary: "ABC Choices Named Like Built-ins", detail: "An ABC choice named \"constructor\" or \"toString\" was counted as nonsense text in the ABC summary. It is now counted like any other choice." },
+      { category: "fixed", summary: "Custom Goal Type Colours", detail: "A custom goal type file could set any text as the type's colour. Only hex colours such as #2b6cb0 are accepted now, as the app's colour choices are." },
+    ],
+  },
+  {
     version: "5.3.1",
     date: "2026-12-12",
     title: "Keyboard Focus and Button Names",

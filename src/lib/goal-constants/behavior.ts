@@ -281,10 +281,13 @@ export function summarizeAbc(data: AbcData = {}) {
   const storedCount = Number(data.incidentCount);
   const incidentCount = !hasIncidents && Number.isFinite(storedCount) && storedCount > 0 ? Math.round(storedCount) : incidents.length;
   const problemCount = hasIncidents ? incidents.length - replacementCount : incidentCount;
-  const tally = (values: string[]) => Object.entries(values.reduce<Record<string, number>>((acc, v) => {
-    if (v) acc[v] = (acc[v] || 0) + 1;
-    return acc;
-  }, {})).sort((a, b) => b[1] - a[1]);
+  // Counted in a Map: a choice named like a property every object has (`constructor`, `__proto__`) is counted
+  // like any other name, not added to the built-in.
+  const tally = (values: string[]) => {
+    const counts = new Map<string, number>();
+    for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  };
   // Each choice is counted, so an incident with two antecedents adds one to each.
   const problemIncidents = incidents.filter(i => !isReplacementIncident(i));
   return {

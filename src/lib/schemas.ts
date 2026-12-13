@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, GOAL_TYPE_VALUES, type CustomGoalType } from './types';
 import { goalMeasureInfo } from './goal-measures';
 import type { MeasuredGoal } from './goal-types';
+import { HEX_COLOR, isReservedKey } from './helpers';
+
+/** A record id: not empty, and not a name every object already has (see isReservedKey). */
+export const SafeIdSchema = z.string().min(1).refine(id => !isReservedKey(id), 'That id is a reserved name.');
 
 // Zod validation schemas separated from pure TypeScript types (types.ts) so non-form modules
 // importing runtime constants from types.ts do not pull Zod into their client bundle.
@@ -19,11 +23,13 @@ const emptyToUndefinedNumber = (val: unknown) => {
 };
 
 export const CustomGoalTypeSchema = z.object({
-  id: z.string().min(1),
+  id: SafeIdSchema,
   version: z.number().int().min(1),
   name: z.string().trim().min(2, 'Type name must be at least 2 characters.').max(60, 'Type name is too long.'),
   description: z.string().max(240).optional(),
-  color: z.string().min(3),
+  // A hex colour, as the app's palette gives (custom.ts CUSTOM_TYPE_COLORS): the value goes into style and SVG
+  // fill attributes, so a file can't put other CSS (url(...), extra declarations) or a huge string there.
+  color: z.string().regex(HEX_COLOR, 'Colour must be a hex colour such as #2b6cb0.'),
   kind: z.enum(CUSTOM_MEASURE_KINDS),
   accuracy: z.object({
     correctLabel: z.string().trim().min(1, 'Label is required.').max(30),

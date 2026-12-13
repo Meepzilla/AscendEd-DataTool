@@ -329,3 +329,16 @@ export function goalStatement(goal: StatementGoal, studentName?: string, iep?: S
   else text = text.replace(/(^|[.!?]\s+)the student\b/g, (_, before: string) => `${before}The student`);
   return text;
 }
+
+/**
+ * Names that every plain object already has (`__proto__`, `constructor`, `toString`...). Ids are used as keys
+ * of plain objects in places (Data Entry's state by student, goal data by goal), so an id like these, from a
+ * crafted backup or import file, would read the built-in instead of nothing. Such ids are refused.
+ */
+const RESERVED_KEYS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), '__proto__', 'prototype']);
+export function isReservedKey(id: string): boolean {
+  return RESERVED_KEYS.has(id);
+}
+
+/** A hex colour (#rgb or #rrggbb), as the custom goal type palette uses. */
+export const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
