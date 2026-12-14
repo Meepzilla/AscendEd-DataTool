@@ -5,7 +5,7 @@
 // preview deploy fails. Preview builds must also use npm run build:static, set in the Cloudflare Builds settings.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ascended-datatool",
+  "name": "tallymetrics",
   "compatibility_date": "2026-10-01",
   "main": "worker/index.js",
   "previews": {},

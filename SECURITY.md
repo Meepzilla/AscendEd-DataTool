@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The live app at https://ascended-datatool.devinllewis-git.workers.dev (built from `master`) and the latest Android APK from the repository's Actions tab are supported. Older builds are not: update to the latest and check whether the problem is still there before reporting it.
+The live app at https://tallymetrics.devinllewis-git.workers.dev (built from `master`) and the latest Android APK from the repository's Actions tab are supported. Older builds are not: update to the latest and check whether the problem is still there before reporting it.
 
 ## Reporting a vulnerability
 
