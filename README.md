@@ -4,7 +4,7 @@ Tallymetrics is a data collection and progress reporting app for speech-language
 
 It runs entirely on the device: there is no account, no server and no AI. Student data stays in the browser or Home Screen app and is never sent anywhere. It works offline once installed.
 
-**Live app:** https://ascended-datatool.devinllewis-git.workers.dev
+**Live app:** https://tallymetrics.devinllewis-git.workers.dev
 
 ## Features
 
