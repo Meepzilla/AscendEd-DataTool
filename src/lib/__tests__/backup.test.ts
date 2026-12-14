@@ -28,7 +28,7 @@ describe('backups', () => {
 
   it('rejects files that aren\'t backups', () => {
     expect(() => parseBackup('not json')).toThrow(/not valid JSON/);
-    expect(() => parseBackup('{"hello":1}')).toThrow(/not an AscendEd backup/);
+    expect(() => parseBackup('{"hello":1}')).toThrow(/not a Tallymetrics backup/);
   });
 
   it('reads earlier goal type keys in older backups', () => {

@@ -22,6 +22,7 @@ export { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMEN
 // It is a JSON file the user saves and can restore later.
 
 export const BACKUP_VERSION = 1;
+// The app's former name. It marks the file format, so it stays: changing it would make older backups unreadable.
 const BACKUP_APP = 'AscendEd';
 
 export interface BackupData {
@@ -348,7 +349,7 @@ export async function buildBackupFromStorage(uid: string | undefined): Promise<{
 export function backupFileName(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}`;
-  return `AscendEd-backup_${stamp}.json`;
+  return `Tallymetrics-backup_${stamp}.json`;
 }
 
 // ---- Backup integrity: SHA-256 checksum over the canonical payload ----
@@ -518,17 +519,17 @@ export function parseBackup(text: string): ParsedBackup {
     rawJson = JSON.parse(text);
     json = JSON.parse(text, reviveGoalTypes);
   } catch {
-    throw new Error('This file is not an AscendEd backup (it is not valid JSON).');
+    throw new Error('This file is not a Tallymetrics backup (it is not valid JSON).');
   }
   const result = BackupSchema.safeParse(json);
   if (!result.success) {
-    throw new Error('This file is not an AscendEd backup, or it is damaged.');
+    throw new Error('This file is not a Tallymetrics backup, or it is damaged.');
   }
   if (result.data.version < 1) {
     throw new Error('This backup has an invalid version. It cannot be restored.');
   }
   if (result.data.version > BACKUP_VERSION) {
-    throw new Error('This backup was made by a newer version of AscendEd. Update the app and try again.');
+    throw new Error('This backup was made by a newer version of Tallymetrics. Update the app and try again.');
   }
   if (typeof result.data.exportedAt !== 'string' || !ISO_DATETIME.test(result.data.exportedAt) || Number.isNaN(Date.parse(result.data.exportedAt))) {
     throw new Error('This backup has no valid export date. It cannot be restored.');

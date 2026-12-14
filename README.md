@@ -1,6 +1,6 @@
-# AscendEd
+# Tallymetrics
 
-AscendEd is a data collection and progress reporting app for speech-language pathologists, special educators and related service providers. It records session data on IEP goals, tracks service minutes and attendance, and turns the data into charts, written narratives and printable progress reports.
+Tallymetrics is a data collection and progress reporting app for speech-language pathologists, special educators and related service providers. It records session data on IEP goals, tracks service minutes and attendance, and turns the data into charts, written narratives and printable progress reports.
 
 It runs entirely on the device: there is no account, no server and no AI. Student data stays in the browser or Home Screen app and is never sent anywhere. It works offline once installed.
 
@@ -65,7 +65,7 @@ In the app, a **Getting Started** checklist on the Dashboard walks a new user th
 
 ## Accessibility
 
-AscendEd is built to WCAG 2.1 AA.
+Tallymetrics is built to WCAG 2.1 AA.
 
 - Screen readers: controls are named for screen readers, including icon-only buttons, dropdowns and the Data Entry counters, progress bars report their value, and every page carries its own title and main heading. A Skip to Main Content link appears on the first Tab press.
 - Keyboard: every screen works from the keyboard, including scrolling tables with the arrow keys, and Data Entry runs on single-key shortcuts. Settings → Interface can turn the single-key shortcuts off for speech input or switch users, keeping the Alt and Ctrl/Cmd shortcuts.
@@ -140,7 +140,7 @@ Netlify builds a preview of each pull request from `netlify.toml`, which has the
 
 1. Open the live app in **Safari**.
 2. Tap **Share → Add to Home Screen → Add**.
-3. Open AscendEd from the Home Screen once while online, and wait a few seconds so it is saved for offline use.
+3. Open Tallymetrics from the Home Screen once while online, and wait a few seconds so it is saved for offline use.
 
 Updates download in the background. A new version starts by itself while the lock screen is showing (or, without a passcode, when you come back to the app), never in the middle of a session. Otherwise an "App updated" notice offers Reload and stays until you tap it or close it. To check which version a device runs, see the bottom of Settings.
 
@@ -160,7 +160,7 @@ base64 -w0 ascended-release.keystore > ascended-release.keystore.b64   # macOS: 
 
 Then in GitHub: Settings → Secrets and variables → Actions → New repository secret, add `ANDROID_KEYSTORE_BASE64` (the contents of the `.b64` file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`ascended`) and `ANDROID_KEY_PASSWORD`. Keep the keystore file and passwords somewhere safe outside the repository (a password manager): every future update must be signed with the same key, and a lost key means teachers have to reinstall.
 
-**Installing.** Open the latest **Android APK** run in the repository's **Actions** tab (or start one with **Run workflow**), download the **AscendEd-apk** artifact, unzip it to get `AscendEd.apk`, and open it on the device (allow installing from that source). Later APKs install over it and keep the data. Don't uninstall to update: uninstalling deletes the data.
+**Installing.** Open the latest **Android APK** run in the repository's **Actions** tab (or start one with **Run workflow**), download the **Tallymetrics-apk** artifact, unzip it to get `Tallymetrics.apk`, and open it on the device (allow installing from that source). Later APKs install over it and keep the data. Don't uninstall to update: uninstalling deletes the data.
 
 **Moving from an earlier build (one time).** APKs built before 7 November 2026 were signed with a development key that was published in this repository, so Android won't let the new, release-signed APK update them. On each device: save a backup in the old app (Settings → Backup & Restore), uninstall it, install the new APK and restore the backup (Replace).
 

@@ -87,7 +87,7 @@ export default function DeleteDataCard() {
       await deleteAllListData();
     } catch {
       // Nothing was deleted: say so instead of leaving the confirmation open with no message.
-      toast({ title: "Couldn't delete the data", description: 'This device\'s storage could not be cleared. Close other tabs with AscendEd open, reopen the app and try again.', variant: 'destructive' });
+      toast({ title: "Couldn't delete the data", description: 'This device\'s storage could not be cleared. Close other tabs with Tallymetrics open, reopen the app and try again.', variant: 'destructive' });
       return;
     }
     const keys: string[] = [];

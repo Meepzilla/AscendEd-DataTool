@@ -1,14 +1,14 @@
-# AscendEd Data Privacy Agreement Prep
+# Tallymetrics Data Privacy Agreement Prep
 
-Last updated: December 12, 2026 · AscendEd 5.3.0
+Last updated: December 12, 2026 · Tallymetrics 5.3.0
 
-AscendEd may need little or no data privacy agreement, because no student data ever leaves the teacher's device. Even so, Lane ESD IT will probably want the answers below on file. This page collects them so they can be pasted into whichever form IT uses.
+Tallymetrics may need little or no data privacy agreement, because no student data ever leaves the teacher's device. Even so, Lane ESD IT will probably want the answers below on file. This page collects them so they can be pasted into whichever form IT uses.
 
 ## What to ask IT first
 
 - **Which agreement do you use?** Many Oregon districts use the Student Data Privacy Consortium (SDPC) National Data Privacy Agreement (NDPA) with the Oregon exhibit, through the Oregon Student Privacy Alliance. Others use their own form. Some don't require a DPA for a tool that stores nothing off the device.
-- **Who signs as the "Provider"?** AscendEd is built and run by a staff member, not a company, and there is no vendor. Ask whether IT wants you to sign as Provider, or wants the district to adopt the app as a district tool instead (see moving hosting to a district account).
-- **Does a self-hosted, on-device app need a DPA at all?** Under FERPA, a DPA governs a third party that receives student records. AscendEd's host (Cloudflare) serves only the app's code and never receives student data.
+- **Who signs as the "Provider"?** Tallymetrics is built and run by a staff member, not a company, and there is no vendor. Ask whether IT wants you to sign as Provider, or wants the district to adopt the app as a district tool instead (see moving hosting to a district account).
+- **Does a self-hosted, on-device app need a DPA at all?** Under FERPA, a DPA governs a third party that receives student records. Tallymetrics's host (Cloudflare) serves only the app's code and never receives student data.
 
 The sections below follow the NDPA's exhibits. The facts come from the app's source code as of the date above.
 
@@ -16,7 +16,7 @@ The sections below follow the NDPA's exhibits. The facts come from the app's sou
 
 Ready to paste:
 
-> AscendEd is a web app that speech-language pathologists and special education staff use to record progress-monitoring data on students' IEP goals during sessions, to review that data in charts, written progress narratives and printable IEP progress reports, and to track IEP service minutes (which can be split between Related Service and AAC) and session attendance. It runs in the browser or as a Home Screen app on a district iPad. All student data is stored only in that browser's storage (IndexedDB and local storage) on the device where it was entered. Staff can import a caseload from a spreadsheet or an IEP at a Glance PDF; the file is read on the device and is not uploaded or kept. It is never sent to a server, a cloud service or the developer. The app has no accounts, sign-in, analytics, advertising or third-party scripts, and it works offline.
+> Tallymetrics is a web app that speech-language pathologists and special education staff use to record progress-monitoring data on students' IEP goals during sessions, to review that data in charts, written progress narratives and printable IEP progress reports, and to track IEP service minutes (which can be split between Related Service and AAC) and session attendance. It runs in the browser or as a Home Screen app on a district iPad. All student data is stored only in that browser's storage (IndexedDB and local storage) on the device where it was entered. Staff can import a caseload from a spreadsheet or an IEP at a Glance PDF; the file is read on the device and is not uploaded or kept. It is never sent to a server, a cloud service or the developer. The app has no accounts, sign-in, analytics, advertising or third-party scripts, and it works offline.
 >
 > The app's code is served as static files from Cloudflare (ascended-datatool.devinllewis-git.workers.dev). The host serves the code only and receives no student data. A passcode, offered when the app first opens, encrypts the data on the device (AES-256-GCM), with a recovery key shown once in case the passcode is forgotten. Each encrypted record is tied to its place in storage, so a record that is altered, moved or swapped is refused. Backups are files the teacher saves and can protect with a password (also AES-256). Exports to CSV are files the teacher saves after a warning; a de-identified CSV option leaves out names, notes and all free text, and identifies students only by the app's random record ID.
 
@@ -40,9 +40,9 @@ The teacher enters every item below, and all of it stays on the device. The app 
 | Assessment or grades | Test scores, report-card grades | No |  |
 | Enrollment, schedule, transportation, demographics | Any | No |  |
 
-## Key terms and how AscendEd meets them
+## Key terms and how Tallymetrics meets them
 
-| DPA term | How AscendEd meets it |
+| DPA term | How Tallymetrics meets it |
 | --- | --- |
 | Data ownership | The district owns all student data. It exists only on district devices and the developer has no access to it. |
 | No sale, ads or profiling | Nothing is sold, shared or used for advertising, and there are no analytics or profiles. There is nothing to sell, because no data reaches the developer. |

@@ -1,14 +1,14 @@
-# AscendEd Security Test Report
+# Tallymetrics Security Test Report
 
-Last updated: December 13, 2026 · AscendEd 5.3.3
+Last updated: December 13, 2026 · Tallymetrics 5.3.3
 
-This report covers AscendEd's own attack tests: what was attacked, what held, and the weak points found. The tests are
+This report covers Tallymetrics's own attack tests: what was attacked, what held, and the weak points found. The tests are
 in the repository and run in CI on every pull request, so a change that reopens a hole fails the build. They are not a
 substitute for an independent penetration test.
 
 ## Scope and threat model
 
-AscendEd has no server, no accounts and no network calls: all student data stays on the device. The attack surface is
+Tallymetrics has no server, no accounts and no network calls: all student data stays on the device. The attack surface is
 therefore:
 
 1. **Files the app reads:** sessions CSV, student spreadsheets, custom goal types, ABC and communication function lists, backups.

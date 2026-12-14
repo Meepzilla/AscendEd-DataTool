@@ -1,6 +1,6 @@
 # The pinned pilot build
 
-A district pilot approves one version of AscendEd. The main site is rebuilt from every master commit, and an
+A district pilot approves one version of Tallymetrics. The main site is rebuilt from every master commit, and an
 installed app offers each new version when it is published, so the pilot uses its own address instead: a
 separate Cloudflare Worker, `ascended-pilot`, that changes only when a pilot version is deployed by hand.
 
