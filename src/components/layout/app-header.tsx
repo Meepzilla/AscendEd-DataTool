@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/co
 import { Menu, FileText, UserPlus, Lock, ScrollText } from 'lucide-react';
 import { isPasscodeEnabled, lockNow } from '@/lib/secure-store';
 import { useAuth } from '@/hooks/use-auth';
-import { APP_NAME } from '@/lib/appConstants';
+import { LogoMark, Wordmark } from '@/components/brand/Logo';
 import { useStudentData } from '@/hooks/use-student-data';
 import { useErrorLog } from '@/hooks/use-error-log';
 import AppNavigation from './app-navigation'; 
@@ -108,10 +108,8 @@ export default function AppHeader({ atBottom = false }: { atBottom?: boolean }) 
               </SheetHeader>
               <div className="p-4 border-b">
                 <Link href="/dashboard" className="flex items-center gap-2">
-                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-8 w-8 text-primary">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.09L6.71 11.8l1.41-1.41L11 13.27l4.88-4.88 1.41 1.41L11 16.09z"/>
-                  </svg>
-                  <span className="text-xl font-bold">{APP_NAME}</span>
+                   <LogoMark className="h-8 w-8" />
+                  <Wordmark className="text-xl" />
                 </Link>
               </div>
               {/* Also closes when the current page's link is tapped (the address doesn't change then). */}
@@ -133,11 +131,9 @@ export default function AppHeader({ atBottom = false }: { atBottom?: boolean }) 
             className="hidden md:flex items-center gap-2 px-2"
             title="Toggle Sidebar (Alt+K)"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6 text-primary">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.09L6.71 11.8l1.41-1.41L11 13.27l4.88-4.88 1.41 1.41L11 16.09z"/>
-            </svg>
+            <LogoMark className="h-6 w-6" />
             <div>
-              <span className="font-semibold text-foreground">{APP_NAME}</span>
+              <Wordmark className="text-foreground" />
             </div>
           </Button>
         </div>

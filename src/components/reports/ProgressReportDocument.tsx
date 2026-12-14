@@ -1,4 +1,5 @@
 import React from 'react';
+import { LogoMark } from '@/components/brand/Logo';
 import { fillNameBlanks } from '@/lib/goal-blanks';
 import { Textarea } from '@/components/ui/textarea';
 import { APP_NAME } from '@/lib/appConstants';
@@ -136,11 +137,8 @@ function ServiceSection({ service }: { service: PeriodService }) {
 }
 
 function Logo() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="hsl(35 75% 45%)" className="h-8 w-8 shrink-0" aria-hidden>
-      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.09L6.71 11.8l1.41-1.41L11 13.27l4.88-4.88 1.41 1.41L11 16.09z" />
-    </svg>
-  );
+  // Fixed colours: a printed report doesn't follow the app's theme.
+  return <LogoMark className="h-8 w-8" barColor="hsl(220 50% 10%)" slashColor="hsl(35 75% 45%)" />;
 }
 
 export default function ProgressReportDocument({ studentName, studentIep, periodLabel, sessionCount, attendance, service, goals, settings, edits, onEdit, onTargetDate }: Props) {

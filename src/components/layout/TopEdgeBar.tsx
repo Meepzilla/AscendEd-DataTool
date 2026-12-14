@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { APP_NAME } from '@/lib/appConstants';
+import { LogoMark, Wordmark } from '@/components/brand/Logo';
 
 // A plain version of the menu bar for screens shown before the app itself (the passcode lock screen and the
 // loading screens). iPadOS blurs the top edge of a page unless a solid bar is pinned there, and it keeps that blur
@@ -21,10 +21,8 @@ export default function TopEdgeBar() {
         }}
       >
         <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6 text-primary" aria-hidden>
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.09L6.71 11.8l1.41-1.41L11 13.27l4.88-4.88 1.41 1.41L11 16.09z"/>
-          </svg>
-          <span className="font-semibold text-foreground">{APP_NAME}</span>
+          <LogoMark className="h-6 w-6" />
+          <Wordmark className="text-foreground" />
         </div>
       </div>
     </>

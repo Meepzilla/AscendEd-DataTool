@@ -12,9 +12,10 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     version: "5.3.4",
     date: "2026-12-14",
     title: "AscendEd Is Now Tallymetrics",
-    summary: "The app is renamed Tallymetrics. Your data, settings and backups carry over unchanged.",
+    summary: "The app is renamed Tallymetrics with a new tally-mark logo. Your data, settings and backups carry over unchanged.",
     changes: [
       { category: "improved", summary: "AscendEd Is Now Tallymetrics", detail: "The app's name is now Tallymetrics in the header, browser tab, lock screen, messages, Home Screen and Android app name. Nothing needs redoing: students, sessions, settings and the passcode stay as they are, and backups made before the rename still restore. New backup files are named Tallymetrics-backup." },
+      { category: "improved", summary: "A New Logo", detail: "The check mark is replaced by the Tallymetrics tally mark: four rising tally strokes crossed by a gold fifth that doubles as a trend line. It's in the header, the browser tab, the Home Screen and Android app icons, the Android splash screen and printed progress reports." },
     ],
   },
   {
