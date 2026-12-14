@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.4.0",
+    date: "2026-12-14",
+    title: "A New Address",
+    summary: "Tallymetrics moves to tallymetrics.devinllewis-git.workers.dev; the old address shows how to bring your data across.",
+    changes: [
+      { category: "added", summary: "Tallymetrics Has a New Address", detail: "The app is now at tallymetrics.devinllewis-git.workers.dev. Data is saved under the address it was entered at, so it doesn't move by itself: opened at the old address, the app shows a notice with the steps (Back Up Now there, open the new address, Restore from Backup). Not now hides the notice until the app is next opened. The Android app isn't affected." },
+    ],
+  },
+  {
     version: "5.3.4",
     date: "2026-12-14",
     title: "AscendEd Is Now Tallymetrics",

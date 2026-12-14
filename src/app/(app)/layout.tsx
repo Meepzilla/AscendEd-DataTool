@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import AppHeader, { TopStrip } from '@/components/layout/app-header';
 import StorageFailureBanner from '@/components/StorageFailureBanner';
+import NewAddressBanner from '@/components/NewAddressBanner';
 import { MENU_POSITION_EVENT, SIDEBAR_ENABLED_KEY, getMenuPosition, readSidebarEnabled } from '@/lib/ui-preferences';
 import TopEdgeBar from '@/components/layout/TopEdgeBar';
 import AppFooter from '@/components/layout/app-footer';
@@ -170,6 +171,7 @@ export default function AppLayout({
           ) : null}
           <main ref={mainRef} id="main-content" tabIndex={-1} className="flex flex-1 min-w-0 min-h-0 flex-col overflow-y-auto focus:outline-none">
             {/* Storage failures stay visible on every page until fixed or dismissed. */}
+            <NewAddressBanner />
             <StorageFailureBanner />
             {/* On Reports the page is at least as tall as the screen, so the footer (copyright, privacy notice,
                 hotkeys) sits just below it and is reached by scrolling down, even when the open tab is short.
