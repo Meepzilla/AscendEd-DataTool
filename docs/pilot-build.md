@@ -28,8 +28,8 @@ separate Cloudflare Worker, `ascended-pilot`, that changes only when a pilot ver
 2. Build and deploy that tag, on a computer with Node.js and a Cloudflare account that can deploy Workers:
 
    ```sh
-   git clone https://github.com/Meepzilla/AscendEd-DataTool.git   # or, in an existing copy: git fetch --tags
-   cd AscendEd-DataTool
+   git clone https://github.com/Meepzilla/Tallymetrics.git   # or, in an existing copy: git fetch --tags
+   cd Tallymetrics
    git checkout pilot-v4.8.2
    npm ci
    npm run build:static
