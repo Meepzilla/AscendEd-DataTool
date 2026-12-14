@@ -290,7 +290,7 @@ describe('custom goal type, ABC list and communication function files', () => {
 // ---- Backups ----
 
 const backupJson = (data: Partial<BackupData>, extra: Record<string, unknown> = {}) => JSON.stringify({
-  app: 'AscendEd', version: 1, exportedAt: '2026-01-01T00:00:00.000Z',
+  app: 'Tallymetrics', version: 1, exportedAt: '2026-01-01T00:00:00.000Z',
   data: { students: [], goalTemplates: [], sessions: [], ...data }, ...extra,
 });
 
@@ -317,7 +317,7 @@ describe('tampered backups', () => {
       { sessions: [{ sessionId: 's', studentId: 'a', date: '2026-10-05', serviceMinutes: { related: '30' } }] as unknown as SessionData[] },
       { goalTemplates: [{ id: 't', name: 'T', type: 'ARTICULATION', sessionTargetValue: '80' }] as unknown as GoalTemplate[] },
     ];
-    for (const data of bad) expect(() => parseBackup(backupJson(data)), JSON.stringify(data)).toThrow(/not an AscendEd backup|damaged/);
+    for (const data of bad) expect(() => parseBackup(backupJson(data)), JSON.stringify(data)).toThrow(/not a Tallymetrics backup|damaged/);
   });
 
   it('drops sessions whose dates are not real dates, including script-looking text', () => {

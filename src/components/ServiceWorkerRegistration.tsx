@@ -10,7 +10,7 @@ import { applyWaitingUpdate, pageHasOpenWork, reloadFromUpdateNotice, shouldAppl
 const LAST_AUTO_UPDATE_KEY = 'ascended_last_auto_update';
 const AUTO_UPDATE_GAP_MS = 60_000;
 const UPDATE_TITLE = 'App updated';
-const OTHER_TABS_TITLE = 'AscendEd is open in another tab';
+const OTHER_TABS_TITLE = 'Tallymetrics is open in another tab';
 const UPDATE_FAILED_TITLE = 'Update could not start';
 
 /**
@@ -24,7 +24,7 @@ const UPDATE_FAILED_TITLE = 'Update could not start';
  * A new deploy downloads in the background and never takes over in the middle of a session (that would force a
  * reload and re-lock on the next tab switch). It is put in use straight away when doing so costs nothing: while the
  * lock screen is showing, or, without a passcode, when the app comes back to the foreground; and only when no other
- * AscendEd tab or window is open, since the new version takes over every tab and another could be mid-session.
+ * Tallymetrics tab or window is open, since the new version takes over every tab and another could be mid-session.
  * Otherwise an "App updated" notice offers to reload; it stays until dismissed and comes back each time the app
  * returns to the foreground. If another notice is showing when it would appear, it waits and is offered once that
  * notice closes, instead of replacing it. With another tab open, Reload says so and offers to update all tabs.
@@ -55,7 +55,7 @@ export default function ServiceWorkerRegistration() {
     let registration: ServiceWorkerRegistration | undefined;
     let stopWatching: (() => void) | undefined;
 
-    // Puts the waiting version in use and reloads. `onlyIfAlone`: only when no other AscendEd tab or window is open,
+    // Puts the waiting version in use and reloads. `onlyIfAlone`: only when no other Tallymetrics tab or window is open,
     // since the new version takes over every open tab and another tab could be in the middle of a session.
     const applyUpdate = async (reg: ServiceWorkerRegistration, onlyIfAlone: boolean) => {
       if (reloading) return 'reloaded' as const;
@@ -81,8 +81,8 @@ export default function ServiceWorkerRegistration() {
           toast({
             title: OTHER_TABS_TITLE,
             description: isPasscodeEnabled()
-              ? 'Updating now switches every open AscendEd tab to the new version: this one reloads, and the others reload and need unlocking again the next time you move to another page. Unsaved Data Entry work is kept. Or close the other tabs first, then tap Reload.'
-              : 'Updating now switches every open AscendEd tab to the new version: this one reloads, and the others reload the next time you move to another page. Unsaved Data Entry work is kept. Or close the other tabs first, then tap Reload.',
+              ? 'Updating now switches every open Tallymetrics tab to the new version: this one reloads, and the others reload and need unlocking again the next time you move to another page. Unsaved Data Entry work is kept. Or close the other tabs first, then tap Reload.'
+              : 'Updating now switches every open Tallymetrics tab to the new version: this one reloads, and the others reload the next time you move to another page. Unsaved Data Entry work is kept. Or close the other tabs first, then tap Reload.',
             duration: Infinity,
             action: <ToastAction altText="Update all open tabs" onClick={() => { void applyUpdate(reg, false); }}>Update all tabs</ToastAction>,
           });
@@ -120,8 +120,8 @@ export default function ServiceWorkerRegistration() {
       toast({
         title: UPDATE_TITLE,
         description: isPasscodeEnabled()
-          ? "A new version of AscendEd is ready. Reload updates this tab (you'll need to unlock again); unsaved Data Entry work is kept. If AscendEd is open in other tabs too, you'll be told before anything changes there."
-          : "A new version of AscendEd is ready. Reload updates this tab; unsaved Data Entry work is kept. If AscendEd is open in other tabs too, you'll be told before anything changes there.",
+          ? "A new version of Tallymetrics is ready. Reload updates this tab (you'll need to unlock again); unsaved Data Entry work is kept. If Tallymetrics is open in other tabs too, you'll be told before anything changes there."
+          : "A new version of Tallymetrics is ready. Reload updates this tab; unsaved Data Entry work is kept. If Tallymetrics is open in other tabs too, you'll be told before anything changes there.",
         duration: Infinity,
         action: <ToastAction altText="Reload the app" onClick={() => { void reloadFromNotice(reg); }}>Reload</ToastAction>,
       });

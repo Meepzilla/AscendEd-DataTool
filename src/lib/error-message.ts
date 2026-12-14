@@ -37,7 +37,7 @@ export function sanitizeErrorMessage(message: string): string {
  * first thing this tab loads on demand (an export, a dialog, a reader) fails until it is reloaded.
  */
 export const APP_UPDATED_ELSEWHERE_MESSAGE =
-  'AscendEd was updated in another tab, so this tab needs reloading before it can do that. Reload the page, then try again. Unsaved Data Entry work is kept.';
+  'Tallymetrics was updated in another tab, so this tab needs reloading before it can do that. Reload the page, then try again. Unsaved Data Entry work is kept.';
 
 const CHUNK_ERROR_RE = /Loading (CSS )?chunk [^\s]+ failed|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
 

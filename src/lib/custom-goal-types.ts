@@ -265,7 +265,7 @@ export function applyCustomGoalTypeUpdate<T extends CustomTypedItem>(
 export function exportCustomGoalTypesJson(types: CustomGoalType[]): string {
   return JSON.stringify(
     {
-      app: 'AscendEd',
+      app: 'AscendEd', // file-format marker (the app's former name); kept so older copies can still read the file
       kind: 'custom-goal-types',
       version: 1,
       exportedAt: new Date().toISOString(),

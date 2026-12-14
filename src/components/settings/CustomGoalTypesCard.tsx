@@ -185,7 +185,7 @@ export default function CustomGoalTypesCard() {
     if (customTypes.length === 0) return;
     const json = exportCustomGoalTypesJson(customTypes);
     try {
-      await saveTextFile('AscendEd-custom-goal-types.json', json);
+      await saveTextFile('Tallymetrics-custom-goal-types.json', json);
     } catch {
       toast({ title: 'Export Failed', description: 'Could not save the custom goal types file on this device.', variant: 'destructive' });
     }

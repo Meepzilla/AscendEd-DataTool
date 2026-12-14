@@ -5,8 +5,8 @@ export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'AscendEd - Student Goal Tracker',
-    short_name: 'AscendEd',
+    name: 'Tallymetrics - Student Goal Tracker',
+    short_name: 'Tallymetrics',
     start_url: '/',
     scope: '/',
     display: 'standalone',

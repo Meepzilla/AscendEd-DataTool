@@ -13,7 +13,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 // Metadata for the application, used for SEO and browser tab titles.
 // The <title> is set in <head> below so it is in the exported HTML.
 export const metadata: Metadata = {
-  description: 'Advanced Student Goal Data Capture App by AscendEd',
+  description: 'Advanced Student Goal Data Capture App by Tallymetrics',
 };
 
 export const viewport: Viewport = {
@@ -38,7 +38,7 @@ export default function RootLayout({
       <head>
         {/* Home Screen app tags. Written here rather than in `metadata`, which Next.js streams into the
             page after it loads; Safari reads these when the app is added to the Home Screen. */}
-        <title>AscendEd - Student Goal Tracker</title>
+        <title>Tallymetrics - Student Goal Tracker</title>
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         {/* The browser tab icon: the app's check-mark logo. */}
@@ -46,7 +46,7 @@ export default function RootLayout({
         <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="AscendEd" />
+        <meta name="apple-mobile-web-app-title" content="Tallymetrics" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
         {/* Internal tool: keep it out of search engines. */}
         <meta name="robots" content="noindex, nofollow" />

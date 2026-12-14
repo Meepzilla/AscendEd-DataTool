@@ -37,7 +37,7 @@ vi.mock('@/lib/secure-store', () => ({
 import ServiceWorkerRegistration from '../ServiceWorkerRegistration';
 
 const UPDATE_TITLE = 'App updated';
-const OTHER_TABS_TITLE = 'AscendEd is open in another tab';
+const OTHER_TABS_TITLE = 'Tallymetrics is open in another tab';
 const UPDATE_FAILED_TITLE = 'Update could not start';
 const LAST_AUTO_UPDATE_KEY = 'ascended_last_auto_update';
 

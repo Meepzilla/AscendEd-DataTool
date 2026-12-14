@@ -1,18 +1,18 @@
-# AscendEd Accessibility Conformance Report
+# Tallymetrics Accessibility Conformance Report
 
-**Last updated: December 12, 2026 · AscendEd 5.3.1.** This update re-checked the focus and button name fixes in 5.3.1, after the 5.3.0 re-check of the changes made since version 4.6.1; the Evaluation methods list says what was re-checked and how. The earlier evaluation notes are kept as they were.
+**Last updated: December 12, 2026 · Tallymetrics 5.3.1.** This update re-checked the focus and button name fixes in 5.3.1, after the 5.3.0 re-check of the changes made since version 4.6.1; the Evaluation methods list says what was re-checked and how. The earlier evaluation notes are kept as they were.
 
-AscendEd supports WCAG 2.1 Level A and AA, except for partial support on three criteria involving the Reports charts (1.1.1, 1.4.1 and 1.4.13). This report uses the ITI VPAT 2.5 format (WCAG edition).
+Tallymetrics supports WCAG 2.1 Level A and AA, except for partial support on three criteria involving the Reports charts (1.1.1, 1.4.1 and 1.4.13). This report uses the ITI VPAT 2.5 format (WCAG edition).
 
 ## Report information
 
 | Item | Detail |
 | --- | --- |
-| Product | AscendEd (web app and iPad Home Screen app) |
+| Product | Tallymetrics (web app and iPad Home Screen app) |
 | Version | Version 5.3.0, re-checked on 12 December 2026 for the changes made since 4.6.1 (a targeted re-check, not a full re-test). Version 4.6.1 (PR #238) was re-tested on 30 November 2026: a full re-test of version 4.6.0 and of the 4.6.1 fixes (Next.js 15.5.29). Earlier re-tests on the 21 November 2026 build (the screens added since 16 November); earlier re-tests on the 16 November 2026 build (PR #171, with the attendance calendar color fix; earlier re-test on the 7 November 2026 build, PR #131: Next.js 15.5 and React 19); first assessed on the 31 October 2026 build, including PR #52 (accessibility fixes) |
 | Report date | 12 December 2026 (first issued 31 October 2026; updated 1, 7, 16, 21 and 30 November 2026) |
 | Description | A progress-monitoring tool that speech-language pathologists and special education staff use to record IEP goal data during sessions and review it in charts and reports. It is used by staff only, and student data stays on the device. |
-| Contact | The developer of AscendEd |
+| Contact | The developer of Tallymetrics |
 | Platforms evaluated | Chromium (desktop and iPad viewport sizes), Safari on iPadOS (the main use), and phone viewport sizes |
 
 **Evaluation methods**
@@ -76,7 +76,7 @@ The report covers [WCAG 2.1](https://www.w3.org/TR/WCAG21/) Level A and Level AA
 | 1.2.1 Audio-only and Video-only (Prerecorded) | Not Applicable | No audio or video content. |
 | 1.2.2 Captions (Prerecorded) | Not Applicable | No video. |
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | Not Applicable | No video. |
-| 1.3.1 Info and Relationships | Supports | Pages use landmarks (banner, navigation, main) and a level-1 heading per page. Data uses table markup, form fields have programmatic labels, and dialogs are labeled. The IEP dates on Analysis & Reports (5.2.0) are a region labeled "IEP dates", and Edit Session's note about a goal whose type changed (5.3.0) uses role="note". When One Tab at a Time (5.1.0, off by default) blocks Data Entry in a second tab, the notice replaces the page content and the page then has no level-1 heading: the notice's title is not marked up as a heading. The page title still reads "Data Entry \| AscendEd". |
+| 1.3.1 Info and Relationships | Supports | Pages use landmarks (banner, navigation, main) and a level-1 heading per page. Data uses table markup, form fields have programmatic labels, and dialogs are labeled. The IEP dates on Analysis & Reports (5.2.0) are a region labeled "IEP dates", and Edit Session's note about a goal whose type changed (5.3.0) uses role="note". When One Tab at a Time (5.1.0, off by default) blocks Data Entry in a second tab, the notice replaces the page content and the page then has no level-1 heading: the notice's title is not marked up as a heading. The page title still reads "Data Entry \| Tallymetrics". |
 | 1.3.2 Meaningful Sequence | Supports | DOM order matches the visual order. |
 | 1.3.3 Sensory Characteristics | Supports | Instructions refer to button and field names, not only shape or position. |
 | 1.4.1 Use of Color | Partially Supports | Trial results show icons (check, X, A) as well as color, and prompt levels show text abbreviations. Chart series are told apart by color, with a text legend. The IEP date badges on Analysis & Reports (5.2.0) state the status in words, for example "Overdue by 5 days" or "In 12 days", as well as by red or amber. |
@@ -88,7 +88,7 @@ The report covers [WCAG 2.1](https://www.w3.org/TR/WCAG21/) Level A and Level AA
 | 2.2.2 Pause, Stop, Hide | Supports | No moving content over 5 seconds. A short celebration animation ends by itself, and the interval timer is user-started and can be stopped. |
 | 2.3.1 Three Flashes or Below Threshold | Supports | No flashing content. |
 | 2.4.1 Bypass Blocks | Supports | A "Skip to main content" link is the first Tab stop. Landmarks are present. |
-| 2.4.2 Page Titled | Supports | Each page has a unique title, for example "Data Entry \| AscendEd". |
+| 2.4.2 Page Titled | Supports | Each page has a unique title, for example "Data Entry \| Tallymetrics". |
 | 2.4.3 Focus Order | Supports | Focus moves in reading order, and dialogs keep focus inside while open. Since 5.3.1, closing a dialog returns focus to the button that opened it, including dialogs whose first field takes focus as they open. On 12 December, Escape did so for Edit Session, View Details and Delete Session (Sessions), Add Student (Dashboard, Data Entry, and Data Entry with no students), Add New Template (Goals) and Back Up Now (Settings, also after Cancel). In Edit Session, Re-enter as and Keep the … data move focus to the button that replaces them, and after Use this tab instead focus goes to the page's main content. The Restore password, Student Access Lock PIN and student group name dialogs use the same shared dialog but were not checked in a browser. |
 | 2.4.4 Link Purpose (In Context) | Supports | Link text names its destination. |
 | 2.5.1 Pointer Gestures | Supports | No path or multipoint gestures are required. Sideways scrolling of student cards also has arrow buttons. |
@@ -141,4 +141,4 @@ Only automated testing and keyboard checks were done. A test with VoiceOver on i
 
 ## Disclaimer
 
-This report is a self-assessment written by the developer of AscendEd, based on the testing described above. It isn't an independent third-party audit. It describes the product as of the report date and version. Conformance may change as the app is updated, and the report will be revised when the planned fixes ship.
+This report is a self-assessment written by the developer of Tallymetrics, based on the testing described above. It isn't an independent third-party audit. It describes the product as of the report date and version. Conformance may change as the app is updated, and the report will be revised when the planned fixes ship.

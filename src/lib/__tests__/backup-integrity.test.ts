@@ -70,13 +70,13 @@ describe('backup checksum', () => {
 describe('backup version and exportedAt', () => {
   it('rejects version 0 and non-integer versions, and version above the supported one', () => {
     expect(() => parseBackup(mutateLegacy(j => { j.version = 0; }))).toThrow(/invalid version/);
-    expect(() => parseBackup(mutateLegacy(j => { j.version = 1.5; }))).toThrow(/not an AscendEd backup/);
+    expect(() => parseBackup(mutateLegacy(j => { j.version = 1.5; }))).toThrow(/not a Tallymetrics backup/);
     expect(() => parseBackup(mutateLegacy(j => { j.version = 2; }))).toThrow(/newer version/);
   });
 
   it('rejects a missing or invalid exportedAt', () => {
     expect(() => parseBackup(mutateLegacy(j => { j.exportedAt = 'not-a-date'; }))).toThrow(/export date/);
-    expect(() => parseBackup(mutateLegacy(j => { delete j.exportedAt; }))).toThrow(/not an AscendEd backup/);
+    expect(() => parseBackup(mutateLegacy(j => { delete j.exportedAt; }))).toThrow(/not a Tallymetrics backup/);
   });
 });
 
@@ -163,7 +163,7 @@ describe('backup shape validation and dropped settings', () => {
   });
 
   it('rejects a record missing a required id', () => {
-    expect(() => parseBackup(mutateLegacy(j => { delete j.data.students[0].id; }))).toThrow(/not an AscendEd backup/);
+    expect(() => parseBackup(mutateLegacy(j => { delete j.data.students[0].id; }))).toThrow(/not a Tallymetrics backup/);
   });
 });
 

@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.3.4",
+    date: "2026-12-14",
+    title: "AscendEd Is Now Tallymetrics",
+    summary: "The app is renamed Tallymetrics. Your data, settings and backups carry over unchanged.",
+    changes: [
+      { category: "improved", summary: "AscendEd Is Now Tallymetrics", detail: "The app's name is now Tallymetrics in the header, browser tab, lock screen, messages, Home Screen and Android app name. Nothing needs redoing: students, sessions, settings and the passcode stay as they are, and backups made before the rename still restore. New backup files are named Tallymetrics-backup." },
+    ],
+  },
+  {
     version: "5.3.3",
     date: "2026-12-13",
     title: "Passcode and PIN Hardening",
