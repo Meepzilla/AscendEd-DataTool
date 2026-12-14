@@ -290,7 +290,7 @@ describe('custom goal type, ABC list and communication function files', () => {
 // ---- Backups ----
 
 const backupJson = (data: Partial<BackupData>, extra: Record<string, unknown> = {}) => JSON.stringify({
-  app: 'Tallymetrics', version: 1, exportedAt: '2026-01-01T00:00:00.000Z',
+  app: 'AscendEd', version: 1, exportedAt: '2026-01-01T00:00:00.000Z',
   data: { students: [], goalTemplates: [], sessions: [], ...data }, ...extra,
 });
 
