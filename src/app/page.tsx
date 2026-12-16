@@ -34,7 +34,7 @@ export default function HomePage() {
   // Render a loading state while authentication is in progress.
   // This provides immediate feedback to the user and prevents flashing of unauthenticated content.
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
+    <div className="flex items-center justify-center min-h-screen bg-background" data-loading-screen>
       <div className="space-y-4 p-8 rounded-lg shadow-xl bg-card w-full max-w-md text-center">
         {/* Application icon, animated to indicate loading */}
         <LogoMark className="h-12 w-12 mx-auto animate-pulse" />

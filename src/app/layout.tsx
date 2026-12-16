@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster"; // Import Toaster component f
 import AppProviders from '@/providers/app-providers'; // Import AppProviders for wrapping the application with context providers
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import { DISPLAY_SCALE_SCRIPT } from '@/lib/display-scale';
+import LoadingFallback from '@/components/LoadingFallback';
 
 // Initialize the Inter font with Latin subset and define a CSS variable for it.
 // This uses Next.js's built-in font optimization.
@@ -55,6 +56,8 @@ export default function RootLayout({
       <body className={`${inter.variable} font-body antialiased`}>
         {/* Applies the Display Size setting (see Settings) before the page first paints. */}
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SCALE_SCRIPT }} />
+        {/* A way out of a loading screen that never finishes, even if the app's code doesn't start. */}
+        <LoadingFallback />
         {/* AppProviders wrap the entire application to provide global contexts (e.g., auth, data). */}
         <AppProviders>
           {children} {/* Renders the current page component or nested layouts */}

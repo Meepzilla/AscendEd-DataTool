@@ -19,7 +19,7 @@ export default function LoginPage() {
   }, [currentUser, loading, router]);
 
   if (loading && !currentUser) { 
-    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+    return <div className="flex items-center justify-center min-h-screen" data-loading-screen>Loading...</div>;
   }
   
   return (

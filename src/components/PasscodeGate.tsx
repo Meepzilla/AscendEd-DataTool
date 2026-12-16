@@ -25,7 +25,7 @@ export const PASSCODE_CHANGE_EVENT = 'ascended-passcode-change';
 type Status = 'checking' | 'locked' | 'open' | 'setup' | 'offer';
 
 const LoadingGate = () => (
-  <div className="flex h-full flex-col bg-background">
+  <div className="flex h-full flex-col bg-background" data-loading-screen>
     <TopEdgeBar />
     <div className="flex flex-1 items-center justify-center text-muted-foreground">Loading…</div>
   </div>
