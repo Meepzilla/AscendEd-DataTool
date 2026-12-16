@@ -18,9 +18,9 @@ import { aimStartDate, itemMasteryThroughPeriod, itemsNeedingPractice, vocabular
 import { AIM_RULE_SESSIONS, aimLine, aimStatus, aimValueAt, masterySessions, type AimLine, type AimStatus } from './aim-line';
 import { masteryReached, masteryRuleText, masteryWindow, trialRulesOf } from './goal-plan';
 import {
-  RANKED_SUPPORT, SUPPORT_CODES, commTrials, modeLabel, outcomeGroup, studentModes, summarizeCommTrials, type CommMode, type SupportCode,
+  RANKED_SUPPORT, SUPPORT_CODES, barrierLabel, commTrials, modeLabel, outcomeGroup, studentModes, summarizeCommTrials, type CommMode, type SupportCode,
 } from './communication-trials';
-import { cleanSupportsPresent } from './comm-views';
+import { barrierSummary, cleanSupportsPresent } from './comm-views';
 
 // A written summary of a student's data for a date range, built from fixed sentence patterns (no AI).
 // Each goal is analysed once (analyzeGoal): average, range, latest value, how often and how many sessions in
@@ -110,6 +110,8 @@ interface GoalAnalysis {
   /** Communication Trials sessions with attempts but nothing scored (only declined, inaccessible or another
    *  mode): no measure, but their attempts are still reported. */
   unscored: Record<string, any>[];
+  /** The sessions of `unscored`. */
+  unscoredSessions: SessionData[];
 }
 
 /**
@@ -194,9 +196,10 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
     ? withData.filter(r => r.value === null && summarizeLatency(r.data).trialCount > 0)
     : [];
   const unmeasured = unmeasuredRows.map(r => r.data);
-  const unscored = captureTypeOf(goal) === 'COMMUNICATION_TRIALS'
-    ? withData.filter(r => r.value === null && commTrials(r.data).length > 0).map(r => r.data)
+  const unscoredRows = captureTypeOf(goal) === 'COMMUNICATION_TRIALS'
+    ? withData.filter(r => r.value === null && commTrials(r.data).length > 0)
     : [];
+  const unscored = unscoredRows.map(r => r.data);
   const lastRow = [...recorded, ...unmeasuredRows].sort((x, y) => compareSessionsOldestFirst(x.session, y.session)).pop();
   const latestUnanswered = !!lastRow && lastRow.value === null;
   const values = recorded.map(r => r.value);
@@ -226,6 +229,7 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
     excludedSampleCount,
     items: captureTypeOf(goal) === 'ITEM_MASTERY' ? itemMasteryThroughPeriod(goal, recorded, history).items : undefined,
     goal, number, recorded, values, target, streak, trend, status, unmeasured, unscored,
+    unscoredSessions: unscoredRows.map(r => r.session),
     unmeasuredDates: unmeasuredRows.map(r => r.session.date),
     latestUnanswered,
     average: avg(values),
@@ -413,6 +417,21 @@ function commTrialsSentences(name: string, goal: Goal, data: Record<string, any>
     lines.push(`No success was independent this period; the least support that led to a success was ${SUPPORT_CODES.find(c => c.code === s.leastSupport)!.label.toLowerCase()}.`);
   }
   return lines;
+}
+
+/** Goal types whose reports show the session's access barriers beside the data. */
+const BARRIER_GOAL_TYPES = new Set(['COMMUNICATION_TRIALS', 'COMMUNICATION_DURATION']);
+
+/**
+ * How often access barriers were noted in the goal's sessions, as context for its figures. Barriers belong to the
+ * session and never enter a score; this only names them.
+ */
+function accessBarrierSentence(goal: Goal, sessions: SessionData[]): string | null {
+  if (!BARRIER_GOAL_TYPES.has(captureTypeOf(goal))) return null;
+  const s = barrierSummary(sessions.map(session => ({ session, data: {} })));
+  if (!s.withBarriers) return null;
+  const list = joinWithAnd(s.byBarrier.map(b => `${barrierLabel(b.id).toLowerCase()} (${plural(b.count, 'session')})`));
+  return `Access barriers were noted in ${s.withBarriers} of ${plural(s.sessions, 'session')}: ${list}. They are reported as context and do not change any score.`;
 }
 
 /** Communication Duration: the supports noted as present, by how many sessions had each. */
@@ -656,6 +675,8 @@ function goalParagraph(name: string, a: GoalAnalysis, options: Required<Narrativ
     // Latency trials with no response at all have no time to average, but they are still data.
     const pending = [...a.unmeasured, ...a.unscored];
     const unanswered = pending.length ? detailSentences(name, a.goal, pending, a.excludedSampleCount, undefined, modes) : [];
+    const barriers = a.unscoredSessions.length ? accessBarrierSentence(a.goal, a.unscoredSessions) : null;
+    if (barriers) unanswered.push(barriers);
     const unit = isSampleGoal(a.goal) ? goalSampleUnit(a.goal) : null;
     const otherUnit = unit === 'morphemes' ? 'words' : 'morphemes';
     const excludedNote = a.excludedSampleCount > 0 && unit
@@ -694,6 +715,8 @@ function goalParagraph(name: string, a: GoalAnalysis, options: Required<Narrativ
     sentences.push(`In ${n === 1 ? '1 more session' : `${n} more sessions`} (${a.unmeasuredDates.map(d => formatDateOnly(d)).join(', ')}), ${name} did not respond in any trial; ${n === 1 ? 'it is' : 'they are'} not included in the average time.`);
   }
   sentences.push(...detailSentences(name, goal, [...a.recorded.map(r => r.data), ...a.unmeasured, ...a.unscored], a.excludedSampleCount, a.items, modes));
+  const barriers = accessBarrierSentence(goal, [...a.recorded.map(r => r.session), ...a.unscoredSessions]);
+  if (barriers) sentences.push(barriers);
   if (BEHAVIOR_GOAL_TYPES.includes(toolTypeOf(type))) {
     const timing = timingSentence(type, a.recorded);
     if (timing) sentences.push(timing);

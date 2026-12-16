@@ -296,6 +296,20 @@ describe('communication trials narrative', () => {
     expect(text).toContain('the least support that led to a success was gesture or point.');
   });
 
+  it('names the access barriers noted, as context, without changing the score', () => {
+    const withB = (date: string, trials: ReturnType<typeof t>[], accessBarriers?: string[]) =>
+      ({ ...s(date, trials), accessBarriers } as ReturnType<typeof s>);
+    const sessions = [
+      withB('2026-11-02T09:00:00Z', [t('correct'), t('incorrect')], ['fatigue', 'motor-access']),
+      withB('2026-11-09T09:00:00Z', [t('correct')], ['fatigue']),
+      withB('2026-11-16T09:00:00Z', [t('correct')]),
+    ];
+    const text = buildNarrative({ student, goals: [ct], sessions });
+    expect(text).toContain('Access barriers were noted in 2 of 3 sessions: fatigue (2 sessions) and motor access (1 session). They are reported as context and do not change any score.');
+    const plain = buildNarrative({ student, goals: [ct], sessions: sessions.map(x => ({ ...x, accessBarriers: undefined })) });
+    expect(text.replace(/ Access barriers were noted[^.]*\. They are reported as context and do not change any score\./, '')).toBe(plain);
+  });
+
   it('carries the sentences into the progress report comment', () => {
     const [row] = buildProgressReport({ student, goals: [ct], sessions: [s('2026-11-02T09:00:00Z', [t('correct'), t('incorrect')])] });
     expect(row.comment).toContain('1 of 2 scored opportunities was successful (50%)');

@@ -7,17 +7,42 @@
 //   `context` in the goal's session data (blank parts read as the goal plan's routine and partner); conditions that
 //   differ from the reference in more than one variable are flagged, since a change can't then be put down to one.
 // - Duration: time engaged, with the supports present (`supportsPresent` in COMMUNICATION_DURATION data).
-// Access barriers are never read here; declined and inaccessible are shown as counts, never as failures.
+// Access barriers (session-level) are shown beside each session as context and summarized, never read by a measure;
+// declined and inaccessible are shown as counts, never as failures.
 
 import type { Goal, SessionData } from './types';
 import { sessionMinutes } from './helpers';
 import {
-  RANKED_SUPPORT, SUPPORT_CODES, commTrials, modeLabel, outcomeLabel, summarizeCommTrials, supportRank,
-  type CommMode, type SupportCode,
+  ACCESS_BARRIERS, RANKED_SUPPORT, SUPPORT_CODES, cleanBarriers, commTrials, modeLabel, outcomeLabel, summarizeCommTrials, supportRank,
+  type AccessBarrier, type CommMode, type SupportCode,
 } from './communication-trials';
 import { criterionMeasure, trialRulesOf } from './goal-plan';
 
-export interface ViewSession { session: Pick<SessionData, 'sessionId' | 'date' | 'time' | 'endTime'>; data: Record<string, any> }
+export interface ViewSession { session: Pick<SessionData, 'sessionId' | 'date' | 'time' | 'endTime'> & Partial<Pick<SessionData, 'accessBarriers'>>; data: Record<string, any> }
+
+// ---- Access barriers ----------------------------------------------------------------------------------------
+
+/** The session's access barriers, cleaned (known ids, list order). Context only: never part of a measure. */
+export const sessionBarriers = (r: ViewSession): AccessBarrier[] => cleanBarriers(r.session.accessBarriers);
+
+export interface BarrierSummary {
+  /** Sessions looked at. */
+  sessions: number;
+  /** Sessions with at least one barrier noted. */
+  withBarriers: number;
+  /** Sessions per barrier, most first (list order on ties); barriers never noted are left out. */
+  byBarrier: { id: AccessBarrier; count: number }[];
+}
+
+/** How often each access barrier was noted over the sessions. */
+export function barrierSummary(recorded: ViewSession[]): BarrierSummary {
+  const lists = recorded.map(sessionBarriers);
+  const byBarrier = ACCESS_BARRIERS
+    .map(b => ({ id: b.id as AccessBarrier, count: lists.filter(l => l.includes(b.id)).length }))
+    .filter(b => b.count > 0)
+    .sort((a, b) => b.count - a.count);
+  return { sessions: recorded.length, withBarriers: lists.filter(l => l.length > 0).length, byBarrier };
+}
 
 export const CONTEXT_FIELDS = [
   { key: 'partner', label: 'Partner' },
@@ -63,6 +88,7 @@ export interface TrialTableSession {
   sessionId: string;
   date: string;
   rows: { n: number; mode: string; support: SupportCode; supportLabel: string; outcome: string; outcomeId: string }[];
+  barriers: AccessBarrier[];
 }
 
 export function trialTable(recorded: ViewSession[], modes: CommMode[]): TrialTableSession[] {
@@ -78,6 +104,7 @@ export function trialTable(recorded: ViewSession[], modes: CommMode[]): TrialTab
         outcome: outcomeLabel(t.outcome),
         outcomeId: t.outcome,
       })),
+      barriers: sessionBarriers(r),
     }))
     .filter(s => s.rows.length > 0);
 }
@@ -95,6 +122,7 @@ export interface FrequencyRow {
   inaccessible: number;
   /** Successes per minute, when the session has a length. */
   perMinute: number | null;
+  barriers: AccessBarrier[];
 }
 
 export function frequencyRows(goal: Pick<Goal, 'plan'>, recorded: ViewSession[]): FrequencyRow[] {
@@ -113,6 +141,7 @@ export function frequencyRows(goal: Pick<Goal, 'plan'>, recorded: ViewSession[])
       declined: s.declined,
       inaccessible: s.inaccessible,
       perMinute: minutes ? Math.round((s.successes / minutes) * 100) / 100 : null,
+      barriers: sessionBarriers(r),
     }];
   });
 }
@@ -127,6 +156,7 @@ export interface FadingPoint {
   code: SupportCode | null;
   /** Successes at each ranked support in the session. */
   successesBySupport: Record<string, number>;
+  barriers: AccessBarrier[];
 }
 
 export function promptFading(goal: Pick<Goal, 'plan'>, recorded: ViewSession[]): FadingPoint[] {
@@ -142,7 +172,7 @@ export function promptFading(goal: Pick<Goal, 'plan'>, recorded: ViewSession[]):
       if (!['correct', 'understood', 'repaired'].includes(t.outcome)) continue;
       if (supportRank(t.support) !== null) bySupport[t.support]++;
     }
-    return [{ sessionId: r.session.sessionId, date: r.session.date, rank: supportRank(s.leastSupport ?? undefined), code: s.leastSupport, successesBySupport: bySupport }];
+    return [{ sessionId: r.session.sessionId, date: r.session.date, rank: supportRank(s.leastSupport ?? undefined), code: s.leastSupport, successesBySupport: bySupport, barriers: sessionBarriers(r) }];
   });
 }
 
@@ -215,9 +245,9 @@ export function cleanSupportsPresent(value: unknown): SupportCode[] {
   return SUPPORT_CODES.map(s => s.code).filter(c => set.has(c));
 }
 
-export interface DurationRow { sessionId: string; date: string; minutes: number; supports: SupportCode[] }
+export interface DurationRow { sessionId: string; date: string; minutes: number; supports: SupportCode[]; barriers: AccessBarrier[] }
 
 /** Each duration session's minutes engaged and the supports present. Needs the goal's own measure for minutes. */
 export function durationRows(recorded: (ViewSession & { value: number })[]): DurationRow[] {
-  return recorded.map(r => ({ sessionId: r.session.sessionId, date: r.session.date, minutes: r.value, supports: cleanSupportsPresent(r.data.supportsPresent) }));
+  return recorded.map(r => ({ sessionId: r.session.sessionId, date: r.session.date, minutes: r.value, supports: cleanSupportsPresent(r.data.supportsPresent), barriers: sessionBarriers(r) }));
 }
