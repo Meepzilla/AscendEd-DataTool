@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Goal, GoalDataUpdater } from '@/lib/types';
-import { criterionMeasure, criterionMeasureInfo, criterionOf, trialRulesOf } from '@/lib/goal-plan';
+import { PARTNER_SUGGESTIONS, ROUTINE_SUGGESTIONS, criterionMeasure, criterionMeasureInfo, criterionOf, trialRulesOf } from '@/lib/goal-plan';
+import { CONTEXT_FIELDS, CONTEXT_TEXT_MAX, effectiveContext, type ContextKey } from '@/lib/comm-views';
 import {
   SUPPORT_CODES, TRIAL_OUTCOMES, addCommTrial, commTrials, commTrialsResultText, modeLabel, outcomeGroup, removeCommTrial,
   type CommMode, type SupportCode, type TrialOutcome,
@@ -134,6 +135,45 @@ export default function CommunicationTrialsInput({ modes, data, update, interact
           </ol>
         </div>
       )}
+
+      <ObservationContextFields data={data} update={update} disabled={disabled} goalId={goalId} goal={goal} />
     </div>
+  );
+}
+
+/**
+ * Where this observation took place (optional): partner, setting and material, for the Generalization view in
+ * Reports. Blank parts read as the goal plan's partner and routine, shown as placeholders, so an observation in
+ * the planned context needs nothing typed.
+ */
+function ObservationContextFields({ data, update, disabled, goalId, goal }: Pick<Props, 'data' | 'update' | 'disabled' | 'goalId' | 'goal'>) {
+  const shown = effectiveContext(goal ?? {}, data);
+  const raw = (data?.context && typeof data.context === 'object' ? data.context : {}) as Record<string, string>;
+  const set = (key: ContextKey, value: string) => update(current => {
+    const next = { ...(current?.context && typeof current.context === 'object' ? current.context : {}), [key]: value.slice(0, CONTEXT_TEXT_MAX) };
+    const { context: _drop, ...rest } = current ?? {};
+    return Object.values(next).some(v => typeof v === 'string' && v.trim()) ? { ...rest, context: next } : rest;
+  });
+  const placeholders: Record<ContextKey, string> = { partner: goal?.plan?.partner || 'e.g. Peer', setting: goal?.plan?.routine || 'e.g. Centers', material: 'e.g. Snack items' };
+  const summary = [shown.setting, shown.partner && `with ${shown.partner}`, shown.material].filter(Boolean).join(' · ');
+  return (
+    <details className="rounded-md border px-2 py-1">
+      <summary className="min-h-9 cursor-pointer py-1.5 text-xs text-muted-foreground">
+        Context{summary ? `: ${summary}` : ' (optional, for generalization)'}
+      </summary>
+      <datalist id={`${goalId}-ctx-partner`}>{PARTNER_SUGGESTIONS.map(s => <option key={s} value={s} />)}</datalist>
+      <datalist id={`${goalId}-ctx-setting`}>{ROUTINE_SUGGESTIONS.map(s => <option key={s} value={s} />)}</datalist>
+      <div className="grid grid-cols-1 gap-1.5 pb-1.5 sm:grid-cols-3">
+        {CONTEXT_FIELDS.map(f => (
+          <label key={f.key} className="space-y-0.5 text-xs">
+            <span className="font-medium">{f.label}</span>
+            <input className="flex h-10 w-full rounded-md border border-input bg-background px-2 text-sm" disabled={disabled}
+              value={raw[f.key] ?? ''} placeholder={placeholders[f.key]} maxLength={CONTEXT_TEXT_MAX}
+              list={f.key === 'material' ? undefined : `${goalId}-ctx-${f.key}`}
+              onChange={e => set(f.key, e.target.value)} />
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }

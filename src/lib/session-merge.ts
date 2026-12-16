@@ -1,4 +1,5 @@
 import { cleanBarriers } from './communication-trials';
+import { cleanSupportsPresent } from './comm-views';
 import { compareSessionsOldestFirst, parseDateOnly } from './helpers';
 import { sessionMinutes, sessionServiceMinutes } from './student-overview';
 import { SERVICE_TYPES, type Goal, type ServiceType, type SessionData, type SessionGoalData } from './types';
@@ -213,6 +214,9 @@ export function mergeGoalData(parts: Record<string, any>[]): Record<string, any>
         const grids = JSON.stringify(value) === JSON.stringify(current) ? current : [...current, ...value];
         const scored = grids.filter(t => t !== 'untouched');
         result.trials = scored.length ? scored : [...value];
+      } else if (key === 'supportsPresent' && Array.isArray(current) && Array.isArray(value)) {
+        // Communication duration: the supports present in either part, once each.
+        result.supportsPresent = cleanSupportsPresent([...current, ...value]);
       } else if (key === 'intervals' && Array.isArray(current) && Array.isArray(value)) {
         const sameObservation =
           JSON.stringify(value) === JSON.stringify(current) &&

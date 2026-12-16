@@ -20,6 +20,7 @@ import BehaviorTimeCharts from './BehaviorTimeCharts';
 import { ItemMasteryCharts, LanguageSampleCharts } from './LanguageItemCharts';
 import { VocabularyGrowthCharts } from './VocabularyGrowthCharts';
 import { CommFunctionsBySession } from './CommFunctionsBySession';
+import { CommTrialsViews, DurationSupports } from './CommTrialsViews';
 import StatTile from './StatTile';
 import { goalStatExplanations } from '@/lib/report-formulas';
 import type { TaskStepScore } from '@/lib/task-analysis';
@@ -184,6 +185,12 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[]; history?: Ses
       <HBars key="functions" title="Uses by function" series={series} rows={rows} unit={['use', 'uses']} />,
       <CommFunctionsBySession key="by-session" recorded={recorded} />,
     );
+  }
+  if (type === 'COMMUNICATION_TRIALS') {
+    panels.push(<CommTrialsViews key="comm-trials" goal={goal} recorded={recorded} />);
+  }
+  if (type === 'COMMUNICATION_DURATION') {
+    panels.push(<DurationSupports key="duration-supports" recorded={recorded} />);
   }
   if (type === 'TASK_ANALYSIS') {
     const byStep = new Map<string, { independent: number; prompted: number; notDone: number }>();
