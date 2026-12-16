@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.6.0",
+    date: "2026-12-16",
+    title: "Access Barriers in CSV Export",
+    summary: "Session CSV exports include each session's access barriers, and importing the file brings them back.",
+    changes: [
+      { category: "added", summary: "Access Barriers Column", detail: "The session CSV export has an Access Barriers column listing the barriers noted for each session (for example, \"Motor access; Fatigue\"), repeated on each of the session's goal rows like the other session columns. The de-identified export includes it too, since the barriers come from a fixed list and are never free text. Importing an exported file restores each session's barriers." },
+    ],
+  },
+  {
     version: "5.5.0",
     date: "2026-12-16",
     title: "Communication Reporting and Access Barriers",
