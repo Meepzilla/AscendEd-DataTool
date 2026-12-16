@@ -9,6 +9,19 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.8.0",
+    date: "2026-12-16",
+    title: "Four More Ways to Measure Custom Goal Types",
+    summary: "The custom goal type builder can now measure with interval recording, a goal attainment scale, item mastery or opportunities, each working like the built-in type it is named after.",
+    changes: [
+      { category: "added", summary: "Interval Recording", detail: "Mark each timed interval + or − for whether the behavior was seen, as on a Behavior Interval goal, measured as the percentage of intervals. The type sets what is observed and the method, interval length and number of intervals each session starts with; a session can still change them in Data Entry." },
+      { category: "added", summary: "Goal Attainment Scale", detail: "Pick a level from -2 to +2 each session, with 0 the expected outcome, as on a Goal Attainment Scale goal. The type can describe what each level looks like; a level left blank uses the general wording, and a goal's own descriptions still take its place. Targets and baselines can be below 0. Reports can show how many sessions were at each level." },
+      { category: "added", summary: "Item Mastery", detail: "Mark each item on the type's list correct or incorrect, as on an Item Mastery goal, measured as the percentage of items tried that were correct. Items not tried are left out. Reports and progress reports show which items are mastered (correct 3 sessions in a row) and which need practice." },
+      { category: "added", summary: "Opportunities", detail: "Score each opportunity on a grid and tally the prompt it needed, as on a Communication Opportunities goal, measured as the percentage of opportunities. The type names what an opportunity is and how many each session starts with." },
+      { category: "fixed", summary: "One Notes Box on Custom Response Time Goals", detail: "A custom goal type measured by response time showed two Notes boxes on its Data Entry card. It now shows one." },
+    ],
+  },
+  {
     version: "5.7.1",
     date: "2026-12-16",
     title: "A Way Out of a Stuck Loading Screen",

@@ -22,6 +22,15 @@ export const GAS_LEVELS: GasLevelInfo[] = [
   { level: 2, label: 'Much more', description: 'Much more than expected' },
 ];
 
+/**
+ * Whether a goal is measured in attainment levels (-2 to +2): a Goal Attainment Scale goal, or a goal of a custom
+ * attainment-scale type.
+ */
+export function isGasGoal(goal: { type: string; dataCaptureType?: string; customType?: { kind: string } }): boolean {
+  const capture = goal.dataCaptureType || goal.type;
+  return capture === 'GOAL_ATTAINMENT_SCALE' || (capture === 'CUSTOM' && goal.customType?.kind === 'gas');
+}
+
 /** Whether `value` is one of the five levels: a whole number from -2 to +2. */
 export function isGasLevel(value: unknown): value is GasLevel {
   return typeof value === 'number' && Number.isInteger(value) && value >= -2 && value <= 2;

@@ -1,4 +1,4 @@
-import type { Goal } from './types';
+import { CUSTOM_PERCENT_KINDS, type Goal } from './types';
 
 // Blanks in goal text (goal bank wording such as "using ______ (AAC device) ... in ___ out of ___ opportunities
 // as measured by ______"). A run of three or more underscores is a blank. Blanks are filled where the goal is
@@ -122,7 +122,7 @@ function percentTarget(goal: BlankGoal): boolean {
   const type = goal.dataCaptureType || goal.type || '';
   if (type === 'CUSTOM') {
     const kind = goal.customType?.kind;
-    return kind === 'accuracy' || kind === 'checklist' || kind === 'yesno' || kind === 'prompting' || kind === 'trials';
+    return !!kind && CUSTOM_PERCENT_KINDS.includes(kind);
   }
   if (type === 'BEHAVIOR_ABC') return goal.targetDirection === 'increase';
   return !NOT_PERCENT.has(type);

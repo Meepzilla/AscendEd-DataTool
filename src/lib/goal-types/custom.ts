@@ -1,5 +1,7 @@
-import type { CustomChartId, CustomGoalType, CustomMeasureKind, TargetDirection } from '../types';
-import { BEHAVIOR_FIELDS, finalizeBehaviorData, summarizeDuration, summarizeLatency } from '../goal-constants/behavior';
+import { CUSTOM_PERCENT_KINDS, type CustomChartId, type CustomGoalType, type CustomMeasureKind, type TargetDirection } from '../types';
+import { BEHAVIOR_FIELDS, DEFAULT_INTERVAL_SETUP, MAX_INTERVALS, finalizeBehaviorData, summarizeDuration, summarizeIntervals, summarizeLatency, type IntervalSetup } from '../goal-constants/behavior';
+import { gasLevelLabel, gasLevelText, isGasLevel } from '../gas';
+import { itemMasterySummary, listItems } from '../item-mastery';
 import { formatSampleLength, languageSampleSummary, sessionSampleUnit } from '../language-sample';
 import type { TrialStatus } from '../types';
 import { PROMPT_TYPES } from '../promptConstants';
@@ -75,10 +77,66 @@ export const CUSTOM_MEASURE_KIND_INFO: Record<CustomMeasureKind, { label: string
     description: 'Tap the length of each utterance in words or morphemes (like Language Sample). Measured as the mean length of utterance (MLU).',
     defaultTarget: 3,
   },
+  interval: {
+    label: 'Interval recording',
+    shortLabel: 'Interval recording',
+    description: 'Mark each timed interval + or − for whether it was seen (like Behavior Interval). Measured as % of intervals.',
+    defaultTarget: 80,
+  },
+  gas: {
+    label: 'Goal attainment scale',
+    shortLabel: 'Attainment scale',
+    description: 'Pick a level from -2 to +2, each with your own description (like Goal Attainment Scale). 0 is the expected outcome.',
+    defaultTarget: 0,
+  },
+  items: {
+    label: 'Item mastery',
+    shortLabel: 'Item mastery',
+    description: 'Mark each item on your list correct or incorrect (like Item Mastery). Measured as % of items tried that were correct.',
+    defaultTarget: 80,
+  },
+  opportunities: {
+    label: 'Opportunities',
+    shortLabel: 'Opportunities',
+    description: 'Score each opportunity on a grid, with the prompt it needed (like Communication Opportunities). Measured as % of opportunities.',
+    defaultTarget: 80,
+  },
 };
 
+/** Whether a custom type's measure is a percentage. */
+export const isPercentKind = (kind: CustomMeasureKind) => CUSTOM_PERCENT_KINDS.includes(kind);
+
 /** The trial grid's size for a custom trial-grid type (5 when not set). */
-export const customTrialCount = (ct: CustomGoalType) => Math.min(100, Math.max(1, Math.floor(ct.trials?.count ?? 5)));
+export const customTrialCount = (ct: CustomGoalType) =>
+  Math.min(100, Math.max(1, Math.floor((ct.kind === 'opportunities' ? ct.opportunities?.count : ct.trials?.count) ?? 5)));
+
+/** The interval setup a custom interval type starts each session with. */
+export function customIntervalSetup(ct: CustomGoalType): IntervalSetup {
+  const iv = ct.interval;
+  const positive = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
+  return {
+    method: iv?.method ?? DEFAULT_INTERVAL_SETUP.method,
+    intervalSeconds: positive(iv?.intervalSeconds) ?? DEFAULT_INTERVAL_SETUP.intervalSeconds,
+    intervalCount: Math.min(MAX_INTERVALS, Math.round(positive(iv?.intervalCount) ?? DEFAULT_INTERVAL_SETUP.intervalCount)),
+  };
+}
+
+/** A custom item-mastery type's items, trimmed, without blanks or repeats. */
+export const customItems = (ct: CustomGoalType): string[] => listItems({ type: 'CUSTOM', customType: ct });
+
+/** A custom attainment-scale type's level descriptions, in the shape GAS goals keep them (index level + 2). */
+export const customGasGoal = (ct: CustomGoalType) => ({ gasLevelDescriptions: ct.gas?.levelDescriptions ?? [] });
+
+/**
+ * A goal of a custom attainment-scale type with the level descriptions it reads: the goal's own where it has one,
+ * else its type's, else (left blank) the general wording. Any other goal is returned as it is.
+ */
+export function withCustomGasDescriptions<T extends { type: string; customType?: CustomGoalType; gasLevelDescriptions?: string[] }>(goal: T): T {
+  if (goal.type !== 'CUSTOM' || goal.customType?.kind !== 'gas') return goal;
+  const fromType = customGasGoal(goal.customType).gasLevelDescriptions;
+  const gasLevelDescriptions = Array.from({ length: 5 }, (_, i) => goal.gasLevelDescriptions?.[i]?.trim() || fromType[i]?.trim() || '');
+  return { ...goal, gasLevelDescriptions };
+}
 
 function trialTally(data: Record<string, any>) {
   const trials: TrialStatus[] = Array.isArray(data.trials) ? data.trials : [];
@@ -127,6 +185,10 @@ export function defaultCustomGoalType(id = ''): CustomGoalType {
     trials: { count: 10 },
     latency: { label: 'Response' },
     utterances: { unit: 'words' },
+    interval: { label: 'On task', ...DEFAULT_INTERVAL_SETUP },
+    gas: { levelDescriptions: ['', '', '', '', ''] },
+    itemList: { items: ['Item 1', 'Item 2', 'Item 3'] },
+    opportunities: { label: 'Opportunities', count: 10 },
     defaultTarget: 80,
     direction: 'increase',
     extras: { promptLevel: false, notes: true },
@@ -157,6 +219,19 @@ export function customTypeSummary(ct: CustomGoalType): string {
       return `${ct.latency?.label || 'Response'} time (s)`;
     case 'utterances':
       return `MLU (${ct.utterances?.unit === 'morphemes' ? 'morphemes' : 'words'})`;
+    case 'interval': {
+      const setup = customIntervalSetup(ct);
+      const length = setup.intervalSeconds < 60 ? `${setup.intervalSeconds} s` : `${setup.intervalSeconds / 60} min`;
+      return `${setup.intervalCount} × ${length} intervals`;
+    }
+    case 'gas':
+      return '-2 to +2 scale';
+    case 'items': {
+      const n = customItems(ct).length;
+      return `${n} ${n === 1 ? 'item' : 'items'}`;
+    }
+    case 'opportunities':
+      return `${customTrialCount(ct)} ${(ct.opportunities?.label || 'opportunities').toLowerCase()}`;
   }
 }
 
@@ -167,8 +242,10 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
     : {};
 
   const sampleGoal = { sampleUnit: ct.utterances?.unit === 'morphemes' ? 'morphemes' as const : 'words' as const };
+  const intervalFallback = customIntervalSetup(ct);
+  const gasGoal = customGasGoal(ct);
   const responses = (data: Record<string, any> = {}) => {
-    if (ct.kind === 'trials') return trialTally(data);
+    if (ct.kind === 'trials' || ct.kind === 'opportunities') return trialTally(data);
     if (ct.kind !== 'accuracy') return null;
     return {
       correct: nonNeg(data.correct),
@@ -182,8 +259,8 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
     label: ct.name || 'Custom Goal',
     description: ct.description,
     defaultDirection: ct.direction || 'increase',
-    usesPromptCounters: !!ct.extras?.promptLevel || ct.kind === 'prompting',
-    isPercent: () => ['accuracy', 'checklist', 'yesno', 'prompting', 'trials'].includes(ct.kind),
+    usesPromptCounters: !!ct.extras?.promptLevel || ct.kind === 'prompting' || ct.kind === 'opportunities',
+    isPercent: () => isPercentKind(ct.kind),
 
     initialData: () => {
       const notes = ct.extras?.notes !== false ? { notes: '' } : {};
@@ -244,6 +321,16 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
           return { ...JSON.parse(JSON.stringify(BEHAVIOR_FIELDS.BEHAVIOR_LATENCY)), ...notes, ...promptFields };
         case 'utterances':
           return { utterances: [], unit: sampleGoal.sampleUnit, ...notes, ...promptFields };
+        case 'interval':
+          return { ...JSON.parse(JSON.stringify(BEHAVIOR_FIELDS.BEHAVIOR_INTERVAL)), ...intervalFallback, ...notes, ...promptFields };
+        case 'gas':
+          return { gasLevel: undefined, ...notes, ...promptFields };
+        case 'items':
+          return { items: customItems(ct).map(label => ({ label, result: '' })), ...notes, ...promptFields };
+        case 'opportunities': {
+          const n = customTrialCount(ct);
+          return { numberOfTrials: n, trials: Array(n).fill('untouched'), ...notes, ...Object.fromEntries(PROMPT_TYPES.map(p => [p, 0])) };
+        }
       }
     },
 
@@ -253,6 +340,10 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
       }
       if (ct.kind === 'latency') {
         return finalizeBehaviorData('BEHAVIOR_LATENCY', data, now);
+      }
+      if (ct.kind === 'interval') {
+        // The type's setup fills in what the session didn't choose, so the saved session records the setup it used.
+        return finalizeBehaviorData('BEHAVIOR_INTERVAL', { ...intervalFallback, ...data }, now);
       }
       return data;
     },
@@ -319,6 +410,21 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
           const s = languageSampleSummary(data);
           return s.mlu === null ? 'N/A (no utterances yet)' : `MLU ${formatSampleLength(s.mlu, sessionSampleUnit(data, sampleGoal))} (${s.utterances} utterances)`;
         }
+        case 'interval': {
+          const s = summarizeIntervals(data, Date.now(), intervalFallback);
+          return s.percent === null ? 'N/A (no intervals scored)' : `${s.percent.toFixed(1)}% of intervals (${s.occurred}/${s.scored})`;
+        }
+        case 'gas':
+          return isGasLevel(data.gasLevel) ? gasLevelText(gasGoal, data.gasLevel) : 'N/A (no level selected)';
+        case 'items': {
+          const s = itemMasterySummary(data);
+          return s.percent === null ? 'N/A (no items tried)' : `${s.percent.toFixed(1)}% (${s.correct}/${s.tried} items)`;
+        }
+        case 'opportunities': {
+          const r = trialTally(data);
+          const total = r.correct + r.incorrect + r.approximate;
+          return total === 0 ? 'N/A (0%)' : `${((r.correct / total) * 100).toFixed(1)}% of opportunities (${r.correct}/${total})`;
+        }
       }
     },
 
@@ -351,6 +457,14 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
           return { label: 'Average response time (seconds)', unit: ' s' };
         case 'utterances':
           return { label: `MLU (${sampleGoal.sampleUnit})`, unit: '' };
+        case 'interval':
+          return { label: '% of intervals', unit: '%', max: 100 };
+        case 'gas':
+          return { label: 'Attainment level', unit: '', min: -2, max: 2 };
+        case 'items':
+          return { label: '% of items correct', unit: '%', max: 100 };
+        case 'opportunities':
+          return { label: '% of opportunities', unit: '%', max: 100 };
       }
     },
 
@@ -416,6 +530,17 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
           return summarizeLatency(clearRunningTimers(data)).averageSeconds;
         case 'utterances':
           return languageSampleSummary(data).mlu;
+        case 'interval':
+          return summarizeIntervals(data, Date.now(), intervalFallback).percent;
+        case 'gas':
+          return isGasLevel(data.gasLevel) ? data.gasLevel : null;
+        case 'items':
+          return itemMasterySummary(data).percent;
+        case 'opportunities': {
+          const r = trialTally(data);
+          const total = r.correct + r.incorrect + r.approximate;
+          return total > 0 ? (r.correct / total) * 100 : null;
+        }
       }
     },
 
@@ -452,6 +577,14 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
           return `The average seconds from the cue to the ${(ct.latency?.label || 'response').toLowerCase()}, over the trials with a response.`;
         case 'utterances':
           return `Mean length of utterance: the ${sampleGoal.sampleUnit} in all the utterances recorded in the session ÷ the number of utterances.`;
+        case 'interval':
+          return `Intervals marked + (${(ct.interval?.label || 'behavior').toLowerCase()} seen) ÷ intervals scored × 100.`;
+        case 'gas':
+          return 'The attainment level recorded in the session, -2 to +2; 0 is the expected outcome.';
+        case 'items':
+          return 'Items marked correct ÷ items tried in the session × 100. Items not tried are left out.';
+        case 'opportunities':
+          return `Correct ${(ct.opportunities?.label || 'opportunities').toLowerCase()} ÷ ${(ct.opportunities?.label || 'opportunities').toLowerCase()} scored (correct, approximate or incorrect) × 100. Approximate counts as not correct.`;
       }
     },
 
@@ -479,6 +612,14 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
           return 'the average time to respond';
         case 'utterances':
           return 'the mean length of utterance';
+        case 'interval':
+          return `the percentage of intervals with ${(ct.interval?.label || 'the behavior').toLowerCase()}`;
+        case 'gas':
+          return 'the attainment level';
+        case 'items':
+          return 'the percentage of items correct';
+        case 'opportunities':
+          return 'the percentage of opportunities';
       }
     },
 
@@ -490,7 +631,12 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
         case 'yesno':
         case 'prompting':
         case 'trials':
+        case 'interval':
+        case 'items':
+        case 'opportunities':
           return `${v}%`;
+        case 'gas':
+          return Number.isInteger(v) ? gasLevelText(gasGoal, v) : gasLevelLabel(v);
         case 'latency':
           return `${v} ${v === 1 ? 'second' : 'seconds'}`;
         case 'utterances':
@@ -513,7 +659,13 @@ export function makeCustomDef(ct: CustomGoalType): GoalTypeDefinition {
         case 'yesno':
         case 'prompting':
         case 'trials':
+        case 'items':
+        case 'opportunities':
           return dir === 'decrease' ? `≤ ${target}%` : `${target}%`;
+        case 'interval':
+          return `${sign} ${target}% of intervals`;
+        case 'gas':
+          return target === 0 ? 'level 0 (expected outcome)' : `level ${target > 0 ? `+${target}` : target}`;
         case 'latency':
           return `${sign} ${target} s average`;
         case 'utterances':
@@ -540,17 +692,21 @@ const CHART_OPTIONS: Record<CustomChartId, Omit<CustomChartOption, 'id'>> = {
   'step-completion': { label: 'Steps completed', description: 'How many sessions each checklist step was completed in.' },
   'rating-levels': { label: 'Sessions at each level', description: 'How many sessions were rated at each level of the scale.' },
   'yesno-sessions': { label: 'Yes and no sessions', description: 'How many sessions were answered yes and how many no.' },
+  'attainment-levels': { label: 'Sessions at each attainment level', description: 'How many sessions were recorded at each level, -2 to +2.' },
+  'items-mastered': { label: 'Items mastered', description: 'Items mastered over time and each item\'s recent results (mastered: correct 3 sessions in a row).' },
 };
 
 /** The extra charts that fit a custom type's measure (and its prompt-level option). */
 export function customChartOptions(ct: CustomGoalType): CustomChartOption[] {
   const ids: CustomChartId[] = [];
-  if (ct.kind === 'accuracy' || ct.kind === 'trials') ids.push('responses');
+  if (ct.kind === 'accuracy' || ct.kind === 'trials' || ct.kind === 'opportunities') ids.push('responses');
+  if (ct.kind === 'gas') ids.push('attainment-levels');
+  if (ct.kind === 'items') ids.push('items-mastered');
   if (ct.kind === 'utterances') ids.push('utterance-lengths', 'utterance-sample');
   if (ct.kind === 'checklist') ids.push('step-completion');
   if (ct.kind === 'rating') ids.push('rating-levels');
   if (ct.kind === 'yesno') ids.push('yesno-sessions');
-  if (ct.kind === 'prompting' || ct.extras?.promptLevel) ids.push('prompts');
+  if (ct.kind === 'prompting' || ct.kind === 'opportunities' || ct.extras?.promptLevel) ids.push('prompts');
   return ids.map(id => ({ id, ...CHART_OPTIONS[id] }));
 }
 

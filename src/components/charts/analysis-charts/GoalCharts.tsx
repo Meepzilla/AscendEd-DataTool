@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, type ChartConfig } from '@/components/ui/chart';
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, ReferenceLine, BarChart, Bar, ComposedChart, Cell } from 'recharts';
-import { customChartShown, customChartStyle } from '@/lib/goal-types/custom';
+import { customChartShown, customChartStyle, withCustomGasDescriptions } from '@/lib/goal-types/custom';
 import {
   BEHAVIOR_GOAL_TYPES, commFunctionsFor, captureTypeOf, countsCommEmerging, measuresCommUses, toolTypeOf, goalDirection, summarizeAbc, scoreStory, averageStoryPart, STORY_PARTS, STORY_LINKING_WORDS, linkingWordField,
   type AbcIncident,
@@ -27,7 +27,7 @@ import type { TaskStepScore } from '@/lib/task-analysis';
 import { AIM_STATUS_LABELS, aimLine, aimStatus, masterySessions } from '@/lib/aim-line';
 import { masteryReached, masteryRuleText } from '@/lib/goal-plan';
 import ExpandableGoalName from './ExpandableGoalName';
-import { gasLevelDescription, gasLevelLabel, gasLevelText } from '@/lib/gas';
+import { gasLevelDescription, gasLevelLabel, gasLevelText, isGasGoal } from '@/lib/gas';
 import ViewModeToggle from './ViewModeToggle';
 import { Button } from '@/components/ui/button';
 import { goalHasNotes } from '@/lib/report-notes';
@@ -213,7 +213,7 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[]; history?: Ses
   if (type === 'LANGUAGE_SAMPLE') {
     panels.push(<LanguageSampleCharts key="language-sample" goal={goal} recorded={recorded} />);
   }
-  if (type === 'ITEM_MASTERY') {
+  if (type === 'ITEM_MASTERY' || (type === 'CUSTOM' && goal.customType?.kind === 'items' && customChartShown(goal.customType, 'items-mastered'))) {
     panels.push(<ItemMasteryCharts key="item-mastery" goal={goal} recorded={recorded} studentHistory={history} />);
   }
   if (type === 'VOCABULARY_GROWTH') {
@@ -259,7 +259,7 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[]; history?: Ses
           .map(k => [k.charAt(0).toUpperCase() + k.slice(1), sum(d => Number(d[k]) || 0)]))} />,
     );
   }
-  if (type === 'GOAL_ATTAINMENT_SCALE') {
+  if (type === 'GOAL_ATTAINMENT_SCALE' || (ct?.kind === 'gas' && customChartShown(ct, 'attainment-levels'))) {
     panels.push(
       <HBars key="gas-levels" title="Sessions at each attainment level" series={COUNT_SERIES} labelWidth={36}
         rows={[...GAS_LEVELS].reverse().map(level => ({
@@ -359,7 +359,9 @@ const GoalChartCard: React.FC<{
   const metCount = target === undefined
     ? null
     : allSessions.filter(r => !Number.isNaN(r.value) && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))).length;
-  const isGas = type === 'GOAL_ATTAINMENT_SCALE';
+  const isGas = isGasGoal(goal);
+  // The level descriptions a custom attainment-scale goal reads (its own, else its type's); a built-in goal's own.
+  const gasGoal = withCustomGasDescriptions(goal);
   const yMax = info.max ?? Math.ceil(Math.max(...values, ...points.map(p => p.value), target ?? 0, aim?.start.value ?? 0, aim?.end.value ?? 0, 1) * 1.1);
   const notes = allSessions.map(r => ({ date: r.session.date, text: goalNotes(r.data) })).filter(n => n.text).slice(-3).reverse();
   const storyWords = type === 'STORY_ELEMENTS' ? recorded.reduce((total, r) => total + scoreStory(r.data).linkingWords, 0) : null;
@@ -399,7 +401,7 @@ const GoalChartCard: React.FC<{
     masteryReached(goal, mastery, allSessions.map(r => !Number.isNaN(r.value) && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))));
 
   const formatCellValue = (val: number) => {
-    if (isGas) return Number.isInteger(val) ? gasLevelText(goal, val) : gasLevelLabel(val);
+    if (isGas) return Number.isInteger(val) ? gasLevelText(gasGoal, val) : gasLevelLabel(val);
     return `${val}${info.unit}`;
   };
 
@@ -554,7 +556,7 @@ const GoalChartCard: React.FC<{
                                 {row.fullLabel}
                                 {grouping !== 'session' ? ` (${row.sessionCount} ${row.sessionCount === 1 ? 'session' : 'sessions'})` : ''}
                               </p>
-                              <p>{Number.isInteger(row.value) ? gasLevelText(goal, row.value) : `Average level: ${gasLevelLabel(row.value)}`}</p>
+                              <p>{Number.isInteger(row.value) ? gasLevelText(gasGoal, row.value) : `Average level: ${gasLevelLabel(row.value)}`}</p>
                             </div>
                           );
                         }}
@@ -608,7 +610,7 @@ const GoalChartCard: React.FC<{
                 {[...GAS_LEVELS].reverse().map(level => (
                   <React.Fragment key={level}>
                     <dt className="font-semibold tabular-nums text-right">{gasTick(level)}</dt>
-                    <dd className="text-muted-foreground">{gasLevelDescription(goal, level)}</dd>
+                    <dd className="text-muted-foreground">{gasLevelDescription(gasGoal, level)}</dd>
                   </React.Fragment>
                 ))}
               </dl>

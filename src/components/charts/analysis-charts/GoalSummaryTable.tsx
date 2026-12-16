@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { StatusPill } from '@/components/reports/ProgressReportDocument';
 import { goalCardId } from '@/lib/report-filters';
+import { isGasGoal } from '@/lib/gas';
 import ViewModeToggle from './ViewModeToggle';
 
 // Reports → "At a glance": one row per goal in view, with the same progress status, latest value, average and
@@ -38,7 +39,7 @@ interface Props {
  */
 export function goalVisualScale(g: GoalProgress) {
   const info = goalMeasureInfo(g.goal);
-  const isGas = captureTypeOf(g.goal) === 'GOAL_ATTAINMENT_SCALE';
+  const isGas = isGasGoal(g.goal);
   const min = isGas ? -2 : (info.min ?? 0);
   const values = g.points.map(p => p.value);
   const runningTotal = captureTypeOf(g.goal) === 'VOCABULARY_GROWTH';

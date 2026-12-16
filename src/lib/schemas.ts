@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, GOAL_TYPE_VALUES, type CustomGoalType } from './types';
+import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, CUSTOM_PERCENT_KINDS, GOAL_TYPE_VALUES, type CustomGoalType } from './types';
 import { goalMeasureInfo } from './goal-measures';
 import type { MeasuredGoal } from './goal-types';
 import { HEX_COLOR, isReservedKey } from './helpers';
 import { cleanPlan } from './goal-plan';
+import { isGasGoal } from './gas';
 
 /** A record id: not empty, and not a name every object already has (see isReservedKey). */
 export const SafeIdSchema = z.string().min(1).refine(id => !isReservedKey(id), 'That id is a reserved name.');
@@ -68,11 +69,28 @@ export const CustomGoalTypeSchema = z.object({
   utterances: z.object({
     unit: z.enum(['words', 'morphemes']),
   }).optional(),
+  interval: z.object({
+    label: z.string().trim().min(1, 'Say what is observed.').max(40),
+    method: z.enum(['partial', 'whole', 'momentary']),
+    intervalSeconds: z.number().int().min(1).max(3600),
+    intervalCount: z.number().int('Use a whole number.').min(1, 'At least 1 interval.').max(120, 'At most 120 intervals.'),
+  }).optional(),
+  gas: z.object({
+    levelDescriptions: z.array(z.string().max(200, 'Keep each level description to 200 characters.')).max(5),
+  }).optional(),
+  itemList: z.object({
+    items: z.array(z.string().trim().min(1, 'Item text is required.').max(80, 'Keep each item to 80 characters.')).min(1, 'Add at least 1 item.').max(100, 'At most 100 items.'),
+  }).optional(),
+  opportunities: z.object({
+    label: z.string().trim().min(1, 'Say what each opportunity is.').max(40),
+    count: z.number().int('Use a whole number.').min(1, 'At least 1 opportunity.').max(100, 'At most 100 opportunities.'),
+  }).optional(),
   charts: z.object({
     style: z.enum(['line', 'bar']),
     show: z.array(z.enum(CUSTOM_CHART_IDS)).max(CUSTOM_CHART_IDS.length),
   }).optional(),
-  defaultTarget: z.preprocess(emptyToUndefinedNumber, z.number().min(0).max(1000).optional()),
+  // At least -2 for an attainment-scale level; other kinds are held to 0 or more below.
+  defaultTarget: z.preprocess(emptyToUndefinedNumber, z.number().min(-2).max(1000).optional()),
   direction: z.enum(['increase', 'decrease']),
   extras: z.object({ promptLevel: z.boolean(), notes: z.boolean() }),
   isArchived: z.boolean().optional(),
@@ -90,7 +108,17 @@ export const CustomGoalTypeSchema = z.object({
   if (ct.kind === 'checklist' && (!ct.checklist || ct.checklist.steps.length === 0)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['checklist'], message: 'Add at least 1 step.' });
   }
-  if ((ct.kind === 'accuracy' || ct.kind === 'checklist' || ct.kind === 'yesno' || ct.kind === 'prompting' || ct.kind === 'trials') && ct.defaultTarget !== undefined && ct.defaultTarget > 100) {
+  if (ct.kind === 'items' && (!ct.itemList || ct.itemList.items.length === 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['itemList'], message: 'Add at least 1 item.' });
+  }
+  if (ct.kind === 'gas') {
+    if (ct.defaultTarget !== undefined && (!Number.isInteger(ct.defaultTarget) || ct.defaultTarget > 2)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['defaultTarget'], message: 'Target must be a level from -2 to +2.' });
+    }
+  } else if (ct.defaultTarget !== undefined && ct.defaultTarget < 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['defaultTarget'], message: 'Target cannot be negative.' });
+  }
+  if (CUSTOM_PERCENT_KINDS.includes(ct.kind) && ct.defaultTarget !== undefined && ct.defaultTarget > 100) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['defaultTarget'], message: 'Percentage target cannot exceed 100.' });
   }
 });
@@ -135,7 +163,7 @@ export const GoalTemplateSchema = z.object({
   isArchived: z.boolean().optional(),
 }).superRefine((template, ctx) => {
   const effectiveType = template.dataCaptureType || template.type;
-  if (effectiveType === 'GOAL_ATTAINMENT_SCALE') {
+  if (isGasGoal({ type: effectiveType, customType: template.customType })) {
     if (template.sessionTargetValue !== undefined && (template.sessionTargetValue < -2 || template.sessionTargetValue > 2)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['sessionTargetValue'], message: 'A GAS target is a level from -2 to +2 (0 is the expected outcome).' });
     }
@@ -205,7 +233,7 @@ export const AssignedGoalEditSchema = z.object({
     }
     return;
   }
-  if (goal.dataCaptureType === 'GOAL_ATTAINMENT_SCALE') {
+  if (isGasGoal({ type: goal.dataCaptureType, customType: goal.customType })) {
     if (goal.sessionTargetValue !== undefined && (goal.sessionTargetValue < -2 || goal.sessionTargetValue > 2)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['sessionTargetValue'], message: 'A GAS target is a level from -2 to +2 (0 is the expected outcome).' });
     }

@@ -19,7 +19,7 @@ export function gasLevelDescriptions(goal: GoalInputContext['goal']): string[] {
 }
 
 /** Goal Attainment Scaling: a five-level picker, the level descriptions in full, and notes. */
-export function GasInputs({ ctx }: { ctx: GoalInputContext }) {
+export function GasInputs({ ctx, showNotes = true }: { ctx: GoalInputContext; showNotes?: boolean }) {
   const { goal, data, isArchived, isLocked, handleChange, handleInteraction, calculateAccuracy } = ctx;
   // No level recorded yet means no data: gasLevel stays undefined until a level is picked, never defaulted to 0.
   const selected: GasLevel | undefined =
@@ -79,17 +79,19 @@ export function GasInputs({ ctx }: { ctx: GoalInputContext }) {
         <FormLabel>Attainment</FormLabel>
         <p className="text-sm font-semibold text-primary">{calculateAccuracy()}</p>
       </div>
-      <FormItem>
-        <FormLabel>Notes</FormLabel>
-        <NotesTextarea
-          value={data.notes || ''}
-          onValueChange={v => handleChange('notes', v)}
-          placeholder="Describe what was observed at this level"
-          rows={1}
-          className="text-sm"
-          disabled={isArchived || isLocked}
-        />
-      </FormItem>
+      {showNotes && (
+        <FormItem>
+          <FormLabel>Notes</FormLabel>
+          <NotesTextarea
+            value={data.notes || ''}
+            onValueChange={v => handleChange('notes', v)}
+            placeholder="Describe what was observed at this level"
+            rows={1}
+            className="text-sm"
+            disabled={isArchived || isLocked}
+          />
+        </FormItem>
+      )}
     </>
   );
 }
