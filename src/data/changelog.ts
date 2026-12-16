@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.7.1",
+    date: "2026-12-16",
+    title: "A Way Out of a Stuck Loading Screen",
+    summary: "If the app ever stays on its loading screen, it now offers a way to open it again.",
+    changes: [
+      { category: "fixed", summary: "Stuck Loading Screen", detail: "If the app stays on Loading for more than 10 seconds, a notice offers Reload. If reloading doesn't help, it offers to reset the app's stored files, which downloads the app again (this needs an internet connection). Student data, settings and the passcode on the device are never touched." },
+    ],
+  },
+  {
     version: "5.7.0",
     date: "2026-12-16",
     title: "Duplicate a Student's Goal",
