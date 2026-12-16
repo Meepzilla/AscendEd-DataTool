@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.6.0",
+    date: "2026-12-16",
+    title: "Access Barriers in CSV Export; New Android App ID",
+    summary: "Session CSV exports include each session's access barriers, and the Android app's ID now matches the Tallymetrics name (a one-time move on Android only).",
+    changes: [
+      { category: "added", summary: "Access Barriers Column", detail: "The session CSV export has an Access Barriers column listing the barriers noted for each session (for example, \"Motor access; Fatigue\"), repeated on each of the session's goal rows like the other session columns. The de-identified export includes it too, since the barriers come from a fixed list and are never free text. Importing an exported file restores each session's barriers." },
+      { category: "improved", summary: "Android App ID Now Matches the Name", detail: "The Android app's ID is now io.github.meepzilla.tallymetrics instead of io.github.meepzilla.ascended. Android treats this as a different app, so the new version installs beside the old one and starts empty. To move: in the old app save a backup (Settings → Backup & Restore), install the new app, restore that backup there (Replace), check your students and sessions, then uninstall the old app. Uninstalling first deletes the old app's data. iPad Home Screen and browser use are unaffected." },
+    ],
+  },
+  {
     version: "5.5.0",
     date: "2026-12-16",
     title: "Communication Reporting and Access Barriers",

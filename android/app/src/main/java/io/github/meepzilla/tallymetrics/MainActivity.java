@@ -1,4 +1,4 @@
-package io.github.meepzilla.ascended;
+package io.github.meepzilla.tallymetrics;
 
 import com.getcapacitor.BridgeActivity;
 

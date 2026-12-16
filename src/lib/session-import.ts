@@ -6,7 +6,7 @@ import { GOAL_TYPE_FIELDS } from './goal-constants';
 import { knownGoalType } from './legacy-goal-types';
 import { parseDate } from './student-import';
 import { missedReasonFromCsv } from './attendance';
-import { parseServiceMinutesByType } from './session-csv';
+import { parseAccessBarriers, parseServiceMinutesByType } from './session-csv';
 import { withoutInvalidGasLevel } from './gas';
 
 // Adding sessions imported from a CSV file (Reports → Import) to the ones on this device.
@@ -112,6 +112,9 @@ export function parseSessionCsvRows(rows: Record<string, any>[]): ImportedSessio
       // every goal row of the session; this first row's value is the one used.
       const serviceMinutes = parseServiceMinutesByType(row['Service Minutes by Type']);
       if (serviceMinutes) sessionEntry.serviceMinutes = serviceMinutes;
+      // The session's access barriers (the export's Access Barriers column), like the minutes from the first row.
+      const accessBarriers = parseAccessBarriers(row['Access Barriers']);
+      if (accessBarriers) sessionEntry.accessBarriers = accessBarriers;
       sessionsMap.set(sessionId, sessionEntry);
     }
 
