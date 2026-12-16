@@ -77,6 +77,7 @@ export function draftEntryOf(state: DraftEntry & { originalGoalHeaders?: Goal[] 
   return {
     activity: state.activity, notes: state.notes, goalData: state.goalData,
     ...(state.serviceMinutes ? { serviceMinutes: state.serviceMinutes } : {}),
+    ...(state.accessBarriers?.length ? { accessBarriers: state.accessBarriers } : {}),
     ...(goalKinds ? { goalKinds } : {}),
   };
 }
@@ -328,12 +329,13 @@ export function subscribeOtherTabDraftSaves(
  * differs from the goal type's starting values (`defaultsFor`).
  */
 export function hasUnsavedEntry(
-  state: Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes'> | undefined,
+  state: Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes' | 'accessBarriers'> | undefined,
   defaultsFor: (goalId: string) => Record<string, any> | undefined,
 ): boolean {
   if (!state) return false;
   if (String(state.activity || '').trim() || String(state.notes || '').trim()) return true;
   if (state.serviceMinutes && Object.values(state.serviceMinutes).some(v => typeof v === 'number' && v > 0)) return true;
+  if (state.accessBarriers?.length) return true;
   return Object.entries(state.goalData || {}).some(([goalId, data]) => {
     const defaults = defaultsFor(goalId);
     return defaults !== undefined && JSON.stringify(data) !== JSON.stringify(defaults);

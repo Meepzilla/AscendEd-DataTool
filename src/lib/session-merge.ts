@@ -1,3 +1,5 @@
+import { cleanBarriers } from './communication-trials';
+import { cleanSupportsPresent } from './comm-views';
 import { compareSessionsOldestFirst, parseDateOnly } from './helpers';
 import { sessionMinutes, sessionServiceMinutes } from './student-overview';
 import { SERVICE_TYPES, type Goal, type ServiceType, type SessionData, type SessionGoalData } from './types';
@@ -58,7 +60,7 @@ const NOT_ADDED = new Set([
 ]);
 const STORY_PART_KEYS = new Set<string>(STORY_PARTS.map(p => p.key));
 const STORY_LINKING_KEYS = STORY_LINKING_WORDS.map(linkingWordField);
-const JOINED_TEXT_KEYS = new Set(['notes', 'details', 'observationNotes', 'secondaryBehaviors']);
+const JOINED_TEXT_KEYS = new Set(['notes', 'details', 'observationNotes', 'secondaryBehaviors', 'nextStep']);
 const PAIRED_LIST_KEYS = new Set(['episodeSeconds', 'episodeStarts', 'latencies', 'trialTimes']);
 
 const isBlank = (v: unknown) => v === null || (typeof v === 'string' && v.trim() === '');
@@ -212,6 +214,9 @@ export function mergeGoalData(parts: Record<string, any>[]): Record<string, any>
         const grids = JSON.stringify(value) === JSON.stringify(current) ? current : [...current, ...value];
         const scored = grids.filter(t => t !== 'untouched');
         result.trials = scored.length ? scored : [...value];
+      } else if (key === 'supportsPresent' && Array.isArray(current) && Array.isArray(value)) {
+        // Communication duration: the supports present in either part, once each.
+        result.supportsPresent = cleanSupportsPresent([...current, ...value]);
       } else if (key === 'intervals' && Array.isArray(current) && Array.isArray(value)) {
         const sameObservation =
           JSON.stringify(value) === JSON.stringify(current) &&
@@ -326,6 +331,8 @@ export function mergeSessions(sessions: SessionData[]): SessionData {
     goals,
     originalGoalHeaders,
     serviceMinutes,
+    // A barrier seen in any part was seen in the session. Session-level only: never part of a score.
+    accessBarriers: ordered.some(s => s.accessBarriers?.length) ? cleanBarriers(ordered.flatMap(s => s.accessBarriers ?? [])) : undefined,
   };
 }
 

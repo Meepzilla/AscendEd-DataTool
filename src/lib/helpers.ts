@@ -4,6 +4,7 @@ import { replacePlaceholders, type PlaceholderKey } from './goal-placeholders';
 import { makeCustomDef } from './goal-types/custom';
 import { formatSampleLength, sampleUnit } from './language-sample';
 import { goalWordCategory, isVocabWordCategory, vocabUnitWord, VOCAB_CATEGORY_META } from './vocabulary-growth';
+import { criterionTargetText } from './goal-plan';
 
 /**
  * Minutes between a session's start and end time ("HH:MM"); null when either is missing or invalid, or the
@@ -90,7 +91,7 @@ export function checkImportFileSize(bytes: number): void {
  * behavior goals a count, minutes, % or seconds with "≤" (decrease goals, the default) or "≥" (increase goals).
  */
 export function formatGoalTarget(
-  typeOrGoal: string | { type: string; dataCaptureType?: string; targetDirection?: 'increase' | 'decrease'; sessionTargetUses?: number; commMeasure?: 'functions' | 'uses'; customType?: CustomGoalType; sampleUnit?: 'words' | 'morphemes'; wordCategory?: Goal['wordCategory'] },
+  typeOrGoal: string | { type: string; dataCaptureType?: string; targetDirection?: 'increase' | 'decrease'; sessionTargetUses?: number; commMeasure?: 'functions' | 'uses'; customType?: CustomGoalType; sampleUnit?: 'words' | 'morphemes'; wordCategory?: Goal['wordCategory']; plan?: Goal['plan']; masterySessions?: number },
   target: number,
   direction?: 'increase' | 'decrease',
   usesTarget?: number,
@@ -112,6 +113,7 @@ export function formatGoalTarget(
     return `${sign} ${target} s average`;
   }
   if (type === 'COMMUNICATION_OPPORTUNITIES') return `${target}% of opportunities`;
+  if (type === 'COMMUNICATION_TRIALS') return criterionTargetText(typeof typeOrGoal === 'object' ? typeOrGoal : {}, target);
   if (type === 'LANGUAGE_SAMPLE') return `MLU ≥ ${formatSampleLength(target, sampleUnit(typeof typeOrGoal === 'object' ? typeOrGoal : null))}`;
   if (type === 'ITEM_MASTERY') return `${target}% of items correct`;
   if (type === 'VOCABULARY_GROWTH') {

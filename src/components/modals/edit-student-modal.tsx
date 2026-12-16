@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import ModeLegendEditor from '@/components/student-profile/ModeLegendEditor';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -163,6 +164,7 @@ export default function EditStudentModal({ studentToEdit } : EditStudentModalPro
             </Form>
           </div>
 
+          <ModeLegendEditor key={currentStudent.id} student={currentStudent} />
         </div>
 
         {/* Column 2: Manage Assigned Goals (Templates & Current) */}

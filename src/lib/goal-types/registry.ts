@@ -12,6 +12,8 @@ import { goalWordCategory, vocabUnitWord, vocabularySessionSummary, VOCAB_CATEGO
 import type { GoalMeasureInfo } from '../goal-measures';
 import { isCustomGoal, type GoalTypeDefinition, type MeasuredGoal } from './definition';
 import { defaultCustomGoalType, makeCustomDef } from './custom';
+import { commTrialsResultText } from '../communication-trials';
+import { criterionFormula, criterionMeasure, criterionMeasureInfo, criterionOf, criterionTargetText, trialRulesOf } from '../goal-plan';
 
 const round = (n: number, digits = 1) => Number(n.toFixed(digits));
 const pluralWord = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -99,6 +101,7 @@ function builtInMeasureInfo(type: BuiltInGoalType, goal: MeasuredGoal): GoalMeas
     case 'COMMUNICATION_DURATION': return { label: 'Total minutes', unit: ' min' };
     case 'RESPONSE_TIME': return { label: 'Average response time (seconds)', unit: ' s' };
     case 'COMMUNICATION_OPPORTUNITIES': return { label: '% of opportunities', unit: '%', max: 100 };
+    case 'COMMUNICATION_TRIALS': return criterionMeasureInfo(goal);
     case 'BEHAVIOR_FREQUENCY': return { label: 'Occurrences', unit: '' };
     case 'BEHAVIOR_DURATION': return { label: 'Total minutes', unit: ' min' };
     case 'BEHAVIOR_INTERVAL': return { label: '% of intervals', unit: '%', max: 100 };
@@ -169,6 +172,11 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
       return itemMasterySummary(data).percent;
     case 'VOCABULARY_GROWTH':
       return vocabularySessionSummary(goal, data).measure;
+    case 'COMMUNICATION_TRIALS':
+      // Declined and inaccessible rows are left out of the denominator, never scored as failures; a session with
+      // only those rows has no score (null), though every row is still an attempt on record. The goal plan's
+      // criterion picks the measure (percent unless the plan says otherwise; goal-plan.ts).
+      return criterionMeasure(goal, data);
   }
   if (RATING_TYPES.includes(type)) {
     const rating = Number(data.rating);
@@ -206,6 +214,7 @@ function builtInFormula(type: BuiltInGoalType, goal: MeasuredGoal): string {
       const unit = VOCAB_CATEGORY_META[cat].plural;
       return `Cumulative count of unique unprompted ${unit} logged across sessions (case-insensitive). Prompted words are tracked separately in the word bank.`;
     }
+    case 'COMMUNICATION_TRIALS': return criterionFormula(goal);
     case 'COMMUNICATION_COUNT': return 'The number of times counted in the session.';
     case 'COMMUNICATION_DURATION': return 'All the timed periods in the session added up, in minutes.';
     case 'RESPONSE_TIME': return 'The average seconds from the cue to the response, over the trials with a response.';
@@ -242,6 +251,13 @@ function builtInNarrativeNoun(type: BuiltInGoalType, goal: MeasuredGoal): string
     case 'COMMUNICATION_DURATION': return 'the total time';
     case 'RESPONSE_TIME': return 'the average time to respond';
     case 'COMMUNICATION_OPPORTUNITIES': return 'the percentage of opportunities';
+    case 'COMMUNICATION_TRIALS':
+      switch (criterionOf(goal)) {
+        case 'frequency': case 'consistency': return 'the number of successful opportunities';
+        case 'support': return 'the percentage of scored opportunities successful at the set support or less';
+        case 'repair': return 'the percentage of breakdowns repaired';
+        default: return 'the percentage of scored opportunities that were successful';
+      }
     case 'BEHAVIOR_FREQUENCY': return 'the number of occurrences';
     case 'BEHAVIOR_DURATION': return 'the total duration';
     case 'BEHAVIOR_INTERVAL': return 'the percentage of intervals with the behavior';
@@ -268,6 +284,7 @@ function builtInFormatValue(type: BuiltInGoalType, goal: MeasuredGoal, value: nu
     case 'QUALITATIVE_OBSERVATION':
     case 'COGNITIVE': return `${v} out of 5`;
     case 'BEHAVIOR_ABC': return goalDirection(goal) === 'decrease' ? String(v) : `${v}%`;
+    case 'COMMUNICATION_TRIALS': return criterionMeasureInfo(goal).unit === '%' ? `${v}%` : String(v);
     default: return `${v}%`;
   }
 }
@@ -286,6 +303,7 @@ function builtInFormatTarget(type: string, target: number, direction?: TargetDir
     return `${sign} ${target} s average`;
   }
   if (type === 'COMMUNICATION_OPPORTUNITIES') return `${target}% of opportunities`;
+  if (type === 'COMMUNICATION_TRIALS') return criterionTargetText(goal ?? {}, target);
   if (type.startsWith('BEHAVIOR_')) {
     const sign = (direction ?? 'decrease') === 'decrease' ? '≤' : '≥';
     if (type === 'BEHAVIOR_FREQUENCY') return `${sign} ${target} per session`;
@@ -315,11 +333,13 @@ function makeBuiltInDef(type: BuiltInGoalType): GoalTypeDefinition {
     usesPromptCounters: !GOAL_TYPES_WITHOUT_PROMPT_COUNTERS.includes(type),
     isPercent: (goal: MeasuredGoal) => {
       if (type === 'BEHAVIOR_ABC') return goal.targetDirection === 'increase';
+      if (type === 'COMMUNICATION_TRIALS') return criterionMeasureInfo(goal).unit === '%';
       return !NOT_PERCENT.has(type);
     },
     initialData: () => JSON.parse(JSON.stringify(GOAL_TYPE_FIELDS[type] || {})),
     finalizeData: (data: Record<string, any>, now = Date.now()) => finalizeBehaviorData(type, data, now),
     responses: (data: Record<string, any> = {}) => builtInResponses(type, data),
+    ...(type === 'COMMUNICATION_TRIALS' ? { accuracyText: (data: Record<string, any>, goal?: MeasuredGoal) => commTrialsResultText(data, trialRulesOf(goal)) } : {}),
     measureInfo: (goal: MeasuredGoal) => builtInMeasureInfo(type, goal),
     measure: (goal: MeasuredGoal, data: Record<string, any> = {}) => builtInMeasure(type, goal, data),
     formulaText: (goal: MeasuredGoal) => builtInFormula(type, goal),

@@ -15,7 +15,7 @@ It runs entirely on the device: there is no account, no server and no AI. Studen
 
 **Data collection**
 - Record several students at once, with no limit on slots. Saved groups (a class or small group) load in one step, and Remove All clears the slots (after asking, and naming anyone with unsaved data).
-- 28 built-in goal types, each with its own controls and measure, including:
+- 29 built-in goal types, each with its own controls and measure, including:
   - accuracy counts and trial grids;
   - prompt levels, fluency, communication functions, story elements and task analysis;
   - behavior frequency, duration, ABC, interval and latency (behavior times can be corrected by hand);
@@ -24,7 +24,9 @@ It runs entirely on the device: there is no account, no server and no AI. Studen
   - Goal Attainment Scaling (GAS): a level from −2 to +2 per session, with the goal's own written description of each level;
   - Language Sample: tap each utterance's length (words or morphemes) for the mean length of utterance (MLU);
   - Item Mastery: a list of targets (core words, sight words, signs, sounds) marked correct or incorrect one by one, with each item mastered once it is correct 3 sessions in a row;
-  - Vocabulary Growth: words logged each session (with a word type and whether it was prompted), measured as the cumulative number of new words, with a Word Bank of every word used.
+  - Vocabulary Growth: words logged each session (with a word type and whether it was prompted), measured as the cumulative number of new words, with a Word Bank of every word used;
+  - Communication Trials: one row per opportunity with the mode (eight core modes, relabeled or extended per student, never hidden), the least support (I, V, G, M, P, or R for repair) and the outcome. Declined and inaccessible are recorded and never scored as failures; session access barriers are kept apart from every score. Reports show trial-by-trial, frequency, prompt fading and generalization views, and each session gets a note written from the data.
+- Goal plans (Edit Assigned Goal): an opportunity definition shown on the Data Entry card, the goal's routine, partner, access, functional response and counting modes, a typed criterion, an observation window for "X of the last Y" mastery, a review date, the baseline in context and a data plan.
 - Custom goal types (Settings → Custom Goal Types, or from any goal type list): pick how the goal is measured (correct/incorrect, a counter, a timer, a rating scale, a checklist, yes/no, or one that works like a built-in type: prompt levels, a trial grid, response time or utterance length), name it and set its target, with a preview of the Data Entry card, and choose its Reports charts (the progress chart as a line or bars, and which extra charts that fit the measure appear). Custom types work like built-in ones in Data Entry, charts and reports, are included in backups, and can be exported to a file and imported on another device. Each goal keeps a copy of its type, so later edits to the type never change assigned goals or recorded sessions.
 - Keyboard shortcuts for fast entry. Unsaved work survives switching pages or closing the app. A card clears as soon as Save is tapped, so taps made while a save is running are kept; if a save fails, the entries come back and the app says so.
 - Missed sessions are recorded with a reason. Sessions saved in parts can be merged so their minutes count once. Saved sessions can be edited, date and times included.
@@ -158,7 +160,7 @@ keytool -genkeypair -v -keystore ascended-release.keystore -alias ascended -keya
 base64 -w0 ascended-release.keystore > ascended-release.keystore.b64   # macOS: base64 -i ascended-release.keystore
 ```
 
-Then in GitHub: Settings → Secrets and variables → Actions → New repository secret, add `ANDROID_KEYSTORE_BASE64` (the contents of the `.b64` file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`ascended`) and `ANDROID_KEY_PASSWORD`. Keep the keystore file and passwords somewhere safe outside the repository (a password manager): every future update must be signed with the same key, and a lost key means teachers have to reinstall.
+Then in GitHub: Settings → Secrets and variables → Actions → New repository secret, add `ANDROID_KEYSTORE_BASE64` (the contents of the `.b64` file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`ascended`, from the app's former name; it only has to match the key's alias) and `ANDROID_KEY_PASSWORD`. Keep the keystore file and passwords somewhere safe outside the repository (a password manager): every future update must be signed with the same key, and a lost key means teachers have to reinstall.
 
 **Installing.** Open the latest **Android APK** run in the repository's **Actions** tab (or start one with **Run workflow**), download the **Tallymetrics-apk** artifact, unzip it to get `Tallymetrics.apk`, and open it on the device (allow installing from that source). Later APKs install over it and keep the data. Don't uninstall to update: uninstalling deletes the data.
 
