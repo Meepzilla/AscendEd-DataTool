@@ -16,7 +16,11 @@ import type { TaskStepScore } from './task-analysis';
 import { trendWeight } from './trial-weights';
 import { aimStartDate, itemMasteryThroughPeriod, itemsNeedingPractice, vocabularyTotals } from './report-chart-views';
 import { AIM_RULE_SESSIONS, aimLine, aimStatus, aimValueAt, masterySessions, type AimLine, type AimStatus } from './aim-line';
-import { masteryReached, masteryRuleText, masteryWindow } from './goal-plan';
+import { masteryReached, masteryRuleText, masteryWindow, trialRulesOf } from './goal-plan';
+import {
+  RANKED_SUPPORT, SUPPORT_CODES, commTrials, modeLabel, outcomeGroup, studentModes, summarizeCommTrials, type CommMode, type SupportCode,
+} from './communication-trials';
+import { cleanSupportsPresent } from './comm-views';
 
 // A written summary of a student's data for a date range, built from fixed sentence patterns (no AI).
 // Each goal is analysed once (analyzeGoal): average, range, latest value, how often and how many sessions in
@@ -103,6 +107,9 @@ interface GoalAnalysis {
   aimStatus: AimStatus | null;
   /** Language-sample sessions counted in the other unit (excluded from stats & MLU pooling). */
   excludedSampleCount: number;
+  /** Communication Trials sessions with attempts but nothing scored (only declined, inaccessible or another
+   *  mode): no measure, but their attempts are still reported. */
+  unscored: Record<string, any>[];
 }
 
 /**
@@ -187,6 +194,9 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
     ? withData.filter(r => r.value === null && summarizeLatency(r.data).trialCount > 0)
     : [];
   const unmeasured = unmeasuredRows.map(r => r.data);
+  const unscored = captureTypeOf(goal) === 'COMMUNICATION_TRIALS'
+    ? withData.filter(r => r.value === null && commTrials(r.data).length > 0).map(r => r.data)
+    : [];
   const lastRow = [...recorded, ...unmeasuredRows].sort((x, y) => compareSessionsOldestFirst(x.session, y.session)).pop();
   const latestUnanswered = !!lastRow && lastRow.value === null;
   const values = recorded.map(r => r.value);
@@ -215,7 +225,7 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
     mastery, aim, aimStatus: aimStatus(goal, aim, points),
     excludedSampleCount,
     items: captureTypeOf(goal) === 'ITEM_MASTERY' ? itemMasteryThroughPeriod(goal, recorded, history).items : undefined,
-    goal, number, recorded, values, target, streak, trend, status, unmeasured,
+    goal, number, recorded, values, target, streak, trend, status, unmeasured, unscored,
     unmeasuredDates: unmeasuredRows.map(r => r.session.date),
     latestUnanswered,
     average: avg(values),
@@ -366,8 +376,59 @@ function vocabularyGrowthSentence(name: string, goal: Goal, data: Record<string,
   return lines.join(' ') || null;
 }
 
+/**
+ * Communication Trials over the period: attempts, successes out of the scored opportunities, what was recorded
+ * but not scored (declined, inaccessible, another mode: never failures), the modes used and the supports that
+ * led to a success. Access barriers are never read.
+ */
+function commTrialsSentences(name: string, goal: Goal, data: Record<string, any>[], modes: CommMode[]): string[] {
+  const rules = trialRulesOf(goal);
+  const pooled = { trials: data.flatMap(d => (Array.isArray(d.trials) ? d.trials : [])) };
+  const s = summarizeCommTrials(pooled, rules);
+  if (s.attempts === 0) return [];
+  const lines: string[] = [];
+  const scoredPart = s.scored > 0
+    ? `${s.successes} of ${(s.scored === 1 ? '1 scored opportunity' : `${s.scored} scored opportunities`)} ${s.successes === 1 ? 'was' : 'were'} successful (${pct((s.successes / s.scored) * 100)})`
+    : 'none could be scored';
+  lines.push(`${name} made ${plural(s.attempts, 'communication attempt')} in any mode; ${scoredPart}.`);
+  const unscored = [
+    s.declined ? `${s.declined} declined` : null,
+    s.inaccessible ? `${s.inaccessible} inaccessible` : null,
+    s.otherMode ? `${s.otherMode} in a mode the goal does not count` : null,
+  ].filter((p): p is string => !!p);
+  if (unscored.length) lines.push(`Also recorded as attempts and left out of the score: ${joinWithAnd(unscored)}.`);
+  const byMode = [...s.byMode].sort((a, b) => b.count - a.count);
+  if (byMode.length) lines.push(`${byMode.length === 1 ? 'Mode' : 'Modes'} used: ${joinWithAnd(byMode.map(m => `${modeLabel(modes, m.mode)} (${m.count})`))}.`);
+
+  // Successes by the least support that made them accessible; a row in a mode the goal doesn't count isn't a success.
+  const counting = rules?.otherMode === 'attempt' && rules.countModes?.length ? new Set(rules.countModes) : null;
+  const successSupport = Object.fromEntries(SUPPORT_CODES.map(c => [c.code, 0])) as Record<SupportCode, number>;
+  for (const t of commTrials(pooled)) {
+    if (outcomeGroup(t.outcome) !== 'success' || (counting && !counting.has(t.mode))) continue;
+    successSupport[t.support]++;
+  }
+  const supportParts = SUPPORT_CODES.filter(c => successSupport[c.code] > 0).map(c => `${c.label.toLowerCase()} ${successSupport[c.code]}`);
+  if (supportParts.length) lines.push(`Successful responses by support: ${joinWithAnd(supportParts)}.`);
+  if (s.leastSupport && s.leastSupport !== RANKED_SUPPORT[0]) {
+    lines.push(`No success was independent this period; the least support that led to a success was ${SUPPORT_CODES.find(c => c.code === s.leastSupport)!.label.toLowerCase()}.`);
+  }
+  return lines;
+}
+
+/** Communication Duration: the supports noted as present, by how many sessions had each. */
+function commDurationSupportsSentence(data: Record<string, any>[]): string | null {
+  const sessions = data.map(d => cleanSupportsPresent(d.supportsPresent));
+  const noted = sessions.filter(s => s.length > 0).length;
+  if (!noted) return null;
+  const parts = SUPPORT_CODES
+    .map(c => ({ label: c.label.toLowerCase(), n: sessions.filter(s => s.includes(c.code)).length }))
+    .filter(p => p.n > 0)
+    .map(p => `${p.label} (${plural(p.n, 'session')})`);
+  return `Supports present while engaged: ${joinWithAnd(parts)}.`;
+}
+
 /** Extra sentences that fit the goal's type, over the sessions with data. */
-function detailSentences(name: string, goal: Goal, data: Record<string, any>[], excludedSampleCount = 0, items?: ItemHistory[]): string[] {
+function detailSentences(name: string, goal: Goal, data: Record<string, any>[], excludedSampleCount = 0, items?: ItemHistory[], modes: CommMode[] = studentModes()): string[] {
   const type = captureTypeOf(goal);
   // Communication goals recorded with a behavior tool get the tool's figures, in their own words.
   const tool = toolTypeOf(type);
@@ -392,6 +453,7 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     const line = vocabularyGrowthSentence(name, goal, data);
     if (line) lines.push(line);
   }
+  if (type === 'COMMUNICATION_TRIALS') lines.push(...commTrialsSentences(name, goal, data, modes));
 
   const responses = data.map(d => goalResponses(goal, d)).filter((r): r is NonNullable<typeof r> => !!r);
   if (responses.length) {
@@ -516,6 +578,10 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
       lines.push(`${communication ? 'This' : 'The behavior'} took up ${pct(Math.min(100, (behavior / observed) * 100))} of ${round(observed)} observed minutes${scope}.`);
     }
   }
+  if (type === 'COMMUNICATION_DURATION') {
+    const line = commDurationSupportsSentence(data);
+    if (line) lines.push(line);
+  }
 
   if (type === 'BEHAVIOR_INTERVAL') {
     const intervals = data.map(d => summarizeIntervals(d));
@@ -584,11 +650,12 @@ function targetSentence(a: GoalAnalysis): string | null {
   return `The target was met in ${a.metCount} of ${plural(sessions, 'session')}${streak}${latest}.`;
 }
 
-function goalParagraph(name: string, a: GoalAnalysis, options: Required<NarrativeOptions>): string {
+function goalParagraph(name: string, a: GoalAnalysis, options: Required<NarrativeOptions>, modes?: CommMode[]): string {
   const heading = goalHeading(a);
   if (!a.latest) {
     // Latency trials with no response at all have no time to average, but they are still data.
-    const unanswered = a.unmeasured.length ? detailSentences(name, a.goal, a.unmeasured, a.excludedSampleCount) : [];
+    const pending = [...a.unmeasured, ...a.unscored];
+    const unanswered = pending.length ? detailSentences(name, a.goal, pending, a.excludedSampleCount, undefined, modes) : [];
     const unit = isSampleGoal(a.goal) ? goalSampleUnit(a.goal) : null;
     const otherUnit = unit === 'morphemes' ? 'words' : 'morphemes';
     const excludedNote = a.excludedSampleCount > 0 && unit
@@ -626,7 +693,7 @@ function goalParagraph(name: string, a: GoalAnalysis, options: Required<Narrativ
     const n = a.unmeasured.length;
     sentences.push(`In ${n === 1 ? '1 more session' : `${n} more sessions`} (${a.unmeasuredDates.map(d => formatDateOnly(d)).join(', ')}), ${name} did not respond in any trial; ${n === 1 ? 'it is' : 'they are'} not included in the average time.`);
   }
-  sentences.push(...detailSentences(name, goal, [...a.recorded.map(r => r.data), ...a.unmeasured], a.excludedSampleCount, a.items));
+  sentences.push(...detailSentences(name, goal, [...a.recorded.map(r => r.data), ...a.unmeasured, ...a.unscored], a.excludedSampleCount, a.items, modes));
   if (BEHAVIOR_GOAL_TYPES.includes(toolTypeOf(type))) {
     const timing = timingSentence(type, a.recorded);
     if (timing) sentences.push(timing);
@@ -705,6 +772,7 @@ export function buildNarrative({ student, goals, sessions, history, rangeLabel, 
   }
 
   const analyses = goals.map((goal, i) => analyzeGoal(goal, i + 1, sorted, history));
+  const modes = studentModes(student);
   // Sessions where something was recorded for at least one of these goals (not every session in the range).
   const sessionsWithData = sorted.filter(session => goals.some(goal => {
     const data = session.goals?.find(g => g.goalId === goal.id)?.data;
@@ -716,7 +784,7 @@ export function buildNarrative({ student, goals, sessions, history, rangeLabel, 
   const intro = `This summary covers ${plural(sessionsWithData, 'session')} with ${name} from ${period}, for ${plural(goals.length, 'goal')}.`;
   const body = settings.style === 'brief'
     ? [analyses.map(a => briefLine(a, settings)).join('\n')]
-    : analyses.map(a => goalParagraph(name, a, settings));
+    : analyses.map(a => goalParagraph(name, a, settings, modes));
   return [`Progress Summary: ${student.name}`, intro, overview(analyses), ...body].filter(Boolean).join('\n\n');
 }
 
@@ -784,6 +852,7 @@ export function buildProgressReport({ student, goals, sessions, history }: Omit<
   const name = student.name.trim().split(/\s+/)[0] || student.name;
   const sorted = [...sessions].sort(compareSessionsOldestFirst);
   const settings: Required<NarrativeOptions> = { style: 'detailed', nextSteps: false };
+  const modes = studentModes(student);
   return goals.map((goal, i) => {
     const a = analyzeGoal(goal, i + 1, sorted, history);
     const type = captureTypeOf(goal);
@@ -819,7 +888,7 @@ export function buildProgressReport({ student, goals, sessions, history }: Omit<
       streak: a.streak,
       trend: a.trend.kind,
       status: progressStatus(a),
-      comment: goalParagraph(name, a, settings).split('\n').slice(1).join(' ').trim(),
+      comment: goalParagraph(name, a, settings, modes).split('\n').slice(1).join(' ').trim(),
       nextStep: nextStep(a),
       mastery: a.mastery,
       baseline: typeof goal.baseline === 'number' && Number.isFinite(goal.baseline) ? formatValue(goal, goal.baseline) : null,
