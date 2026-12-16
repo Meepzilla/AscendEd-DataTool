@@ -10,7 +10,7 @@ import type { Student, Goal } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Edit, Trash2, PlusCircle, Info, Target, Edit3, CheckSquare, TrendingUp, Archive, ArchiveRestore, Upload, Download, ArrowLeft, BarChart2, MoreHorizontal } from 'lucide-react';
+import { Edit, Copy, Trash2, PlusCircle, Info, Target, Edit3, CheckSquare, TrendingUp, Archive, ArchiveRestore, Upload, Download, ArrowLeft, BarChart2, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { formatDate, formatGoalTarget, goalStatement, goalTypeLabel } from '@/lib/helpers';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,6 +60,7 @@ export default function StudentProfileView() {
     openDeleteConfirmationModal,
     closeDeleteConfirmationModal, 
     removeGoalFromStudent,
+    duplicateStudentGoal,
     editingAssignedGoal, 
     openEditAssignedGoalModal, 
     closeEditAssignedGoalModal, 
@@ -153,6 +154,13 @@ export default function StudentProfileView() {
     if (currentStudent) {
       openEditAssignedGoalModal(currentStudent.id, goal);
     }
+  };
+
+  /** Adds a copy right after the goal and opens it for editing, to change it into a similar goal. */
+  const handleDuplicateGoal = async (goal: Goal) => {
+    if (!currentStudent) return;
+    const copy = await duplicateStudentGoal(currentStudent.id, goal.id);
+    if (copy) openEditAssignedGoalModal(currentStudent.id, copy);
   };
 
   const handleToggleArchiveGoal = async (goal: Goal) => {
@@ -376,6 +384,9 @@ export default function StudentProfileView() {
                   <div className="mt-3 pt-3 border-t flex flex-wrap items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => handleOpenEditAssignedGoalModal(goal)} aria-label={`Edit goal ${goal.name}`}>
                       <Edit className="mr-2 h-4 w-4" /> Edit Goal
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleDuplicateGoal(goal)} aria-label={`Duplicate goal ${goal.name}`}>
+                      <Copy className="mr-2 h-4 w-4" /> Duplicate
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => handleToggleArchiveGoal(goal)}>
                       {goal.isArchived
