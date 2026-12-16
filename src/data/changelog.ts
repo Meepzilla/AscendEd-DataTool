@@ -9,6 +9,18 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.5.0",
+    date: "2026-12-16",
+    title: "Communication Reporting and Access Barriers",
+    summary: "Written summaries and progress reports now describe Communication Trials and Communication Duration goals, and access barriers are shown in Reports as context.",
+    changes: [
+      { category: "added", summary: "Communication Trials in Written Summaries", detail: "The Reports summary and Progress Report comments for a Communication Trials goal now give the attempts made in any mode, successes out of the scored opportunities, declined, inaccessible and other-mode attempts as counts left out of the score, the modes used (in the student's own mode names), successes by support, and the least support that led to a success when none was independent. Sessions where nothing could be scored still count toward these figures." },
+      { category: "added", summary: "Supports Present in Written Summaries", detail: "For a Communication Duration goal, the summary lists the supports noted as present and in how many sessions." },
+      { category: "added", summary: "Access Barriers in Reports", detail: "Communication Trials and Communication Duration goals show the access barriers noted in each session beside the trial-by-trial, frequency, prompt fading and duration tables, with a count of how often each was noted above the views. The written summary and Progress Report comments name them too. Barriers are context only and still never change a score." },
+      { category: "improved", summary: "Unscored Sessions in Communication Trials Views", detail: "A session where every opportunity was declined, inaccessible or in a mode the goal doesn't count now appears in the trial-by-trial, frequency, prompt fading and generalization views, with its access barriers. It still adds nothing to the goal's measure, chart or session count." },
+    ],
+  },
+  {
     version: "5.4.0",
     date: "2026-12-16",
     title: "Communication Trials and Goal Plans",

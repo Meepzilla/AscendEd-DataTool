@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanContext, cleanSupportsPresent, durationRows, effectiveContext, fadingDirection, frequencyRows, generalization,
+  barrierSummary, cleanContext, cleanSupportsPresent, durationRows, effectiveContext, fadingDirection, frequencyRows, generalization,
   promptFading, trialTable, type ViewSession,
 } from '../comm-views';
 import { studentModes, type CommTrial } from '../communication-trials';
@@ -102,7 +102,7 @@ describe('duration with supports present', () => {
   it('keeps known codes in order, once each', () => {
     expect(cleanSupportsPresent(['M', 'I', 'M', 'PartialPhysical', 3])).toEqual(['I', 'M']);
     expect(durationRows([{ ...at('2026-11-02', { supportsPresent: ['V'] }), value: 12.5 }])).toEqual([
-      { sessionId: expect.any(String), date: '2026-11-02T09:00:00.000Z', minutes: 12.5, supports: ['V'] },
+      { sessionId: expect.any(String), date: '2026-11-02T09:00:00.000Z', minutes: 12.5, supports: ['V'], barriers: [] },
     ]);
   });
 
@@ -129,5 +129,32 @@ describe('duration with supports present', () => {
     expect(parsed.strippedUnknownFields).toBe(false);
     expect(parsed.data.sessions[0].goals[0].data.context).toEqual({ partner: 'Peer', material: 'Tablet' });
     expect(parsed.data.sessions[0].goals[1].data.supportsPresent).toEqual(['V']);
+  });
+});
+
+describe('access barriers', () => {
+  const withBarriers = (date: string, accessBarriers: string[] | undefined, trials = [row('correct')]): ViewSession => ({
+    session: { sessionId: `s${n++}`, date: `${date}T09:00:00.000Z`, time: '09:00', endTime: '09:20', accessBarriers: accessBarriers as never },
+    data: { trials },
+  });
+
+  it('counts the sessions each barrier was noted in, most first, dropping unknown ids', () => {
+    const s = barrierSummary([
+      withBarriers('2026-11-02', ['fatigue', 'motor-access']),
+      withBarriers('2026-11-03', ['fatigue', 'not-a-barrier']),
+      withBarriers('2026-11-04', undefined),
+    ]);
+    expect(s).toEqual({ sessions: 3, withBarriers: 2, byBarrier: [{ id: 'fatigue', count: 2 }, { id: 'motor-access', count: 1 }] });
+  });
+
+  it('shows each session\'s barriers beside its rows without changing any figure', () => {
+    const recorded = [withBarriers('2026-11-02', ['sensory-load'], [row('correct'), row('incorrect')])];
+    const plain = [{ ...recorded[0], session: { ...recorded[0].session, accessBarriers: undefined } }];
+    expect(trialTable(recorded, studentModes())[0].barriers).toEqual(['sensory-load']);
+    const [withB] = frequencyRows(goal, recorded);
+    const [without] = frequencyRows(goal, plain);
+    expect(withB.barriers).toEqual(['sensory-load']);
+    expect({ ...withB, barriers: [] }).toEqual({ ...without, barriers: [] });
+    expect(promptFading(goal, recorded)[0].barriers).toEqual(['sensory-load']);
   });
 });
