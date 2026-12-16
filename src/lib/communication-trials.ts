@@ -7,7 +7,7 @@
 // - Declined and inaccessible are data, never failures: they are left out of the score's denominator and
 //   reported beside it.
 // - No mode is hidden or gated: the eight core modes are always offered. A student's legend can relabel them
-//   (e.g. AAC → "TD Snap, 60-location") and add modes, never remove one.
+//   (e.g. AAC → the student's device or board) and add modes, never remove one.
 // - Support codes have no physical prompt level, and nothing here measures compliance.
 // - Access barriers belong to the session, not to a goal, and never enter a score (accessBarriers on SessionData).
 

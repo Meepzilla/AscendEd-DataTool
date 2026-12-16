@@ -5,7 +5,7 @@ import { mergeSessions } from '../session-merge';
 import type { Goal, SessionData } from '../types';
 
 const row = (outcome: CommTrial['outcome'], support: CommTrial['support'] = 'I', mode = 'aac'): CommTrial => ({ mode, support, outcome, at: null });
-const modes = studentModes({ commModes: { labels: { aac: 'TD Snap 60' } } });
+const modes = studentModes({ commModes: { labels: { aac: 'Core board' } } });
 const goal: Pick<Goal, 'name' | 'plan'> = { name: 'Request help', plan: { routine: 'Centers', partner: 'Peer', response: 'Requests help' } };
 const data = { trials: [row('correct', 'V'), row('understood', 'G', 'sign'), row('incorrect', 'M'), row('declined'), row('correct', 'V')], context: { material: 'Puzzle' } };
 
@@ -16,7 +16,7 @@ describe('session note', () => {
     expect(lines.map(l => l.text)).toEqual([
       'Centers, with Peer, using Puzzle',
       'Requests help',
-      'TD Snap 60 (4), Sign (1)',
+      'Core board (4), Sign (1)',
       'Least support for a success: V (visual or environmental support). Used: I ×1, V ×2, G ×1, M ×1.',
       '75% (3/4) · 1 declined · 5 attempts',
       'Try the peer at snack',

@@ -29,11 +29,11 @@ describe('observation context', () => {
 
 describe('trial-by-trial', () => {
   it('lists one row per opportunity with mode, support and outcome, skipping empty sessions', () => {
-    const modes = studentModes({ commModes: { labels: { aac: 'TD Snap' } } });
+    const modes = studentModes({ commModes: { labels: { aac: 'Core board' } } });
     const table = trialTable([at('2026-11-02', { trials: [row('correct', 'V'), row('declined', 'I', 'sign')] }), at('2026-11-03', { trials: [] })], modes);
     expect(table).toHaveLength(1);
     expect(table[0].rows).toEqual([
-      { n: 1, mode: 'TD Snap', support: 'V', supportLabel: 'Visual or environmental support', outcome: 'Correct', outcomeId: 'correct' },
+      { n: 1, mode: 'Core board', support: 'V', supportLabel: 'Visual or environmental support', outcome: 'Correct', outcomeId: 'correct' },
       { n: 2, mode: 'Sign', support: 'I', supportLabel: 'Independent', outcome: 'Declined', outcomeId: 'declined' },
     ]);
   });

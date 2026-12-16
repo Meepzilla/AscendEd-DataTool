@@ -72,9 +72,9 @@ describe('Communication Trials goal type', () => {
 
 describe('student mode legend', () => {
   it('always offers all eight core modes, relabeled where the student has a label', () => {
-    const modes = studentModes({ commModes: { labels: { aac: 'TD Snap 60' }, extra: [{ id: 'mode-x', label: 'Vocalization' }] } });
+    const modes = studentModes({ commModes: { labels: { aac: 'Core board' }, extra: [{ id: 'mode-x', label: 'Vocalization' }] } });
     expect(modes.slice(0, 8).map(m => m.id)).toEqual(CORE_COMM_MODES.map(m => m.id));
-    expect(modes.find(m => m.id === 'aac')?.label).toBe('TD Snap 60');
+    expect(modes.find(m => m.id === 'aac')?.label).toBe('Core board');
     expect(modes[8]).toEqual({ id: 'mode-x', label: 'Vocalization', core: false });
     expect(studentModes(undefined)).toHaveLength(8);
   });
@@ -137,7 +137,7 @@ describe('backups', () => {
   it('keep the mode legend, the barriers and the trial rows', async () => {
     const student: Student = {
       id: 's1', name: 'A.B.', goals: [goal], createdAt: '2026-09-01T00:00:00.000Z', userId: 'u',
-      commModes: { labels: { aac: 'TD Snap 60' }, extra: [{ id: 'mode-1', label: 'Vocalization' }] },
+      commModes: { labels: { aac: 'Core board' }, extra: [{ id: 'mode-1', label: 'Vocalization' }] },
     };
     const session: SessionData = {
       sessionId: 'x', studentId: 's1', studentName: 'A.B.', date: '2026-12-01T10:00:00.000Z', time: '10:00', activity: '', notes: '',
