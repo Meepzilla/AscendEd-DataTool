@@ -3,6 +3,7 @@ import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, GOAL_TYPE_VALUES, type CustomGo
 import { goalMeasureInfo } from './goal-measures';
 import type { MeasuredGoal } from './goal-types';
 import { HEX_COLOR, isReservedKey } from './helpers';
+import { cleanPlan } from './goal-plan';
 
 /** A record id: not empty, and not a name every object already has (see isReservedKey). */
 export const SafeIdSchema = z.string().min(1).refine(id => !isReservedKey(id), 'That id is a reserved name.');
@@ -189,6 +190,8 @@ export const AssignedGoalEditSchema = z.object({
     z.number().int('Use a whole number.').min(1, 'At least 1 session.').max(20, 'At most 20 sessions.').optional()
   ),
   blankFills: z.array(z.string()).optional(),
+  /** The goal plan; cleaned (trimmed, empty fields dropped) before it is saved (goal-plan.ts). */
+  plan: z.unknown().optional().transform(v => cleanPlan(v)),
   isArchived: z.boolean().optional(),
 }).superRefine((goal, ctx) => {
   // Type-specific ranges (when the type is known, as in Edit Goal): a GAS target and baseline are levels from -2 to

@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { GoalDataUpdater } from '@/lib/types';
+import type { Goal, GoalDataUpdater } from '@/lib/types';
+import { criterionMeasure, criterionMeasureInfo, criterionOf, trialRulesOf } from '@/lib/goal-plan';
 import {
   SUPPORT_CODES, TRIAL_OUTCOMES, addCommTrial, commTrials, commTrialsResultText, modeLabel, outcomeGroup, removeCommTrial,
   type CommMode, type SupportCode, type TrialOutcome,
@@ -21,6 +22,8 @@ interface Props {
   interact: (e: React.SyntheticEvent<HTMLButtonElement>, callback: () => void) => void;
   disabled?: boolean;
   goalId: string;
+  /** The goal, for its plan: the modes that count and the criterion (goal-plan.ts). */
+  goal?: Pick<Goal, 'plan'>;
 }
 
 const OUTCOME_STYLE: Record<string, string> = {
@@ -34,7 +37,7 @@ const chip = (selected: boolean) => cn(
   selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background hover:bg-accent',
 );
 
-export default function CommunicationTrialsInput({ modes, data, update, interact, disabled, goalId }: Props) {
+export default function CommunicationTrialsInput({ modes, data, update, interact, disabled, goalId, goal }: Props) {
   const trials = commTrials(data);
   const last = trials[trials.length - 1];
   // Kept from the last row, so a run of opportunities in the same mode and support takes one tap each.
@@ -91,7 +94,16 @@ export default function CommunicationTrialsInput({ modes, data, update, interact
         </div>
       </fieldset>
 
-      <p className="text-sm font-semibold text-primary" aria-live="polite">{commTrialsResultText(data)}</p>
+      <p className="text-sm font-semibold text-primary" aria-live="polite">{commTrialsResultText(data, trialRulesOf(goal))}</p>
+      {goal && criterionOf(goal) !== 'percent' && (() => {
+        const value = criterionMeasure(goal, data);
+        const info = criterionMeasureInfo(goal);
+        return (
+          <p className="text-xs text-muted-foreground" data-testid="criterion-measure">
+            {info.label}: <span className="font-semibold text-foreground">{value === null ? '—' : `${Math.round(value * 10) / 10}${info.unit}`}</span>
+          </p>
+        );
+      })()}
 
       {trials.length > 0 && (
         <div className="space-y-1">

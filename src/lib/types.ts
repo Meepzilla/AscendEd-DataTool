@@ -89,6 +89,8 @@ export interface Goal {
   blankFills?: string[];
   /** CUSTOM goals: a copy of the user's custom goal type as it was when the goal was made (goal-types/custom.ts). */
   customType?: CustomGoalType;
+  /** The goal plan: opportunity definition, context, criterion, baseline context and data plan (goal-plan.ts). */
+  plan?: import('./goal-plan').GoalPlan;
   // Additional fields based on goal type might be present
   [key: string]: any;
 }

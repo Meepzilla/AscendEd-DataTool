@@ -171,25 +171,49 @@ export interface CommTrialSummary {
   bySupport: Record<SupportCode, number>;
   /** The least ranked support on a successful row (I best), or null when no success had a ranked support. */
   leastSupport: SupportCode | null;
+  /** Rows in a mode outside the goal's counting modes, when the goal records those as attempts only (never failures). */
+  otherMode: number;
+  /** Scored rows that were successful at each ranked support or less: atOrBelow.V counts I and V successes. */
+  atOrBelow: Record<SupportCode, number>;
 }
 
-export function summarizeCommTrials(data: Record<string, unknown> | undefined): CommTrialSummary {
+/**
+ * How a goal's plan asks rows to be read: the modes that count toward the score and what a row in any other
+ * mode is. 'counts' (the default) scores it like any row; 'attempt' records it as an attempt beside the score,
+ * like declined, never as a failure. Without counting modes every mode counts.
+ */
+export interface CommTrialRules {
+  countModes?: string[];
+  otherMode?: 'counts' | 'attempt';
+}
+
+export function summarizeCommTrials(data: Record<string, unknown> | undefined, rules?: CommTrialRules): CommTrialSummary {
   const trials = commTrials(data);
   const byOutcome = Object.fromEntries(TRIAL_OUTCOMES.map(o => [o.id, 0])) as Record<TrialOutcome, number>;
   const bySupport = Object.fromEntries(SUPPORT_CODES.map(s => [s.code, 0])) as Record<SupportCode, number>;
+  const atOrBelow = Object.fromEntries(SUPPORT_CODES.map(s => [s.code, 0])) as Record<SupportCode, number>;
   const modeCounts = new Map<string, number>();
+  const counting = rules?.otherMode === 'attempt' && rules.countModes?.length ? new Set(rules.countModes) : null;
   let least: number | null = null;
+  let otherMode = 0;
+  let successes = 0;
+  let notYet = 0;
   for (const t of trials) {
     byOutcome[t.outcome]++;
     bySupport[t.support]++;
     modeCounts.set(t.mode, (modeCounts.get(t.mode) ?? 0) + 1);
-    if (outcomeGroup(t.outcome) === 'success') {
-      const rank = supportRank(t.support);
-      if (rank !== null && (least === null || rank < least)) least = rank;
-    }
+    const group = outcomeGroup(t.outcome);
+    // A row in a mode the goal doesn't count is an attempt on record, never a failure; declined and
+    // inaccessible stay in their own counts whatever the mode.
+    if (counting && !counting.has(t.mode) && group !== 'excluded') { otherMode++; continue; }
+    if (group === 'not-yet') notYet++;
+    if (group !== 'success') continue;
+    successes++;
+    const rank = supportRank(t.support);
+    if (rank === null) continue;
+    if (least === null || rank < least) least = rank;
+    for (let r = rank; r < RANKED_SUPPORT.length; r++) atOrBelow[RANKED_SUPPORT[r]]++;
   }
-  const successes = byOutcome.correct + byOutcome.understood + byOutcome.repaired;
-  const notYet = byOutcome.incorrect;
   const scored = successes + notYet;
   return {
     attempts: trials.length,
@@ -203,14 +227,17 @@ export function summarizeCommTrials(data: Record<string, unknown> | undefined): 
     byMode: [...modeCounts].map(([mode, count]) => ({ mode, count })),
     bySupport,
     leastSupport: least === null ? null : RANKED_SUPPORT[least],
+    otherMode,
+    atOrBelow,
   };
 }
 
 /** The result line on the Data Entry card, e.g. "75% (6/8) · 2 declined · 1 inaccessible · 11 attempts". */
-export function commTrialsResultText(data: Record<string, unknown> | undefined): string {
-  const s = summarizeCommTrials(data);
+export function commTrialsResultText(data: Record<string, unknown> | undefined, rules?: CommTrialRules): string {
+  const s = summarizeCommTrials(data, rules);
   if (s.attempts === 0) return 'No opportunities recorded yet';
   const parts = [s.percent === null ? 'Not scored' : `${Math.round(s.percent * 10) / 10}% (${s.successes}/${s.scored})`];
+  if (s.otherMode) parts.push(`${s.otherMode} in another mode`);
   if (s.declined) parts.push(`${s.declined} declined`);
   if (s.inaccessible) parts.push(`${s.inaccessible} inaccessible`);
   parts.push(`${s.attempts} ${s.attempts === 1 ? 'attempt' : 'attempts'}`);

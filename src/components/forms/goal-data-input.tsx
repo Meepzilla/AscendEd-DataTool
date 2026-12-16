@@ -20,6 +20,7 @@ import { useConfetti } from '@/hooks/use-confetti';
 import { useStudentData } from '@/hooks/use-student-data';
 import { priorVocabularyWords } from '@/lib/vocabulary-growth';
 import { studentModes } from '@/lib/communication-trials';
+import { opportunityLine } from '@/lib/goal-plan';
 import { toolTypeOf } from '@/lib/goal-constants';
 import { usesPromptCounters } from '@/lib/goal-measures';
 import { applyFieldChange, clearTrials, cycleTrial, goalAccuracyText, scoreNextTrial, undoLastTrial } from '@/lib/goal-input-logic';
@@ -247,6 +248,7 @@ export default function GoalDataInputComponent({
             modes={studentModes(students.find(s => s.id === studentId))}
             data={data}
             update={next => onChange('trials', next)}
+            goal={goal}
             interact={handleInteraction}
             disabled={isArchived}
             goalId={goal.id}
@@ -354,6 +356,18 @@ export default function GoalDataInputComponent({
                     </div>
                   )}
                 </div>
+                {/* The goal plan's opportunity definition and context, so whoever takes data knows what to count. */}
+                {(() => {
+                  const { opportunity, context } = opportunityLine(goal);
+                  if (!opportunity && !context) return null;
+                  return (
+                    <p className="mt-1 text-xs leading-snug text-muted-foreground" data-testid="goal-opportunity">
+                      {opportunity && <><span className="font-medium text-foreground">Opportunity:</span> {opportunity}</>}
+                      {opportunity && context && ' · '}
+                      {context}
+                    </p>
+                  );
+                })()}
             </div>
         </div>
       </CardHeader>

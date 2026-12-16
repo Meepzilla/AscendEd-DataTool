@@ -16,6 +16,7 @@ import type { TaskStepScore } from './task-analysis';
 import { trendWeight } from './trial-weights';
 import { aimStartDate, itemMasteryThroughPeriod, itemsNeedingPractice, vocabularyTotals } from './report-chart-views';
 import { AIM_RULE_SESSIONS, aimLine, aimStatus, aimValueAt, masterySessions, type AimLine, type AimStatus } from './aim-line';
+import { masteryReached, masteryRuleText, masteryWindow } from './goal-plan';
 
 // A written summary of a student's data for a date range, built from fixed sentence patterns (no AI).
 // Each goal is analysed once (analyzeGoal): average, range, latest value, how often and how many sessions in
@@ -203,7 +204,8 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
   const last = recorded[recorded.length - 1];
   const mastery = masterySessions(goal);
   const status: GoalStatus = recorded.length === 0 ? 'no data'
-    : target !== undefined && streak >= mastery ? 'met'
+    // Mastery: the target met in X sessions in a row, or in X of the last Y when the goal plan sets a window.
+    : target !== undefined && masteryReached(goal, mastery, timeline.map(t => t.met)) ? 'met'
     : trend.kind;
   // Without a baseline date the aim line starts at this goal's first recorded session (in the whole history, not
   // just this period), as on the Reports chart.
@@ -256,9 +258,11 @@ function nextStep(a: GoalAnalysis): string | null {
     // A target already at the end of the scale (0 incidents, 100%, a rating of 5) can't be made harder.
     const max = goalMeasureInfo(a.goal).max;
     const atLimit = a.target !== undefined && (decrease ? a.target <= 0 : max !== undefined && a.target >= max);
+    const window = masteryWindow(a.goal, a.mastery);
+    const how = window === null ? `in ${a.streak} sessions in a row` : `in ${a.mastery} of the last ${window} sessions`;
     return atLimit
-      ? `The target was met in ${a.streak} sessions in a row; consider moving to the next step for this skill or reducing support.`
-      : `The target was met in ${a.streak} sessions in a row; consider ${decrease ? 'lowering' : 'raising'} the target or moving to the next step for this skill.`;
+      ? `The target was met ${how}; consider moving to the next step for this skill or reducing support.`
+      : `The target was met ${how}; consider ${decrease ? 'lowering' : 'raising'} the target or moving to the next step for this skill.`;
   }
   if (a.status === 'too few') return 'More sessions are needed before a trend can be judged.';
   // A goal whose latest session met the target isn't told it is moving away from it, whatever the trend.
@@ -272,7 +276,7 @@ function nextStep(a: GoalAnalysis): string | null {
     return `Progress has levelled off ${decrease ? 'above' : 'below'} the target; consider adjusting the approach or the level of support.`;
   }
   if (a.aimStatus === 'behind') return `The last ${AIM_RULE_SESSIONS} sessions were ${decrease ? 'above' : 'below'} the aim line; consider changing the instruction or support for this goal.`;
-  if (a.latestMet) return `The target was met in the most recent session; keep monitoring until it is met in ${plural(a.mastery, 'session')} in a row.`;
+  if (a.latestMet) return `The target was met in the most recent session; keep monitoring until it is met in ${masteryWindow(a.goal, a.mastery) === null ? `${plural(a.mastery, 'session')} in a row` : `${masteryRuleText(a.goal, a.mastery)} sessions`}.`;
   if (a.status === 'improving') return `Progress is moving ${hasTarget ? 'toward the target' : 'in the right direction'}; continue the current approach and keep monitoring.`;
   return null;
 }

@@ -2,7 +2,7 @@ import type { CustomGoalType, Goal, GoalType, TargetDirection } from '../types';
 import type { GoalMeasureInfo } from '../goal-measures';
 
 /** The goal fields measuring and formatting need; goals are measured by the type their data was entered as. */
-export type MeasuredGoal = Pick<Goal, 'type' | 'targetDirection' | 'dataCaptureType' | 'sessionTargetUses' | 'commMeasure' | 'commCountsEmerging' | 'customType' | 'sampleUnit' | 'wordCategory'>;
+export type MeasuredGoal = Pick<Goal, 'type' | 'targetDirection' | 'dataCaptureType' | 'sessionTargetUses' | 'commMeasure' | 'commCountsEmerging' | 'customType' | 'sampleUnit' | 'wordCategory'> & Partial<Pick<Goal, 'plan' | 'masterySessions'>>;
 
 /**
  * Everything the app needs to know about a goal type in one place: how its session data starts and is finalized on
@@ -28,7 +28,7 @@ export interface GoalTypeDefinition {
   /** Correct, incorrect and approximate responses for trial/accuracy types; null for other types. */
   responses(data: Record<string, any>): { correct: number; incorrect: number; approximate: number } | null;
   /** The result line shown under a goal's inputs in Data Entry, when applicable. */
-  accuracyText?(data: Record<string, any>): string;
+  accuracyText?(data: Record<string, any>, goal?: MeasuredGoal): string;
   /** Label, unit and chart axis bounds for the goal's measure. */
   measureInfo(goal: MeasuredGoal): GoalMeasureInfo;
   /** One session's measure, or null when nothing was recorded for the goal in that session. */
