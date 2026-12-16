@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.7.0",
+    date: "2026-12-16",
+    title: "Duplicate a Student's Goal",
+    summary: "Copy one of a student's goals, with all its settings, to make a similar goal without starting over.",
+    changes: [
+      { category: "added", summary: "Duplicate a Student's Goal", detail: "Edit Student and the student's profile have a Duplicate button beside each goal. It adds a copy right after the goal, named \"(copy)\", with the same type, target, goal plan, steps or items, baseline and dates, and opens it in Edit Goal so you can change what differs. The copy starts with no data; the original keeps its sessions. Duplicating an archived goal makes an active copy." },
+    ],
+  },
+  {
     version: "5.6.0",
     date: "2026-12-16",
     title: "Access Barriers in CSV Export; New Android App ID",

@@ -9,7 +9,7 @@ import type { Student, Goal, GoalTemplate, SessionData } from '@/lib/types';
 import { useModalState } from './use-modal-state';
 import { useDataStorage } from './use-data-storage';
 import { goalFromTemplate, hasTemplateGoal, recordRecentTemplates } from '@/lib/goal-templates';
-import { goalsWithAdded, goalsWithUpdated, goalsWithout, withStudentGoals } from '@/lib/goal-changes';
+import { duplicateGoal, goalsWithAdded, goalsWithDuplicate, goalsWithUpdated, goalsWithout, withStudentGoals } from '@/lib/goal-changes';
 import { generateUUID } from '@/lib/helpers';
 import * as secureStore from '@/lib/secure-store';
 import { byDateDesc, byName, hydrateLists, readList } from '@/lib/data-store';
@@ -56,6 +56,8 @@ interface StudentDataContextType {
   /** Adds one goal, or several in one save. */
   assignGoalToStudent: (studentId: string, goal: Goal | Goal[]) => Promise<boolean>;
   removeGoalFromStudent: (studentId: string, goalId: string) => Promise<boolean>;
+  /** Adds a copy of one of the student's goals right after it (duplicateGoal); resolves to the copy, or null. */
+  duplicateStudentGoal: (studentId: string, goalId: string) => Promise<Goal | null>;
   /**
    * `data` may be a function of the goal as it is stored when the change is written (not as it was rendered), for
    * changes worked out from the goal itself; it returns null when the stored goal needs no change, and then nothing
@@ -778,6 +780,20 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return true;
   }, [commitStudentGoals, toast, studentStillThere]);
 
+  const duplicateStudentGoal = useCallback(async (studentId: string, goalId: string): Promise<Goal | null> => {
+    if (!studentStillThere(studentId)) return null;
+    let copy: Goal | null = null;
+    const ok = await commitStudentGoals(studentId, goals => {
+      const source = goals.find(g => g.id === goalId);
+      if (!source) return goals;
+      copy = duplicateGoal(source, goals, generateUUID());
+      return goalsWithDuplicate(goals, goalId, copy);
+    }, new Date().toISOString());
+    if (!ok || !copy) return null;
+    toast({ title: "Goal duplicated", description: `Added "${(copy as Goal).name}".` });
+    return copy;
+  }, [commitStudentGoals, toast, studentStillThere]);
+
   const removeGoalFromStudent = useCallback(async (studentId: string, goalId: string): Promise<boolean> => {
       if (!studentStillThere(studentId)) return false;
       if (!(await commitStudentGoals(studentId, goals => goalsWithout(goals, goalId), new Date().toISOString()))) return false;
@@ -818,6 +834,7 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     addStudent: oneAtATime(addStudent), updateStudent: oneAtATime(updateStudent), deleteStudent: oneAtATime(deleteStudent),
     deleteStudents: oneAtATime(deleteStudents), importStudents: oneAtATime(importStudents),
     assignGoalToStudent: oneAtATime(assignGoalToStudent), removeGoalFromStudent: oneAtATime(removeGoalFromStudent),
+    duplicateStudentGoal: oneAtATime(duplicateStudentGoal),
     updateStudentGoal: oneAtATime(updateStudentGoal),
     addGoalTemplate: oneAtATime(addGoalTemplate), updateGoalTemplate: oneAtATime(updateGoalTemplate),
     deleteGoalTemplate: oneAtATime(deleteGoalTemplate), archiveGoalTemplates: oneAtATime(archiveGoalTemplates),
@@ -826,7 +843,7 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     mergeSessionRecords: oneAtATime(mergeSessionRecords), importSessions: oneAtATime(importSessions),
     restoreBackup: oneAtATime(restoreBackup),
   }), [oneAtATime, addStudent, updateStudent, deleteStudent, deleteStudents, importStudents, assignGoalToStudent,
-    removeGoalFromStudent, updateStudentGoal, addGoalTemplate, updateGoalTemplate, deleteGoalTemplate, archiveGoalTemplates,
+    removeGoalFromStudent, duplicateStudentGoal, updateStudentGoal, addGoalTemplate, updateGoalTemplate, deleteGoalTemplate, archiveGoalTemplates,
     assignTemplateToStudents, restoreBuiltInTemplates, addSession, updateSession, deleteSession, mergeSessionRecords,
     importSessions, restoreBackup]);
 
