@@ -31,6 +31,8 @@ interface BehaviorInputProps {
   goalId?: string;
   /** A communication goal recorded with this tool: the words say "times" and "response", not "behavior". */
   communication?: boolean;
+  /** False when the card shows its own notes box (a custom goal type). */
+  showNotes?: boolean;
 }
 
 /** Re-renders every `ms` while `active`, for timers that compute elapsed time from a start timestamp. */
@@ -72,7 +74,7 @@ const ObservationMinutes: React.FC<BehaviorInputProps & { hint: string }> = ({ d
   </Field>
 );
 
-const Notes: React.FC<BehaviorInputProps & { placeholder: string }> = ({ data, update, disabled, isLocked, placeholder }) => (
+const Notes: React.FC<BehaviorInputProps & { placeholder: string }> = ({ data, update, disabled, isLocked, placeholder, showNotes = true }) => showNotes === false ? null : (
   <Field label="Notes">
     <NotesTextarea
       value={data.notes || ''}
@@ -470,9 +472,11 @@ function useIntervalCue() {
   return { prepare, cue };
 }
 
-export const IntervalInput: React.FC<BehaviorInputProps> = (props) => {
-  const { data, update, interact, disabled, isLocked, goalId } = props;
-  const [remembered, setRemembered] = useState<Partial<IntervalSetup>>({});
+export const IntervalInput: React.FC<BehaviorInputProps & { defaultSetup?: Partial<IntervalSetup> }> = (props) => {
+  const { data, update, interact, disabled, isLocked, goalId, defaultSetup } = props;
+  // The setup last used for this goal on this device, else the goal type's own (a custom interval type), else the default.
+  const [rememberedOnDevice, setRemembered] = useState<Partial<IntervalSetup>>({});
+  const remembered = { ...defaultSetup, ...rememberedOnDevice };
   const [cueOn, setCueOn] = useState(false);
   const { prepare, cue } = useIntervalCue();
 

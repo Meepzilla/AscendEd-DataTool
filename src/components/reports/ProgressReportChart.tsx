@@ -2,6 +2,7 @@ import React from 'react';
 import { formatDate } from '@/lib/helpers';
 import { dateValue } from '@/lib/aim-line';
 import { captureTypeOf, countsCommEmerging } from '@/lib/goal-constants';
+import { isGasGoal } from '@/lib/gas';
 import type { GoalProgress } from '@/lib/report-narrative';
 
 // A small line chart of one goal's sessions for the printed progress report: one point per session, the target
@@ -32,7 +33,7 @@ export default function ProgressReportChart({ progress }: { progress: GoalProgre
   // GAS levels run -2 to +2: the scale spans the negative domain instead of clamping at 0,
   // which would plot every level at the baseline. Other types keep the [0, top] scale.
   const type = captureTypeOf(goal);
-  const isGas = type === 'GOAL_ATTAINMENT_SCALE';
+  const isGas = isGasGoal(goal);
   const isCommFunctions = type === 'COMMUNICATION_FUNCTIONS' && points.every(p => p.spontaneous !== undefined && p.emerging !== undefined);
   // The main line is what counts toward the goal: spontaneous uses, plus emerging forms when the goal counts them.
   // Emerging is drawn beside it either way.

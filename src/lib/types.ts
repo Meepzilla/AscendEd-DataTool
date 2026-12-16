@@ -96,11 +96,15 @@ export interface Goal {
 }
 
 /** How a custom goal type is measured; each method has its own inputs and measure (goal-types/custom.ts). */
-export const CUSTOM_MEASURE_KINDS = ['accuracy', 'counter', 'timer', 'rating', 'checklist', 'yesno', 'prompting', 'trials', 'latency', 'utterances'] as const;
+export const CUSTOM_MEASURE_KINDS = ['accuracy', 'counter', 'timer', 'rating', 'checklist', 'yesno', 'prompting', 'trials', 'latency', 'utterances', 'interval', 'gas', 'items', 'opportunities'] as const;
 export type CustomMeasureKind = typeof CUSTOM_MEASURE_KINDS[number];
+/** The custom measures recorded as a percentage (0-100). */
+export const CUSTOM_PERCENT_KINDS: readonly CustomMeasureKind[] = ['accuracy', 'checklist', 'yesno', 'prompting', 'trials', 'interval', 'items', 'opportunities'];
+/** The Goal Attainment Scale levels a custom attainment-scale type records (-2 to +2). */
+export const CUSTOM_GAS_LEVEL_COUNT = 5;
 
 /** The extra Reports charts a custom goal type can show under its progress chart (goal-types/custom.ts). */
-export const CUSTOM_CHART_IDS = ['responses', 'prompts', 'utterance-lengths', 'utterance-sample', 'step-completion', 'rating-levels', 'yesno-sessions'] as const;
+export const CUSTOM_CHART_IDS = ['responses', 'prompts', 'utterance-lengths', 'utterance-sample', 'step-completion', 'rating-levels', 'yesno-sessions', 'attainment-levels', 'items-mastered'] as const;
 export type CustomChartId = typeof CUSTOM_CHART_IDS[number];
 
 /**
@@ -126,6 +130,14 @@ export interface CustomGoalType {
   latency?: { label: string };
   /** Utterance length (like Language Sample): whether utterances are counted in words or morphemes. */
   utterances?: { unit: 'words' | 'morphemes' };
+  /** Interval recording (like Behavior Interval): what is observed and the setup each session starts with. */
+  interval?: { label: string; method: 'partial' | 'whole' | 'momentary'; intervalSeconds: number; intervalCount: number };
+  /** Goal attainment scale (like Goal Attainment Scale): a description for each level, -2 first; blank ones use the general wording. */
+  gas?: { levelDescriptions: string[] };
+  /** Item mastery (like Item Mastery): the items each session marks correct or incorrect. */
+  itemList?: { items: string[] };
+  /** Opportunities (like Communication Opportunities): what each opportunity is and how many a session starts with. */
+  opportunities?: { label: string; count: number };
   /** Reports: the progress chart's style and which extra charts to show. Unset: a line and every extra chart that fits. */
   charts?: { style: 'line' | 'bar'; show: CustomChartId[] };
   /** levelLabels may be missing on a type made by another version or edited by hand: levels then show as numbers. */

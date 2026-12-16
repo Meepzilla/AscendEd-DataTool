@@ -8,7 +8,7 @@ import { goalMeasure, goalMeasureInfo, goalNotes, goalResponses, isLatencyGoal, 
 import { getGoalTypeDef } from './goal-types';
 import { compareSessionsOldestFirst, formatDate, formatDateOnly, formatGoalTarget, goalTypeLabel, parseDateOnly, plural } from './helpers';
 import { timePatterns, TIMING_MEASURE_LABELS, WEEKDAY_NAMES } from './behavior-timing';
-import { formatGasLevel } from './gas';
+import { formatGasLevel, isGasGoal } from './gas';
 import { formatSampleLength, goalSampleUnit, isSampleGoal, sessionMatchesGoalUnit, sessionSampleUnit, summarizeSample, utteranceLengths } from './language-sample';
 import { ITEM_MASTERY_RUN, itemHistory, listItems, type ItemHistory } from './item-mastery';
 import { VOCAB_GENERALIZED_SESSIONS, goalWordCategory, vocabUnitWord, vocabularyGrowthHistory } from './vocabulary-growth';
@@ -53,7 +53,7 @@ function measureName(goal: Goal): string {
 /** Like formatValue, but a GAS level is just its number: used inside brackets and ranges, where the level's
  *  wording in brackets would nest ("range -2 (much less than expected) to +1 (...)"). */
 function formatValueShort(goal: Goal, value: number): string {
-  return captureTypeOf(goal) === 'GOAL_ATTAINMENT_SCALE' ? formatGasLevel(round(value)) : formatValue(goal, value);
+  return isGasGoal(goal) ? formatGasLevel(round(value)) : formatValue(goal, value);
 }
 
 /** A value with the goal's unit, e.g. "72%", "3.5 min", "4 out of 5"; counts are plain numbers. */
@@ -227,7 +227,7 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
   return {
     mastery, aim, aimStatus: aimStatus(goal, aim, points),
     excludedSampleCount,
-    items: captureTypeOf(goal) === 'ITEM_MASTERY' ? itemMasteryThroughPeriod(goal, recorded, history).items : undefined,
+    items: isItemMasteryGoal(goal) ? itemMasteryThroughPeriod(goal, recorded, history).items : undefined,
     goal, number, recorded, values, target, streak, trend, status, unmeasured, unscored,
     unscoredSessions: unscoredRows.map(r => r.session),
     unmeasuredDates: unmeasuredRows.map(r => r.session.date),
@@ -339,6 +339,10 @@ function languageSampleSentence(name: string, goal: Goal, data: Record<string, a
  * Item mastery: how many of the items are mastered, which ones, and which still need work (missed at least once).
  * `items` counts the sessions before the period too (see itemMasteryThroughPeriod); without it, just `data`.
  */
+/** Item mastery goals, built-in or of a custom item-mastery type. */
+const isItemMasteryGoal = (goal: Goal) =>
+  captureTypeOf(goal) === 'ITEM_MASTERY' || (captureTypeOf(goal) === 'CUSTOM' && goal.customType?.kind === 'items');
+
 function itemMasterySentence(name: string, goal: Goal, data: Record<string, any>[], items?: ItemHistory[]): string | null {
   const history = (items ?? itemHistory(data, listItems(goal))).filter(h => h.tries > 0);
   if (!history.length) return null;
@@ -464,7 +468,7 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     const line = languageSampleSentence(name, goal, data, excludedSampleCount);
     if (line) lines.push(line);
   }
-  if (type === 'ITEM_MASTERY') {
+  if (isItemMasteryGoal(goal)) {
     const line = itemMasterySentence(name, goal, data, items);
     if (line) lines.push(line);
   }
@@ -656,8 +660,7 @@ function timingSentence(type: string, recorded: { session: SessionData; data: Re
 }
 
 function goalHeading(a: GoalAnalysis): string {
-  const type = captureTypeOf(a.goal);
-  return `Goal ${a.number}: ${a.goal.name} (${goalTypeLabel(a.goal)}${a.target !== undefined ? `; target ${type === 'GOAL_ATTAINMENT_SCALE' ? `level ${formatGasLevel(a.target)}` : formatGoalTarget(a.goal, a.target, a.goal.targetDirection, a.goal.sessionTargetUses)}` : ''})`;
+  return `Goal ${a.number}: ${a.goal.name} (${goalTypeLabel(a.goal)}${a.target !== undefined ? `; target ${isGasGoal(a.goal) ? `level ${formatGasLevel(a.target)}` : formatGoalTarget(a.goal, a.target, a.goal.targetDirection, a.goal.sessionTargetUses)}` : ''})`;
 }
 
 function targetSentence(a: GoalAnalysis): string | null {

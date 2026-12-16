@@ -1,5 +1,5 @@
 import * as secureStore from './secure-store';
-import { CUSTOM_CHART_IDS, CUSTOM_MEASURE_KINDS, type CustomGoalType, type Goal, type GoalTemplate, type TargetDirection } from './types';
+import { CUSTOM_CHART_IDS, CUSTOM_GAS_LEVEL_COUNT, CUSTOM_MEASURE_KINDS, CUSTOM_PERCENT_KINDS, type CustomGoalType, type Goal, type GoalTemplate, type TargetDirection } from './types';
 import { cloneCustomGoalType, makeCustomDef } from './goal-types/custom';
 import type { MeasuredGoal } from './goal-types/definition';
 import { HEX_COLOR, isReservedKey } from './helpers';
@@ -69,6 +69,23 @@ export function isValidStoredCustomGoalType(raw: unknown): raw is CustomGoalType
   if (ct.utterances !== undefined) {
     if (!isRecord(ct.utterances) || (ct.utterances.unit !== 'words' && ct.utterances.unit !== 'morphemes')) return false;
   }
+  if (ct.interval !== undefined) {
+    if (!isRecord(ct.interval) || !labelOk(ct.interval.label, 40)) return false;
+    if (ct.interval.method !== 'partial' && ct.interval.method !== 'whole' && ct.interval.method !== 'momentary') return false;
+    if (!intIn(ct.interval.intervalSeconds, 1, 3600) || !intIn(ct.interval.intervalCount, 1, 120)) return false;
+  }
+  if (ct.gas !== undefined) {
+    if (!isRecord(ct.gas) || !Array.isArray(ct.gas.levelDescriptions) || ct.gas.levelDescriptions.length > CUSTOM_GAS_LEVEL_COUNT) return false;
+    if (!ct.gas.levelDescriptions.every(d => typeof d === 'string' && d.length <= 200)) return false;
+  }
+  if (ct.itemList !== undefined) {
+    if (!isRecord(ct.itemList) || !Array.isArray(ct.itemList.items)) return false;
+    if (ct.itemList.items.length < 1 || ct.itemList.items.length > 100) return false;
+    if (!ct.itemList.items.every(s => typeof s === 'string' && s.trim().length >= 1 && s.trim().length <= 80)) return false;
+  }
+  if (ct.opportunities !== undefined) {
+    if (!isRecord(ct.opportunities) || !labelOk(ct.opportunities.label, 40) || !intIn(ct.opportunities.count, 1, 100)) return false;
+  }
   if (ct.charts !== undefined) {
     if (!isRecord(ct.charts)) return false;
     if (ct.charts.style !== 'line' && ct.charts.style !== 'bar') return false;
@@ -86,9 +103,14 @@ export function isValidStoredCustomGoalType(raw: unknown): raw is CustomGoalType
     if (ct.defaultTarget !== undefined && (typeof ct.defaultTarget !== 'number' || ct.defaultTarget < min || ct.defaultTarget > max)) return false;
   }
   if (ct.kind === 'checklist' && !isRecord(ct.checklist)) return false;
+  if (ct.kind === 'items' && !isRecord(ct.itemList)) return false;
   if (ct.defaultTarget !== undefined) {
-    if (typeof ct.defaultTarget !== 'number' || Number.isNaN(ct.defaultTarget) || ct.defaultTarget < 0 || ct.defaultTarget > 1000) return false;
-    if ((ct.kind === 'accuracy' || ct.kind === 'checklist' || ct.kind === 'yesno' || ct.kind === 'prompting' || ct.kind === 'trials') && ct.defaultTarget > 100) return false;
+    if (typeof ct.defaultTarget !== 'number' || Number.isNaN(ct.defaultTarget)) return false;
+    // An attainment-scale target is a level from -2 to +2; every other target is 0 to 1000.
+    if (ct.kind === 'gas') {
+      if (!Number.isInteger(ct.defaultTarget) || ct.defaultTarget < -2 || ct.defaultTarget > 2) return false;
+    } else if (ct.defaultTarget < 0 || ct.defaultTarget > 1000) return false;
+    if ((CUSTOM_PERCENT_KINDS as readonly string[]).includes(ct.kind) && ct.defaultTarget > 100) return false;
   }
   return true;
 }
@@ -162,7 +184,12 @@ function customUnitKey(ct: CustomGoalType | undefined): string {
     case 'yesno':
     case 'prompting':
     case 'trials':
+    case 'interval':
+    case 'items':
+    case 'opportunities':
       return 'percent';
+    case 'gas':
+      return 'gas';
     case 'counter':
       return ct.counter?.perMinute ? 'counter:per-minute' : 'counter:count';
     case 'timer':

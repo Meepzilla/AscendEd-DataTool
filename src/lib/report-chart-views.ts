@@ -16,6 +16,7 @@ import { isSampleGoal, sessionMatchesGoalUnit, utteranceLengths } from './langua
 import { taskAnalysisSummary } from './task-analysis';
 import { itemHistory, itemMasterySummary, listItems, masteredOverTime, type ItemHistory } from './item-mastery';
 import { vocabularyGrowthHistory, type VocabularyGrowthHistory } from './vocabulary-growth';
+import { customIntervalSetup } from './goal-types/custom';
 import type { TimeGrouping } from './report-filters';
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -326,8 +327,9 @@ function goalValueWeight(goal: Goal, data: Record<string, any>): number {
     const saved = Array.isArray(data.steps) ? data.steps.length : 0;
     return configured > 0 ? configured : saved;
   }
-  if (type === 'ITEM_MASTERY') return itemMasterySummary(data).tried;
+  if (type === 'ITEM_MASTERY' || (type === 'CUSTOM' && goal.customType?.kind === 'items')) return itemMasterySummary(data).tried;
   if (type === 'BEHAVIOR_INTERVAL') return summarizeIntervals(data).scored;
+  if (type === 'CUSTOM' && goal.customType?.kind === 'interval') return summarizeIntervals(data, Date.now(), customIntervalSetup(goal.customType)).scored;
   if (type === 'STORY_ELEMENTS') return scoreStory(data).maxPoints;
   if (isLatencyGoal(goal)) {
     return summarizeLatency(data).respondedCount;
@@ -987,7 +989,7 @@ export interface GoalTrialSequenceGroup {
 
 function isTrialGridOrSequencedGoal(goal: Goal): boolean {
   const cap = captureTypeOf(goal);
-  if (cap === 'CUSTOM') return goal.customType?.kind === 'trials';
+  if (cap === 'CUSTOM') return goal.customType?.kind === 'trials' || goal.customType?.kind === 'opportunities';
   const tool = toolTypeOf(cap);
   return tool === 'DISCRETE_TRIALS' || tool === 'SEQUENCED_TRIALS';
 }

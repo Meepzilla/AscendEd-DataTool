@@ -14,11 +14,17 @@ export const ITEM_MASTERY_RUN = 3;
 /** The most items one goal's list can hold. */
 export const MAX_LIST_ITEMS = 100;
 
-/** The goal's items (Edit Goal), trimmed, without blanks or repeats. */
-export function listItems(goal: Pick<Goal, 'listItems'> | null | undefined): string[] {
+/**
+ * The goal's items (Edit Goal), trimmed, without blanks or repeats. A goal of a custom item-mastery type takes
+ * them from its type (Settings → Custom goal types) instead.
+ */
+export function listItems(goal: (Pick<Goal, 'listItems'> & Partial<Pick<Goal, 'type' | 'customType'>>) | null | undefined): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const raw of Array.isArray(goal?.listItems) ? goal!.listItems : []) {
+  const source = goal?.type === 'CUSTOM' && goal.customType?.kind === 'items'
+    ? goal.customType.itemList?.items
+    : goal?.listItems;
+  for (const raw of Array.isArray(source) ? source : []) {
     const item = String(raw).trim();
     const key = item.toLowerCase();
     if (!item || seen.has(key)) continue;

@@ -8,12 +8,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Minus, Play, Square, RotateCcw, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { summarizeDuration } from '@/lib/goal-constants/behavior';
-import { defaultCustomGoalType } from '@/lib/goal-types/custom';
+import { customIntervalSetup, customItems, defaultCustomGoalType, withCustomGasDescriptions } from '@/lib/goal-types/custom';
 import type { CustomGoalType } from '@/lib/types';
 import { FormItem, FormLabel, type GoalInputContext } from './shared';
 import { TrialInputs } from './trials';
-import { LatencyInput } from './behavior-inputs';
+import { IntervalInput, LatencyInput } from './behavior-inputs';
 import LanguageSampleInput from './LanguageSampleInput';
+import ItemMasteryInput from './ItemMasteryInput';
+import { GasInputs } from './gas';
 
 function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.round(totalSeconds));
@@ -76,7 +78,48 @@ export function CustomGoalInputs({ ctx, customTypeOverride }: { ctx: GoalInputCo
             isLocked={isLocked}
             goalId={goal.id}
             communication
+            showNotes={false}
           />
+        );
+      case 'interval':
+        return (
+          <div className="space-y-1.5">
+            {ct.interval?.label && <FormLabel>{ct.interval.label}</FormLabel>}
+            <IntervalInput
+              data={data}
+              update={updateFields}
+              interact={handleInteraction}
+              disabled={isArchived}
+              isLocked={isLocked}
+              goalId={goal.id}
+              defaultSetup={customIntervalSetup(ct)}
+              showNotes={false}
+            />
+          </div>
+        );
+      case 'gas':
+        // Each level reads the goal's own description where it has one, else the type's, else the general wording.
+        return <GasInputs ctx={{ ...ctx, goal: withCustomGasDescriptions({ ...goal, type: 'CUSTOM', customType: ct }) }} showNotes={false} />;
+      case 'items':
+        return (
+          <ItemMasteryInput
+            items={customItems(ct)}
+            data={data}
+            update={next => handleChange('items', next)}
+            interact={handleInteraction}
+            disabled={isArchived}
+            isLocked={isLocked}
+            goalId={goal.id}
+            showNotes={false}
+            emptyHint="This goal type has no items yet. Add them in Settings → Custom goal types."
+          />
+        );
+      case 'opportunities':
+        return (
+          <div className="space-y-1.5">
+            <FormLabel>{ct.opportunities?.label || 'Opportunities'}</FormLabel>
+            <TrialInputs ctx={ctx} />
+          </div>
         );
       case 'utterances':
         return (

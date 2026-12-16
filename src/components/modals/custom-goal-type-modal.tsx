@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Trash2, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { CUSTOM_MEASURE_KINDS, type CustomChartId, type CustomGoalType, type CustomMeasureKind, type Goal, type TargetDirection } from '@/lib/types';
+import { CUSTOM_GAS_LEVEL_COUNT, CUSTOM_MEASURE_KINDS, type CustomChartId, type CustomGoalType, type CustomMeasureKind, type Goal, type TargetDirection } from '@/lib/types';
 import { CustomGoalTypeSchema } from '@/lib/schemas';
 import {
   CUSTOM_MEASURE_KIND_INFO,
@@ -18,9 +18,12 @@ import {
   customChartOptions,
   customChartShown,
   customChartStyle,
+  customIntervalSetup,
   defaultCustomGoalType,
   makeCustomDef,
 } from '@/lib/goal-types/custom';
+import { INTERVAL_LENGTHS_SECONDS, INTERVAL_METHODS, MAX_INTERVALS, type IntervalMethod } from '@/lib/goal-constants/behavior';
+import { GAS_LEVELS, formatGasLevel } from '@/lib/gas';
 import { formatGoalTarget } from '@/lib/helpers';
 import { applyFieldChange, clearTrials, cycleTrial, goalAccuracyText, scoreNextTrial, undoLastTrial } from '@/lib/goal-input-logic';
 import { CustomGoalInputs } from '@/components/forms/goal-inputs/custom';
@@ -63,6 +66,14 @@ function sampleValuesFor(ct: CustomGoalType): number[] {
       return [12, 10, 9, 7, 6, 4];
     case 'utterances':
       return [1.8, 2.1, 2.3, 2.6, 2.9, 3.2];
+    case 'interval':
+      return ct.direction === 'decrease' ? [60, 50, 45, 35, 25, 20] : [40, 50, 55, 65, 70, 80];
+    case 'gas':
+      return [-2, -1, -1, 0, 0, 1];
+    case 'items':
+      return [40, 50, 55, 65, 75, 85];
+    case 'opportunities':
+      return [40, 50, 60, 60, 70, 80];
   }
 }
 
@@ -91,8 +102,9 @@ export default function CustomGoalTypeModal({
     const defaultTarget = kind === 'rating'
       ? Math.max(draft.rating?.min ?? 1, (draft.rating?.max ?? 5) - 1)
       : CUSTOM_MEASURE_KIND_INFO[kind].defaultTarget;
-    // A response time aims to come down; switching to or from it sets the matching direction.
-    const direction: TargetDirection = kind === 'latency' ? 'decrease' : draft.kind === 'latency' ? 'increase' : draft.direction;
+    // A response time aims to come down and an attainment level up; switching to or from either sets the direction.
+    const direction: TargetDirection = kind === 'latency' ? 'decrease'
+      : kind === 'gas' || draft.kind === 'latency' ? 'increase' : draft.direction;
     const next: CustomGoalType = { ...draft, kind, defaultTarget, direction };
     setDraft(next);
     setPreviewData(makeCustomDef(next).initialData());
@@ -544,6 +556,186 @@ export default function CustomGoalTypeModal({
                 </div>
               )}
 
+              {draft.kind === 'interval' && (() => {
+                const setup = customIntervalSetup(draft);
+                const setInterval = (fields: Partial<NonNullable<CustomGoalType['interval']>>) => {
+                  const next = { ...draft, interval: { label: draft.interval?.label ?? 'On task', ...setup, ...fields } };
+                  setDraft(next);
+                  setPreviewData(makeCustomDef(next).initialData());
+                };
+                return (
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="custom-interval-label">What is observed?</Label>
+                      <Input
+                        id="custom-interval-label"
+                        value={draft.interval?.label ?? 'On task'}
+                        onChange={(e) => setDraft({ ...draft, interval: { ...setup, label: e.target.value } })}
+                        placeholder="e.g., On task, Engaged with peers"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="custom-interval-method">Method</Label>
+                        <Select value={setup.method} onValueChange={(v) => setInterval({ method: v as IntervalMethod })}>
+                          <SelectTrigger id="custom-interval-method" className="w-52"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {INTERVAL_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="custom-interval-length">Interval</Label>
+                        <Select value={String(setup.intervalSeconds)} onValueChange={(v) => setInterval({ intervalSeconds: Number(v) })}>
+                          <SelectTrigger id="custom-interval-length" className="w-24"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from(new Set([...INTERVAL_LENGTHS_SECONDS, setup.intervalSeconds])).sort((a, b) => a - b).map(sec => (
+                              <SelectItem key={sec} value={String(sec)}>{sec < 60 ? `${sec} s` : `${sec / 60} min`}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="custom-interval-count">Intervals</Label>
+                        <Input
+                          id="custom-interval-count"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={MAX_INTERVALS}
+                          className="w-24"
+                          value={setup.intervalCount}
+                          onChange={(e) => {
+                            const n = Math.floor(Number(e.target.value));
+                            if (Number.isFinite(n) && n >= 1) setInterval({ intervalCount: Math.min(MAX_INTERVALS, n) });
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {INTERVAL_METHODS.find(m => m.value === setup.method)?.hint} Each session starts with this setup; it can still be changed in Data Entry.
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {draft.kind === 'gas' && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">What each level looks like (optional)</Label>
+                  <div className="space-y-1.5">
+                    {GAS_LEVELS.map((info, i) => (
+                      <div key={info.level} className="flex items-center gap-1.5">
+                        <span className="w-6 text-right text-xs font-semibold text-muted-foreground">{formatGasLevel(info.level)}</span>
+                        <Input
+                          aria-label={`Level ${formatGasLevel(info.level)} description`}
+                          value={draft.gas?.levelDescriptions?.[i] ?? ''}
+                          onChange={(e) => {
+                            const next = Array.from({ length: CUSTOM_GAS_LEVEL_COUNT }, (_, j) => draft.gas?.levelDescriptions?.[j] ?? '');
+                            next[i] = e.target.value;
+                            setDraft({ ...draft, gas: { levelDescriptions: next } });
+                          }}
+                          placeholder={info.description}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">0 is the expected outcome. Blank levels use the general wording shown. A goal can still give its own descriptions.</p>
+                </div>
+              )}
+
+              {draft.kind === 'items' && (
+                <div className="space-y-2">
+                  <Label>Items</Label>
+                  <div className="space-y-1.5">
+                    {(draft.itemList?.items ?? []).map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <span className="w-5 text-right text-xs text-muted-foreground">{idx + 1}.</span>
+                        <Input
+                          aria-label={`Item ${idx + 1}`}
+                          value={item}
+                          onChange={(e) => {
+                            const items = [...(draft.itemList?.items ?? [])];
+                            items[idx] = e.target.value;
+                            const next = { ...draft, itemList: { items } };
+                            setDraft(next);
+                            setPreviewData(makeCustomDef(next).initialData());
+                          }}
+                          placeholder={`Item ${idx + 1}`}
+                          className="h-8 text-xs"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 shrink-0"
+                          onClick={() => {
+                            const items = (draft.itemList?.items ?? []).filter((_, i) => i !== idx);
+                            const next = { ...draft, itemList: { items: items.length ? items : [''] } };
+                            setDraft(next);
+                            setPreviewData(makeCustomDef(next).initialData());
+                          }}
+                          aria-label={`Remove item ${idx + 1}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={(draft.itemList?.items?.length ?? 0) >= 100}
+                    onClick={() => {
+                      const items = [...(draft.itemList?.items ?? []), `Item ${(draft.itemList?.items?.length ?? 0) + 1}`];
+                      const next = { ...draft, itemList: { items } };
+                      setDraft(next);
+                      setPreviewData(makeCustomDef(next).initialData());
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" />Add item
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">An item counts as mastered once it is correct 3 sessions in a row. Items not tried in a session are left out.</p>
+                </div>
+              )}
+
+              {draft.kind === 'opportunities' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="custom-opps-label">What is each opportunity?</Label>
+                    <Input
+                      id="custom-opps-label"
+                      value={draft.opportunities?.label ?? 'Opportunities'}
+                      onChange={(e) => setDraft({ ...draft, opportunities: { count: draft.opportunities?.count ?? 10, label: e.target.value } })}
+                      placeholder="e.g., Requests, Greetings"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="custom-opps-count">Opportunities per session</Label>
+                    <Input
+                      id="custom-opps-count"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={100}
+                      className="w-28"
+                      value={draft.opportunities?.count ?? 10}
+                      onChange={(e) => {
+                        const n = Math.floor(Number(e.target.value));
+                        const count = Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 10;
+                        const next = { ...draft, opportunities: { label: draft.opportunities?.label ?? 'Opportunities', count } };
+                        setDraft(next);
+                        setPreviewData(makeCustomDef(next).initialData());
+                      }}
+                    />
+                  </div>
+                  <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+                    Each opportunity is scored on a grid, and the prompt it needed is tallied below the card. The number can still be changed for a session in Data Entry.
+                  </p>
+                </div>
+              )}
+
               {draft.kind === 'yesno' && (
                 <div className="space-y-1">
                   <Label htmlFor="custom-yesno-question">Session question</Label>
@@ -562,7 +754,9 @@ export default function CustomGoalTypeModal({
                 <Input
                   id="custom-default-target"
                   type="number"
-                  step="any"
+                  step={draft.kind === 'gas' ? 1 : 'any'}
+                  min={draft.kind === 'gas' ? -2 : 0}
+                  max={draft.kind === 'gas' ? 2 : undefined}
                   value={draft.defaultTarget ?? ''}
                   onChange={(e) => setDraft({
                     ...draft,
@@ -575,6 +769,7 @@ export default function CustomGoalTypeModal({
                 <Select
                   value={draft.direction}
                   onValueChange={(val) => setDraft({ ...draft, direction: val as TargetDirection })}
+                  disabled={draft.kind === 'gas'}
                 >
                   <SelectTrigger id="custom-direction">
                     <SelectValue />
@@ -590,7 +785,7 @@ export default function CustomGoalTypeModal({
             <div className="space-y-2 border-t border-border pt-3">
               <Label className="text-xs font-semibold">Extras on each goal card</Label>
               <div className="flex flex-wrap gap-4">
-                {draft.kind !== 'prompting' && <label className="flex items-center gap-2 text-xs cursor-pointer">
+                {draft.kind !== 'prompting' && draft.kind !== 'opportunities' && <label className="flex items-center gap-2 text-xs cursor-pointer">
                   <Checkbox
                     checked={Boolean(draft.extras?.promptLevel)}
                     onCheckedChange={(checked) => setDraft({
@@ -688,7 +883,7 @@ export default function CustomGoalTypeModal({
                   </Badge>
                 </div>
                 <CustomGoalInputs ctx={previewCtx} customTypeOverride={draft} />
-                {(draft.extras?.promptLevel || draft.kind === 'prompting') && (
+                {(draft.extras?.promptLevel || draft.kind === 'prompting' || draft.kind === 'opportunities') && (
                   <PromptLevelCounters
                     captureType="CUSTOM"
                     data={previewData}

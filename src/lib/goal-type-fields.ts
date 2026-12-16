@@ -1,4 +1,5 @@
 import { captureTypeOf, hasTargetDirection } from './goal-constants/behavior';
+import { isGasGoal } from './gas';
 import type { CustomGoalType, TargetDirection } from './types';
 
 // Fields that only mean something for some data capture methods, tidied when a goal or template's method changes
@@ -29,7 +30,7 @@ export function withFieldsForCaptureType<T extends TypedFields>(item: T): T {
   if (capture === 'CUSTOM' && item.customType && item.type !== 'CUSTOM') set({ type: 'CUSTOM' });
   if (item.type === 'CUSTOM' && capture !== 'CUSTOM') set({ type: capture, customType: undefined });
   if (item.targetDirection !== undefined && !hasTargetDirection(capture)) set({ targetDirection: undefined });
-  if (typeof item.baseline === 'number' && item.baseline < 0 && capture !== 'GOAL_ATTAINMENT_SCALE') set({ baseline: undefined });
+  if (typeof item.baseline === 'number' && item.baseline < 0 && !isGasGoal({ type: capture, customType: item.customType })) set({ baseline: undefined });
 
   if (next === item) return item;
   // Leave the tidied fields out instead of storing them as undefined.

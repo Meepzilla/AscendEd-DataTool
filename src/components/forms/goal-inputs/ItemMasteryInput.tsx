@@ -20,6 +20,10 @@ interface Props {
   disabled?: boolean;
   isLocked?: boolean;
   goalId: string;
+  /** False when the card shows its own notes box (a custom goal type). */
+  showNotes?: boolean;
+  /** Where the list is edited, for the message shown when it is empty. */
+  emptyHint?: string;
 }
 
 const RESULTS: { result: Exclude<ItemResult, ''>; label: string; icon: React.ReactNode }[] = [
@@ -27,12 +31,12 @@ const RESULTS: { result: Exclude<ItemResult, ''>; label: string; icon: React.Rea
   { result: 'incorrect', label: 'Incorrect', icon: <X className="h-4 w-4" aria-hidden="true" /> },
 ];
 
-export default function ItemMasteryInput({ items, data, update, interact, disabled, isLocked, goalId }: Props) {
+export default function ItemMasteryInput({ items, data, update, interact, disabled, isLocked, goalId, showNotes = true, emptyHint }: Props) {
   const scores = itemScores(data, items);
   if (scores.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        This goal has no items yet. Add them in Students → the student → Edit Assigned Goal → Items.
+        {emptyHint ?? 'This goal has no items yet. Add them in Students → the student → Edit Assigned Goal → Items.'}
       </p>
     );
   }
@@ -77,7 +81,7 @@ export default function ItemMasteryInput({ items, data, update, interact, disabl
           ? `${summary.correct} of ${summary.tried} items tried correct (${Math.round(summary.percent ?? 0)}%)`
           : `0 of ${scores.length} items tried`}
       </p>
-      <div className="space-y-1">
+      {showNotes && <div className="space-y-1">
         <Label htmlFor={`im-notes-${goalId}`} className="text-xs">Notes</Label>
         <NotesTextarea
           id={`im-notes-${goalId}`}
@@ -87,7 +91,7 @@ export default function ItemMasteryInput({ items, data, update, interact, disabl
           className="text-sm"
           disabled={disabled || isLocked}
         />
-      </div>
+      </div>}
     </div>
   );
 }
