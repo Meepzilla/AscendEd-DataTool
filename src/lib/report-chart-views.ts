@@ -1,3 +1,4 @@
+import { commTrials } from './communication-trials';
 import type { Goal, PromptType, SessionData, TrialStatus } from './types';
 import {
   captureTypeOf, commUsesMinimum, countsCommEmerging, measuresCommUses, scoreStory, summarizeCommunicationFunctions, summarizeIntervals, summarizeLatency, toolTypeOf,
@@ -38,12 +39,14 @@ export interface RecordedGoalSession {
 
 /**
  * Sessions where something was recorded for `goal`, oldest first.
- * With `includeUnansweredLatency`, latency sessions with trials but no completed response time are included with `value: NaN`.
+ * With `includeUnscored`, sessions with data but no measure are included with `value: NaN`: latency sessions with
+ * trials but no completed response time, and Communication Trials sessions with attempts but nothing scored (only
+ * declined, inaccessible or another mode), whose attempts the Reports views still show.
  */
 export function collectRecordedGoalSessions(
   goal: Goal,
   sessions: SessionData[],
-  includeUnansweredLatency = false,
+  includeUnscored = false,
   /** Every session of the student (any date): a vocabulary growth goal counts the words used before `sessions` too. */
   history?: SessionData[],
 ): RecordedGoalSession[] {
@@ -56,7 +59,10 @@ export function collectRecordedGoalSessions(
     // morphemes series (and the other way round), so a unit change can't read as progress.
     if (isSampleGoal(goal) && !sessionMatchesGoalUnit(data, goal)) continue;
     let value = goalMeasure(goal, data);
-    if (value === null && includeUnansweredLatency && isLatencyGoal(goal) && summarizeLatency(data).trialCount > 0) {
+    if (value === null && includeUnscored && isLatencyGoal(goal) && summarizeLatency(data).trialCount > 0) {
+      value = Number.NaN;
+    }
+    if (value === null && includeUnscored && captureTypeOf(goal) === 'COMMUNICATION_TRIALS' && commTrials(data).length > 0) {
       value = Number.NaN;
     }
     if (value === null) continue;

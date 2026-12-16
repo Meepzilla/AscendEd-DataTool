@@ -30,8 +30,8 @@ export default function CsvExportWarning({ studentName, open, onCancel, onConfir
           <AlertDialogTitle>Export {studentName}&apos;s data as a CSV file?</AlertDialogTitle>
           <AlertDialogDescription>
             {deidentified
-              ? <>The de-identified file holds IDs only (student ID, session ID, goal ID, dates, minutes, and goal
-                measures), with no student name, no notes, and no free-text fields, and the file name has no student
+              ? <>The de-identified file holds IDs only (student ID, session ID, goal ID, dates, minutes, access
+                barriers, and goal measures), with no student name, no notes, and no free-text fields, and the file name has no student
                 name in it. It is still plain text, so save it only somewhere your district approves for student
                 records, don&apos;t email it unencrypted, and delete it when you no longer need it.</>
               : <>The file contains the student&apos;s name and session data in plain text, readable by anyone who has it. Save it

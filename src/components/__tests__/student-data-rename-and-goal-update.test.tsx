@@ -144,6 +144,29 @@ describe('renaming a student', () => {
   });
 });
 
+describe('duplicating a goal', () => {
+  it('stores a copy right after the original and returns it; sessions are untouched', async () => {
+    const root = await mount();
+    const sessionsBefore = JSON.stringify(stored.get(KEYS.sessions));
+    let copy: Goal | null = null;
+    await act(async () => { copy = await api.duplicateStudentGoal('s1', 'g1'); });
+    const goals = (stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.goals;
+    expect(goals.map(g => g.name)).toEqual(['Follow directions', 'Follow directions (copy)']);
+    expect(copy).toMatchObject({ id: goals[1].id, name: 'Follow directions (copy)' });
+    expect(goals[1].id).not.toBe('g1');
+    expect(JSON.stringify(stored.get(KEYS.sessions))).toBe(sessionsBefore);
+    act(() => root.unmount());
+  });
+
+  it('returns null for a goal that is not there', async () => {
+    const root = await mount();
+    let copy: Goal | null = {} as Goal;
+    await act(async () => { copy = await api.duplicateStudentGoal('s1', 'missing'); });
+    expect(copy).toBeNull();
+    act(() => root.unmount());
+  });
+});
+
 describe('updating a goal that was removed meanwhile', () => {
   it('returns false and says the goal was removed instead of reporting success', async () => {
     const root = await mount();

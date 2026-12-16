@@ -308,7 +308,11 @@ const GoalChartCard: React.FC<{
   const direction = goalDirection(goal);
   const target = goal.sessionTargetValue;
   const recorded = useMemo(() => recordedSessions(goal, sessions, false, history), [goal, sessions, history]);
+  // Also the sessions with data but no measure (value NaN): latency with no response, and Communication Trials
+  // sessions where nothing could be scored (only declined, inaccessible or another mode).
   const behaviorRecorded = useMemo(() => recordedSessions(goal, sessions, true, history), [goal, sessions, history]);
+  // Communication Trials views list every session with attempts, scored or not; other breakdowns use measured sessions.
+  const breakdownRecorded = type === 'COMMUNICATION_TRIALS' ? behaviorRecorded : recorded;
   const hasNotes = useMemo(() => goalHasNotes(sessions, goal.id), [sessions, goal.id]);
   const gasTick = (level: number) => (level > 0 ? `+${level}` : String(level));
 
@@ -682,7 +686,7 @@ const GoalChartCard: React.FC<{
             )}
           </div>
         )}
-        {recorded.length > 0 && <GoalBreakdowns goal={goal} recorded={recorded} history={history} />}
+        {breakdownRecorded.length > 0 && <GoalBreakdowns goal={goal} recorded={breakdownRecorded} history={history} />}
         {behaviorRecorded.length > 0 && BEHAVIOR_GOAL_TYPES.includes(toolTypeOf(type)) && <BehaviorTimeCharts type={type} recorded={behaviorRecorded} />}
         {activeView !== 'table' && notes.length > 0 && (
           <div>

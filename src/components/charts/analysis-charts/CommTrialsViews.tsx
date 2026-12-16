@@ -9,15 +9,15 @@ import type { Goal } from '@/lib/types';
 import { useStudentData } from '@/hooks/use-student-data';
 import { formatDate } from '@/lib/helpers';
 import { goalMeasureInfo } from '@/lib/goal-measures';
-import { RANKED_SUPPORT, SUPPORT_CODES, outcomeGroup, studentModes } from '@/lib/communication-trials';
+import { RANKED_SUPPORT, SUPPORT_CODES, barrierLabel, outcomeGroup, studentModes, type AccessBarrier } from '@/lib/communication-trials';
 import {
-  CONTEXT_FIELDS, durationRows, fadingDirection, frequencyRows, generalization, promptFading, trialTable,
+  CONTEXT_FIELDS, barrierSummary, durationRows, fadingDirection, frequencyRows, generalization, promptFading, trialTable,
 } from '@/lib/comm-views';
 import type { RecordedGoalSession } from '@/lib/report-chart-views';
 
 // Reports views for a Communication Trials goal (Trial-by-trial, Frequency, Prompt fading, Generalization) and the
 // Duration view for a Communication Duration goal. Worked out in comm-views.ts; nothing here scores a declined or
-// inaccessible opportunity, and access barriers are never read.
+// inaccessible opportunity. Access barriers are shown beside each session as context and never enter a measure.
 
 const VIEWS = [
   { id: 'trials', label: 'Trial-by-trial' },
@@ -41,6 +41,30 @@ function Region({ label, children }: { label: string; children: React.ReactNode 
 const th = 'px-2 py-1 text-left font-medium text-muted-foreground';
 const td = 'px-2 py-1 align-top';
 
+/** A session's access barriers in a table cell; a dash when none were noted. */
+function BarriersCell({ barriers }: { barriers: AccessBarrier[] }) {
+  return (
+    <td className={cn(td, 'text-muted-foreground')}>
+      {barriers.length ? <span className="text-amber-700 dark:text-amber-400">{barriers.map(barrierLabel).join(', ')}</span> : '—'}
+    </td>
+  );
+}
+
+/** How often access barriers were noted over the sessions shown, as context for the data. Nothing when none were. */
+export function AccessBarrierSummary({ recorded }: { recorded: RecordedGoalSession[] }) {
+  const s = barrierSummary(recorded);
+  if (!s.withBarriers) return null;
+  return (
+    <p className="flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200" data-testid="access-barrier-summary">
+      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>
+        Access barriers noted in {s.withBarriers} of {s.sessions} {s.sessions === 1 ? 'session' : 'sessions'}:{' '}
+        {s.byBarrier.map(b => `${barrierLabel(b.id)} (${b.count})`).join(', ')}. Shown as context; they never change a score.
+      </span>
+    </p>
+  );
+}
+
 export function CommTrialsViews({ goal, recorded }: { goal: Goal; recorded: RecordedGoalSession[] }) {
   const [view, setView] = useState<ViewId>('trials');
   const { students } = useStudentData();
@@ -59,6 +83,7 @@ export function CommTrialsViews({ goal, recorded }: { goal: Goal; recorded: Reco
           </button>
         ))}
       </div>
+      <AccessBarrierSummary recorded={recorded} />
       {older > 0 && view !== 'fading' && view !== 'generalization' && (
         <p className="text-xs text-muted-foreground">The last {TABLE_SESSIONS} sessions. Narrow the date range to see earlier ones.</p>
       )}
@@ -79,7 +104,7 @@ function TrialByTrial({ recorded, modes }: { recorded: RecordedGoalSession[]; mo
     <Region label="Trial-by-trial">
       <table className="w-full text-xs">
         <caption className="sr-only">One row per opportunity, with the mode, the least support and the outcome</caption>
-        <thead><tr className="border-b"><th className={th}>Date</th><th className={th}>#</th><th className={th}>Mode</th><th className={th}>Support</th><th className={th}>Outcome</th></tr></thead>
+        <thead><tr className="border-b"><th className={th}>Date</th><th className={th}>#</th><th className={th}>Mode</th><th className={th}>Support</th><th className={th}>Outcome</th><th className={th}>Access barriers</th></tr></thead>
         <tbody>
           {sessions.map(s => s.rows.map(r => (
             <tr key={`${s.sessionId}-${r.n}`} className={cn('border-b last:border-0', r.n === 1 && 'border-t-2')}>
@@ -88,6 +113,7 @@ function TrialByTrial({ recorded, modes }: { recorded: RecordedGoalSession[]; mo
               <td className={td}>{r.mode}</td>
               <td className={td} title={r.supportLabel}><span className="font-bold">{r.support}</span> <span className="text-muted-foreground">{SUPPORT_CODES.find(c => c.code === r.support)?.chip}</span></td>
               <td className={cn(td, outcomeGroup(r.outcomeId) === 'success' ? 'text-green-700 dark:text-green-400' : outcomeGroup(r.outcomeId) === 'not-yet' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>{r.outcome}</td>
+              {r.n === 1 ? <BarriersCell barriers={s.barriers} /> : <td className={td} />}
             </tr>
           )))}
         </tbody>
@@ -105,7 +131,7 @@ function Frequency({ goal, recorded }: { goal: Goal; recorded: RecordedGoalSessi
         <caption className="sr-only">Successful opportunities per session, with the routine, session length and opportunity count</caption>
         <thead><tr className="border-b">
           <th className={th}>Date</th><th className={th}>Routine</th><th className={th}>Length</th>
-          <th className={th}>Opportunities</th><th className={th}>Successful</th><th className={th}>Per minute</th><th className={th}>Not scored</th>
+          <th className={th}>Opportunities</th><th className={th}>Successful</th><th className={th}>Per minute</th><th className={th}>Not scored</th><th className={th}>Access barriers</th>
         </tr></thead>
         <tbody>
           {rows.map(r => (
@@ -117,6 +143,7 @@ function Frequency({ goal, recorded }: { goal: Goal; recorded: RecordedGoalSessi
               <td className={cn(td, 'font-semibold')}>{r.successes}</td>
               <td className={td}>{r.perMinute ?? '—'}</td>
               <td className={cn(td, 'text-muted-foreground')}>{[r.declined && `${r.declined} declined`, r.inaccessible && `${r.inaccessible} inaccessible`].filter(Boolean).join(', ') || '—'}</td>
+              <BarriersCell barriers={r.barriers} />
             </tr>
           ))}
         </tbody>
@@ -157,13 +184,14 @@ function PromptFading({ goal, recorded }: { goal: Goal; recorded: RecordedGoalSe
       <Region label="Successes at each support level">
         <table className="w-full text-xs">
           <caption className="sr-only">Successful opportunities at each support level, per session</caption>
-          <thead><tr className="border-b"><th className={th}>Date</th>{RANKED_SUPPORT.map(c => <th key={c} className={th} title={SUPPORT_CODES.find(s => s.code === c)?.label}>{c}</th>)}<th className={th}>Least</th></tr></thead>
+          <thead><tr className="border-b"><th className={th}>Date</th>{RANKED_SUPPORT.map(c => <th key={c} className={th} title={SUPPORT_CODES.find(s => s.code === c)?.label}>{c}</th>)}<th className={th}>Least</th><th className={th}>Access barriers</th></tr></thead>
           <tbody>
             {points.slice(-TABLE_SESSIONS).map(p => (
               <tr key={p.sessionId} className="border-b last:border-0 tabular-nums">
                 <td className={td}>{dateText(p.date)}</td>
                 {RANKED_SUPPORT.map(c => <td key={c} className={td}>{p.successesBySupport[c] || <span className="text-muted-foreground">·</span>}</td>)}
                 <td className={cn(td, 'font-bold')}>{p.code ?? '—'}</td>
+                <BarriersCell barriers={p.barriers} />
               </tr>
             ))}
           </tbody>
@@ -238,13 +266,14 @@ export function DurationSupports({ recorded }: { recorded: RecordedGoalSession[]
       <Region label="Duration with supports present">
         <table className="w-full text-xs">
           <caption className="sr-only">Minutes engaged per session and the supports present</caption>
-          <thead><tr className="border-b"><th className={th}>Date</th><th className={th}>Time engaged</th><th className={th}>Supports present</th></tr></thead>
+          <thead><tr className="border-b"><th className={th}>Date</th><th className={th}>Time engaged</th><th className={th}>Supports present</th><th className={th}>Access barriers</th></tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.sessionId} className="border-b last:border-0 tabular-nums">
                 <td className={td}>{dateText(r.date)}</td>
                 <td className={td}>{Math.round(r.minutes * 10) / 10} min</td>
                 <td className={td}>{r.supports.length ? r.supports.map(c => `${c} ${SUPPORT_CODES.find(s => s.code === c)?.chip}`).join(', ') : <span className="text-muted-foreground">None noted</span>}</td>
+                <BarriersCell barriers={r.barriers} />
               </tr>
             ))}
           </tbody>
