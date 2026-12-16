@@ -1,6 +1,7 @@
 
 'use client';
 
+import { barrierLabel, cleanBarriers } from '@/lib/communication-trials';
 import React from 'react';
 import GenericModal from './generic-modal';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,15 @@ export default function ViewSessionDetailsModal({ session, isOpen, onClose }: Vi
                   <strong>Service minutes:</strong> <ServiceMinutesSummary session={session} />
                 </div>
               )}
+              {session.accessBarriers?.length ? (
+                <div className="md:col-span-2 flex items-start gap-2">
+                  <Info className="h-5 w-5 text-muted-foreground mt-0.5"/>
+                  <div>
+                    <strong>Access barriers:</strong> {cleanBarriers(session.accessBarriers).map(barrierLabel).join(', ')}
+                    <p className="text-xs text-muted-foreground">Recorded with the session; not part of any score.</p>
+                  </div>
+                </div>
+              ) : null}
               <div className="md:col-span-2 flex items-start gap-2">
                 <FileText className="h-5 w-5 text-muted-foreground mt-0.5"/>
                 <div>

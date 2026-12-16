@@ -18,6 +18,8 @@ import MissedSessionDialog from '@/components/data-entry/MissedSessionDialog';
 import ServiceMinutesField from '@/components/ServiceMinutesField';
 import type { MissedReason } from '@/lib/attendance';
 import GoalDataInputComponent from '@/components/forms/goal-data-input';
+import AccessBarriersField from '@/components/AccessBarriersField';
+import type { AccessBarrier } from '@/lib/communication-trials';
 
 interface StudentDataCardProps {
   student: Student;
@@ -38,6 +40,7 @@ interface StudentDataCardProps {
   /** The session's length from the shared start and end times; null while either is unset. */
   sessionDuration: number | null;
   handleServiceMinutesChange: (studentId: string, next: Partial<Record<ServiceType, number>> | undefined) => void;
+  handleAccessBarriersChange: (studentId: string, next: AccessBarrier[] | undefined) => void;
   setDataEntryShowArchivedByStudentId: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setDataEntryVisibleGoalCountByStudentId: React.Dispatch<React.SetStateAction<Record<string, number>>>;
   handleGoalDataChange: (studentId: string, goalId: string, updatedField: string, newData: GoalDataUpdater) => void;
@@ -64,6 +67,7 @@ const StudentDataCard: React.FC<StudentDataCardProps> = ({
   handleInputChange,
   sessionDuration,
   handleServiceMinutesChange,
+  handleAccessBarriersChange,
   setDataEntryShowArchivedByStudentId,
   setDataEntryVisibleGoalCountByStudentId,
   handleGoalDataChange,
@@ -249,6 +253,14 @@ const StudentDataCard: React.FC<StudentDataCardProps> = ({
               disabled={isStudentAccessLocked}
             />
           </div>
+          {state.originalGoalHeaders.some(g => !g.isArchived && (g.dataCaptureType || g.type) === 'COMMUNICATION_TRIALS') || state.accessBarriers?.length ? (
+            <AccessBarriersField
+              value={state.accessBarriers}
+              onChange={next => handleAccessBarriersChange(student.id, next)}
+              idSuffix={student.id}
+              disabled={isStudentAccessLocked}
+            />
+          ) : null}
         </CardContent>
       </ScrollArea>
     </Card>

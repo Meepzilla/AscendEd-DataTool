@@ -112,6 +112,7 @@ export function formatGoalTarget(
     return `${sign} ${target} s average`;
   }
   if (type === 'COMMUNICATION_OPPORTUNITIES') return `${target}% of opportunities`;
+  if (type === 'COMMUNICATION_TRIALS') return `${target}% of scored opportunities`;
   if (type === 'LANGUAGE_SAMPLE') return `MLU ≥ ${formatSampleLength(target, sampleUnit(typeof typeOrGoal === 'object' ? typeOrGoal : null))}`;
   if (type === 'ITEM_MASTERY') return `${target}% of items correct`;
   if (type === 'VOCABULARY_GROWTH') {

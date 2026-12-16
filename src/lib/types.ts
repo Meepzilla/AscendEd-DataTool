@@ -12,6 +12,8 @@ export interface Student {
   isArchived?: boolean; // New field for archiving
   /** IEP dates and required service minutes (student profile → Overview → Edit IEP Details). */
   iep?: StudentIep;
+  /** The student's own labels for the communication modes, and added modes (communication-trials.ts). */
+  commModes?: import('./communication-trials').CommModeLegend;
 }
 
 export type ServicePer = 'week' | 'month' | 'year';
@@ -165,6 +167,8 @@ export const BUILT_IN_GOAL_TYPE_VALUES = [
   'LANGUAGE_SAMPLE',
   'ITEM_MASTERY',
   'VOCABULARY_GROWTH',
+  // One row per opportunity: mode, least support and outcome (communication-trials.ts).
+  'COMMUNICATION_TRIALS',
 ] as const;
 
 export const GOAL_TYPE_VALUES = [
@@ -232,6 +236,8 @@ export interface SessionData {
   missed?: { reason: import('./attendance').MissedReason; note?: string };
   /** Explicit per-type minutes for the session; absent means the whole session counts as Related Service. */
   serviceMinutes?: Partial<Record<ServiceType, number>>;
+  /** Access barriers seen in the session (communication-trials.ts). Kept apart from goal data: never part of a score. */
+  accessBarriers?: import('./communication-trials').AccessBarrier[];
   userId?: string;
 }
 
@@ -268,6 +274,8 @@ export interface StudentSessionState {
   notes: string;
   /** The session's minutes split across service types; undefined counts the whole session as Related Service. */
   serviceMinutes?: Partial<Record<ServiceType, number>>;
+  /** Access barriers seen in the session; saved on the session, never in goal data. */
+  accessBarriers?: import('./communication-trials').AccessBarrier[];
   goalData: Record<string, SessionGoalData['data']>;
   originalGoalHeaders: Goal[];
 }

@@ -21,6 +21,7 @@ import {
 import { COMMUNICATION_FIELDS } from './communication';
 import { STORY_ELEMENTS_FIELDS } from './story-elements';
 import { BEHAVIOR_FIELDS, BEHAVIOR_GOAL_TYPES } from './behavior';
+import { COMMUNICATION_TRIALS_FIELDS } from '../communication-trials';
 
 export * from './communication';
 export * from './story-elements';
@@ -43,6 +44,7 @@ export const GOAL_TYPE_FIELDS: Record<GoalType, Record<string, any>> = {
   ...GAS_FIELDS,
   ...LANGUAGE_SAMPLE_FIELDS,
   ...VOCABULARY_GROWTH_FIELDS,
+  ...COMMUNICATION_TRIALS_FIELDS,
 } as Record<GoalType, Record<string, any>>;
 
 // Dynamically generate the GOAL_TYPES object from the keys of GOAL_TYPE_FIELDS.
@@ -60,4 +62,6 @@ export const defaultTemplateKey = (template: Pick<GoalTemplate, 'name' | 'defaul
 
 // Goal types that record prompting in their own fields, so the general prompt level counters are hidden.
 // Task analysis scores a prompt level per step instead of tallying prompts.
-export const GOAL_TYPES_WITHOUT_PROMPT_COUNTERS: GoalType[] = ['COMMUNICATION_FUNCTIONS', 'STORY_ELEMENTS', 'TASK_ANALYSIS', 'GOAL_ATTAINMENT_SCALE', ...BEHAVIOR_GOAL_TYPES, 'COMMUNICATION_COUNT', 'COMMUNICATION_DURATION', 'RESPONSE_TIME', 'LANGUAGE_SAMPLE', 'ITEM_MASTERY', 'VOCABULARY_GROWTH'];
+export const GOAL_TYPES_WITHOUT_PROMPT_COUNTERS: GoalType[] = ['COMMUNICATION_FUNCTIONS', 'STORY_ELEMENTS', 'TASK_ANALYSIS', 'GOAL_ATTAINMENT_SCALE', ...BEHAVIOR_GOAL_TYPES, 'COMMUNICATION_COUNT', 'COMMUNICATION_DURATION', 'RESPONSE_TIME', 'LANGUAGE_SAMPLE', 'ITEM_MASTERY', 'VOCABULARY_GROWTH',
+  // Each row records its own support code (I, V, G, M, P, R), so the prompt counters would count it twice.
+  'COMMUNICATION_TRIALS'];

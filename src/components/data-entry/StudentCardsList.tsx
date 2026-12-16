@@ -1,6 +1,7 @@
 
 'use client';
 
+import type { AccessBarrier } from '@/lib/communication-trials';
 import React from 'react';
 import type { GoalDataUpdater, ServiceType, Student, StudentSessionState } from '@/lib/types';
 import type { MissedReason } from '@/lib/attendance';
@@ -27,6 +28,7 @@ interface StudentCardsListProps {
   handleInputChange: (studentId: string, field: 'activity' | 'notes', value: string) => void;
   sessionDuration: number | null;
   handleServiceMinutesChange: (studentId: string, next: Partial<Record<ServiceType, number>> | undefined) => void;
+  handleAccessBarriersChange: (studentId: string, next: AccessBarrier[] | undefined) => void;
   handleGoalDataChange: (studentId: string, goalId: string, field: string, value: GoalDataUpdater) => void;
   handleMoveGoal: (studentId: string, goalId: string, direction: 'up' | 'down') => void;
   addStudentSlot: () => void;
@@ -53,6 +55,7 @@ const StudentCardsList: React.FC<StudentCardsListProps> = ({
   handleInputChange,
   sessionDuration,
   handleServiceMinutesChange,
+  handleAccessBarriersChange,
   handleGoalDataChange,
   handleMoveGoal,
   addStudentSlot,
@@ -92,6 +95,7 @@ const StudentCardsList: React.FC<StudentCardsListProps> = ({
             handleInputChange={handleInputChange}
             sessionDuration={sessionDuration}
             handleServiceMinutesChange={handleServiceMinutesChange}
+            handleAccessBarriersChange={handleAccessBarriersChange}
             handleGoalDataChange={handleGoalDataChange}
             handleMoveGoal={handleMoveGoal}
             isStudentAccessLocked={isStudentAccessLocked}

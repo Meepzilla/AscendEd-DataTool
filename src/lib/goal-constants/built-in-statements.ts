@@ -20,6 +20,8 @@ function criterion(type: GoalType, target: number | undefined): string {
     case 'FEEDING_SWALLOWING':
     case 'COMMUNICATION_OPPORTUNITIES':
       return `in ${t}% of opportunities`;
+    case 'COMMUNICATION_TRIALS':
+      return `in ${t}% of scored opportunities, in any mode`;
     case 'STORY_ELEMENTS':
       return `, with a story score of ${t}%,`;
     case 'QUALITATIVE_OBSERVATION':

@@ -1,3 +1,4 @@
+import { cleanBarriers } from './communication-trials';
 import { compareSessionsOldestFirst, parseDateOnly } from './helpers';
 import { sessionMinutes, sessionServiceMinutes } from './student-overview';
 import { SERVICE_TYPES, type Goal, type ServiceType, type SessionData, type SessionGoalData } from './types';
@@ -326,6 +327,8 @@ export function mergeSessions(sessions: SessionData[]): SessionData {
     goals,
     originalGoalHeaders,
     serviceMinutes,
+    // A barrier seen in any part was seen in the session. Session-level only: never part of a score.
+    accessBarriers: ordered.some(s => s.accessBarriers?.length) ? cleanBarriers(ordered.flatMap(s => s.accessBarriers ?? [])) : undefined,
   };
 }
 

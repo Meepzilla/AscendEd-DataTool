@@ -15,6 +15,7 @@ export interface GoalTypeScreenshot {
  */
 export const GOAL_TYPE_SCREENSHOTS: Record<BuiltInGoalType, GoalTypeScreenshot> = {
   AAC: { src: '/help/goal-types/aac.webp', width: 330, height: 323 },
+  COMMUNICATION_TRIALS: { src: '/help/goal-types/communication-trials.webp', width: 330, height: 836 },
   ARTICULATION: { src: '/help/goal-types/articulation.webp', width: 330, height: 323 },
   ITEM_MASTERY: { src: '/help/goal-types/item-mastery.webp', width: 330, height: 494 },
   LANGUAGE_SAMPLE: { src: '/help/goal-types/language-sample.webp', width: 330, height: 486 },

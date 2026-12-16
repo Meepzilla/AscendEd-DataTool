@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useConfetti } from '@/hooks/use-confetti';
 import { useStudentData } from '@/hooks/use-student-data';
 import { priorVocabularyWords } from '@/lib/vocabulary-growth';
+import { studentModes } from '@/lib/communication-trials';
 import { toolTypeOf } from '@/lib/goal-constants';
 import { usesPromptCounters } from '@/lib/goal-measures';
 import { applyFieldChange, clearTrials, cycleTrial, goalAccuracyText, scoreNextTrial, undoLastTrial } from '@/lib/goal-input-logic';
@@ -36,6 +37,7 @@ const TaskAnalysisInput = retryableLazy(() => import('./goal-inputs/TaskAnalysis
 const LanguageSampleInput = retryableLazy(() => import('./goal-inputs/LanguageSampleInput'));
 const ItemMasteryInput = retryableLazy(() => import('./goal-inputs/ItemMasteryInput'));
 const VocabularyGrowthInput = retryableLazy(() => import('./goal-inputs/VocabularyGrowthInput'));
+const CommunicationTrialsInput = retryableLazy(() => import('./goal-inputs/CommunicationTrialsInput'));
 const GasInputs = retryableLazy(() => import('./goal-inputs/gas').then(m => ({ default: m.GasInputs })));
 const CustomGoalInputs = retryableLazy(() => import('./goal-inputs/custom').then(m => ({ default: m.CustomGoalInputs })));
 const FrequencyInput = retryableLazy(() => import('./goal-inputs/behavior-inputs').then(m => ({ default: m.FrequencyInput })));
@@ -89,7 +91,7 @@ export default function GoalDataInputComponent({
 }: GoalDataInputComponentProps) {
   const { toast } = useToast();
   const { fire } = useConfetti();
-  const { sessions } = useStudentData();
+  const { sessions, students } = useStudentData();
 
   const handleInteraction = (e: React.SyntheticEvent<HTMLButtonElement>, callback: () => void) => {
     if (isArchived) return;
@@ -236,6 +238,17 @@ export default function GoalDataInputComponent({
             priorWords={studentId ? priorVocabularyWords(goal, sessions, studentId, excludeSessionId) : []}
             disabled={isArchived}
             isLocked={isLocked}
+            goalId={goal.id}
+          />
+        );
+      case 'COMMUNICATION_TRIALS':
+        return (
+          <CommunicationTrialsInput
+            modes={studentModes(students.find(s => s.id === studentId))}
+            data={data}
+            update={next => onChange('trials', next)}
+            interact={handleInteraction}
+            disabled={isArchived}
             goalId={goal.id}
           />
         );

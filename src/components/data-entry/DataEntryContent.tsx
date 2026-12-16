@@ -1,6 +1,7 @@
 
 'use client';
 
+import type { AccessBarrier } from '@/lib/communication-trials';
 import React, { useState, useEffect, useCallback, Suspense, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useStudentData } from '@/hooks/use-student-data';
 import { useAuth } from '@/hooks/use-auth';
@@ -356,7 +357,7 @@ export default function DataEntryContent() {
    */
   const startSave = (studentId: string, snapshot: StudentSessionState): SaveJob => {
     const student = students.find(s => s.id === studentId);
-    const cleared = student ? freshStudentState(student) : { ...snapshot, activity: '', notes: '', serviceMinutes: undefined, goalData: {} };
+    const cleared = student ? freshStudentState(student) : { ...snapshot, activity: '', notes: '', serviceMinutes: undefined, accessBarriers: undefined, goalData: {} };
     setStudentSessionStates(prev => ({ ...prev, [studentId]: cleared }));
     const id = beginDraftEntrySave(uid, studentId, snapshot, saveOwner);
     return { id, studentId, cleared, snapshot };
@@ -538,6 +539,17 @@ export default function DataEntryContent() {
     setStudentSessionStates(prev => ({
       ...prev,
       [studentId]: { ...prev[studentId], serviceMinutes: next },
+    }));
+  };
+
+  const handleAccessBarriersChange = (studentId: string, next: AccessBarrier[] | undefined) => {
+    if (isStudentAccessLocked) {
+      toast({ title: 'Access Locked', description: 'Student access is locked. Unlock to make changes.', variant: 'default' });
+      return;
+    }
+    setStudentSessionStates(prev => ({
+      ...prev,
+      [studentId]: { ...prev[studentId], accessBarriers: next },
     }));
   };
   
@@ -988,6 +1000,7 @@ export default function DataEntryContent() {
                   handleInputChange={handleInputChange}
                   sessionDuration={sessionMinutes({ time: sessionTime, endTime: sessionEndTime })}
                   handleServiceMinutesChange={handleServiceMinutesChange}
+                  handleAccessBarriersChange={handleAccessBarriersChange}
                   handleGoalDataChange={localHandleGoalDataChange}
                   handleMoveGoal={handleMoveGoal}
                   recordMissedSession={recordMissedSession}
