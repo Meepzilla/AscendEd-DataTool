@@ -9,7 +9,7 @@ import {
 } from '../report-chart-views';
 import { aimLine } from '../aim-line';
 import type { Goal, SessionData } from '../types';
-import { goal } from './helpers';
+import { goal, session } from './helpers';
 import { defaultCustomGoalType } from '../goal-types';
 
 function makeSession(
@@ -372,5 +372,17 @@ describe('reports accuracy fixes (C1, C2, C5)', () => {
     const byWeek = groupGoalPoints(fluencyGoal, recorded, 'week', null);
     expect(byWeek).toHaveLength(1);
     expect(byWeek[0].value).toBe(82);
+  });
+});
+
+describe('Communication Trials sessions with nothing scored', () => {
+  it('are left out of the measured series but included, unscored, when asked', () => {
+    const goal = { id: 'g-ct', name: 'Request help', type: 'COMMUNICATION_TRIALS', smartGoal: '' } as Goal;
+    const s = (date: string, outcomes: string[]) => session({
+      date, goals: [{ goalId: 'g-ct', goalName: 'Request help', goalType: 'COMMUNICATION_TRIALS', data: { trials: outcomes.map(outcome => ({ mode: 'aac', support: 'I', outcome })) } }],
+    });
+    const sessions = [s('2026-10-01', ['correct', 'incorrect']), s('2026-10-08', ['declined', 'declined']), s('2026-10-15', [])];
+    expect(collectRecordedGoalSessions(goal, sessions).map(r => r.value)).toEqual([50]);
+    expect(collectRecordedGoalSessions(goal, sessions, true).map(r => r.value)).toEqual([50, Number.NaN]);
   });
 });
