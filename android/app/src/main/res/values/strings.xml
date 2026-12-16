@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Tallymetrics</string>
     <string name="title_activity_main">Tallymetrics</string>
-    <string name="package_name">io.github.meepzilla.ascended</string>
-    <string name="custom_url_scheme">io.github.meepzilla.ascended</string>
+    <string name="package_name">io.github.meepzilla.tallymetrics</string>
+    <string name="custom_url_scheme">io.github.meepzilla.tallymetrics</string>
 </resources>
