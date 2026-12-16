@@ -9,6 +9,21 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.4.0",
+    date: "2026-12-16",
+    title: "Communication Trials and Goal Plans",
+    summary: "A new Communication Trials goal type for any-mode communication, goal plans with typed criteria, new report views and a session note written from the data.",
+    changes: [
+      { category: "added", summary: "Communication Trials Goal Type", detail: "Record each opportunity with a tap: the mode the student used (speech, AAC, sign, gesture, point, eye gaze, drawing/writing, multimodal), the least support that made the response accessible (I independent, V visual or environmental, G gesture or point, M model, P prompt, R repair) and the outcome. Correct, understood and repaired are successes; declined and inaccessible are recorded and never scored as failures. Every mode is always offered." },
+      { category: "added", summary: "Each Student's Own Mode Names", detail: "In Edit Student, give a mode the student's own name (for example, AAC as their device and page set) or add a mode. The eight core modes can be renamed but never removed or hidden." },
+      { category: "added", summary: "Access Barriers", detail: "Mark motor access, device location, visual field, fatigue, sensory load, an unfamiliar partner or other on the Data Entry card. Barriers are saved with the session, shown in its details, and never enter any score." },
+      { category: "added", summary: "Goal Plans", detail: "Edit Assigned Goal has an optional Goal Plan: a one-sentence opportunity definition shown on the goal's Data Entry card, the routine and partner, the access or support given, the functional response, the modes that count, a review date, the baseline in context (what the student does now, where, with which modes and support) and a data plan (who collects, where, how often, and whether another mode is scored or recorded as an attempt)." },
+      { category: "added", summary: "Typed Criteria and X-of-Y Mastery", detail: "A Communication Trials goal can be measured by percentage, frequency count, support level (successes at a chosen support or less), successful repair, or consistency across observations; the target, charts and reports follow it. Setting an observation window on any goal makes mastery the target met in X of the last Y sessions instead of X in a row." },
+      { category: "added", summary: "New Report Views", detail: "Communication Trials goals show trial-by-trial rows, a frequency table with session length and opportunity count, a prompt fading chart of the least support per session, and a generalization table comparing partner, setting and material that flags when more than one changed. Record the context on the Data Entry card when it differs from the plan. Communication Duration goals can note the supports present, shown beside the time engaged." },
+      { category: "added", summary: "Session Notes Written From the Data", detail: "Each Communication Trials session gets a note in a fixed order: context, communication action, mode, support, result and next step. Only the next step is typed, and it is optional. The note is shown on the Data Entry card and in the session's details." },
+    ],
+  },
+  {
     version: "5.3.5",
     date: "2026-12-16",
     title: "Faster Unlocking",

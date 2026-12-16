@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { Goal, GoalDataUpdater } from '@/lib/types';
 import { PARTNER_SUGGESTIONS, ROUTINE_SUGGESTIONS, criterionMeasure, criterionMeasureInfo, criterionOf, trialRulesOf } from '@/lib/goal-plan';
 import { CONTEXT_FIELDS, CONTEXT_TEXT_MAX, effectiveContext, type ContextKey } from '@/lib/comm-views';
+import { NEXT_STEP_MAX, commSessionNote } from '@/lib/session-note';
 import {
   SUPPORT_CODES, TRIAL_OUTCOMES, addCommTrial, commTrials, commTrialsResultText, modeLabel, outcomeGroup, removeCommTrial,
   type CommMode, type SupportCode, type TrialOutcome,
@@ -24,7 +25,7 @@ interface Props {
   disabled?: boolean;
   goalId: string;
   /** The goal, for its plan: the modes that count and the criterion (goal-plan.ts). */
-  goal?: Pick<Goal, 'plan'>;
+  goal?: Pick<Goal, 'plan'> & Partial<Pick<Goal, 'name'>>;
 }
 
 const OUTCOME_STYLE: Record<string, string> = {
@@ -137,7 +138,40 @@ export default function CommunicationTrialsInput({ modes, data, update, interact
       )}
 
       <ObservationContextFields data={data} update={update} disabled={disabled} goalId={goalId} goal={goal} />
+      <SessionNote data={data} update={update} disabled={disabled} goalId={goalId} goal={goal} modes={modes} />
     </div>
+  );
+}
+
+/**
+ * The session note, written from the data in order (context, communication action, mode, support, result) with
+ * an optional typed next step, the only free text. Shown once an opportunity is recorded.
+ */
+function SessionNote({ data, update, disabled, goalId, goal, modes }: Pick<Props, 'data' | 'update' | 'disabled' | 'goalId' | 'goal' | 'modes'>) {
+  const lines = commSessionNote({ name: goal?.name ?? '', plan: goal?.plan }, data, modes);
+  if (!lines) return null;
+  const setNext = (value: string) => update(current => {
+    const { nextStep: _old, ...rest } = current ?? {};
+    return value.trim() ? { ...rest, nextStep: value.slice(0, NEXT_STEP_MAX) } : rest;
+  });
+  return (
+    <details className="rounded-md border px-2 py-1" data-testid="session-note">
+      <summary className="min-h-9 cursor-pointer py-1.5 text-xs text-muted-foreground">Session note</summary>
+      <dl className="space-y-0.5 pb-1.5 text-xs">
+        {lines.filter(l => l.part !== 'next').map(l => (
+          <div key={l.part} className="flex gap-1.5">
+            <dt className="w-24 shrink-0 font-medium">{l.label}</dt>
+            <dd className="min-w-0 flex-1">{l.text}</dd>
+          </div>
+        ))}
+      </dl>
+      <label className="block space-y-0.5 pb-1.5 text-xs">
+        <span className="font-medium">Next step (optional)</span>
+        <input className="flex h-10 w-full rounded-md border border-input bg-background px-2 text-sm" disabled={disabled}
+          id={`${goalId}-next-step`} maxLength={NEXT_STEP_MAX} placeholder="e.g. Move the device to the left side of the tray"
+          value={typeof data?.nextStep === 'string' ? data.nextStep : ''} onChange={e => setNext(e.target.value)} />
+      </label>
+    </details>
   );
 }
 

@@ -60,7 +60,7 @@ const NOT_ADDED = new Set([
 ]);
 const STORY_PART_KEYS = new Set<string>(STORY_PARTS.map(p => p.key));
 const STORY_LINKING_KEYS = STORY_LINKING_WORDS.map(linkingWordField);
-const JOINED_TEXT_KEYS = new Set(['notes', 'details', 'observationNotes', 'secondaryBehaviors']);
+const JOINED_TEXT_KEYS = new Set(['notes', 'details', 'observationNotes', 'secondaryBehaviors', 'nextStep']);
 const PAIRED_LIST_KEYS = new Set(['episodeSeconds', 'episodeStarts', 'latencies', 'trialTimes']);
 
 const isBlank = (v: unknown) => v === null || (typeof v === 'string' && v.trim() === '');
