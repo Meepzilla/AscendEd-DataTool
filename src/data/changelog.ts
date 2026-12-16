@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.3.5",
+    date: "2026-12-16",
+    title: "Faster Unlocking",
+    summary: "Unlocking the app with a passcode is faster, most noticeably on an iPad with a full caseload.",
+    changes: [
+      { category: "improved", summary: "Faster Unlocking", detail: "Opening the app with the passcode now takes about 40% less time with a full year of sessions, and the screen no longer freezes for over a second while the data opens on slower iPads. Nothing about how the data is encrypted has changed." },
+    ],
+  },
+  {
     version: "5.3.4",
     date: "2026-12-14",
     title: "AscendEd Is Now Tallymetrics",

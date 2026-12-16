@@ -505,7 +505,12 @@ const b64Chunked = (bytes: Uint8Array) => {
 const unb64 = (text: string) => {
   if (typeof text !== 'string' || text.length === 0) throw new DamagedPasscodeSettingsError();
   try {
-    return Uint8Array.from(atob(text), c => c.charCodeAt(0));
+    // A plain loop, not Uint8Array.from(atob(text), fn): unlocking decodes every encrypted record, and the
+    // per-character callback made that the slowest part of unlocking a full caseload on an iPad.
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
   } catch {
     throw new DamagedPasscodeSettingsError();
   }
