@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Papa from 'papaparse';
-import { buildSessionsCsv, deidentifiedSessionRows, parseServiceMinutesByType, sessionsCsvFileName, unescapeCsvFormula } from '../session-csv';
+import { buildSessionsCsv, deidentifiedSessionRows, parseAccessBarriers, parseServiceMinutesByType, sessionsCsvFileName, unescapeCsvFormula } from '../session-csv';
+import { parseSessionCsvRows } from '../session-import';
 import { isPlaintextBackupAcknowledged, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT } from '../backup';
 import { session } from './helpers';
 
@@ -208,5 +209,35 @@ describe('parseServiceMinutesByType', () => {
     const deidRows = Papa.parse<Record<string, string>>(buildSessionsCsv([s], 'Ava', { deidentified: true }).csv, { header: true, skipEmptyLines: true }).data;
     expect(deidRows[0]['Goal Type']).toBe('FLUENCY_SYLLABLE_STUTTER');
     expect(deidRows[0]['Data Capture Type']).toBe('GOAL_ATTAINMENT_SCALE');
+  });
+});
+
+describe('access barriers column', () => {
+  const withBarriers = (accessBarriers: unknown) => ({
+    ...session({ goals: [{ goalId: 'g1', goalName: 'Request help', goalType: 'COMMUNICATION_TRIALS', data: { trials: [] } }] }),
+    accessBarriers,
+  }) as ReturnType<typeof session>;
+  const parse = (csv: string) => Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true }).data;
+
+  it('writes the barriers as labels, in list order, on identified and de-identified rows', () => {
+    const s = withBarriers(['fatigue', 'motor-access', 'not-a-barrier']);
+    expect(parse(buildSessionsCsv([s], 'Ava').csv)[0]['Access Barriers']).toBe('Motor access; Fatigue');
+    expect(parse(buildSessionsCsv([s], 'Ava', { deidentified: true }).csv)[0]['Access Barriers']).toBe('Motor access; Fatigue');
+    expect(parse(buildSessionsCsv([withBarriers(undefined)], 'Ava').csv)[0]['Access Barriers']).toBe('');
+  });
+
+  it('reads the cell back as the session\'s barriers, dropping anything unknown', () => {
+    expect(parseAccessBarriers('Motor access; Fatigue')).toEqual(['motor-access', 'fatigue']);
+    expect(parseAccessBarriers(' fatigue ;UNFAMILIAR PARTNER; banana; fatigue')).toEqual(['fatigue', 'unfamiliar-partner']);
+    expect(parseAccessBarriers('banana')).toBeUndefined();
+    expect(parseAccessBarriers('')).toBeUndefined();
+  });
+
+  it('round-trips through export and import', () => {
+    const [row] = parse(buildSessionsCsv([withBarriers(['device-location', 'other'])], 'Ava').csv);
+    const [imported] = parseSessionCsvRows([row]);
+    expect(imported.accessBarriers).toEqual(['device-location', 'other']);
+    const [plain] = parseSessionCsvRows([{ ...row, 'Access Barriers': '' }]);
+    expect(plain.accessBarriers).toBeUndefined();
   });
 });

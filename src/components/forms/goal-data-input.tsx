@@ -19,6 +19,10 @@ import { useToast } from '@/hooks/use-toast';
 import { useConfetti } from '@/hooks/use-confetti';
 import { useStudentData } from '@/hooks/use-student-data';
 import { priorVocabularyWords } from '@/lib/vocabulary-growth';
+import { studentModes } from '@/lib/communication-trials';
+import { opportunityLine } from '@/lib/goal-plan';
+import { cleanSupportsPresent } from '@/lib/comm-views';
+import { SUPPORT_CODES } from '@/lib/communication-trials';
 import { toolTypeOf } from '@/lib/goal-constants';
 import { usesPromptCounters } from '@/lib/goal-measures';
 import { applyFieldChange, clearTrials, cycleTrial, goalAccuracyText, scoreNextTrial, undoLastTrial } from '@/lib/goal-input-logic';
@@ -36,6 +40,7 @@ const TaskAnalysisInput = retryableLazy(() => import('./goal-inputs/TaskAnalysis
 const LanguageSampleInput = retryableLazy(() => import('./goal-inputs/LanguageSampleInput'));
 const ItemMasteryInput = retryableLazy(() => import('./goal-inputs/ItemMasteryInput'));
 const VocabularyGrowthInput = retryableLazy(() => import('./goal-inputs/VocabularyGrowthInput'));
+const CommunicationTrialsInput = retryableLazy(() => import('./goal-inputs/CommunicationTrialsInput'));
 const GasInputs = retryableLazy(() => import('./goal-inputs/gas').then(m => ({ default: m.GasInputs })));
 const CustomGoalInputs = retryableLazy(() => import('./goal-inputs/custom').then(m => ({ default: m.CustomGoalInputs })));
 const FrequencyInput = retryableLazy(() => import('./goal-inputs/behavior-inputs').then(m => ({ default: m.FrequencyInput })));
@@ -89,7 +94,7 @@ export default function GoalDataInputComponent({
 }: GoalDataInputComponentProps) {
   const { toast } = useToast();
   const { fire } = useConfetti();
-  const { sessions } = useStudentData();
+  const { sessions, students } = useStudentData();
 
   const handleInteraction = (e: React.SyntheticEvent<HTMLButtonElement>, callback: () => void) => {
     if (isArchived) return;
@@ -239,6 +244,18 @@ export default function GoalDataInputComponent({
             goalId={goal.id}
           />
         );
+      case 'COMMUNICATION_TRIALS':
+        return (
+          <CommunicationTrialsInput
+            modes={studentModes(students.find(s => s.id === studentId))}
+            data={data}
+            update={next => onChange('trials', next)}
+            goal={goal}
+            interact={handleInteraction}
+            disabled={isArchived}
+            goalId={goal.id}
+          />
+        );
       case 'COMMUNICATION_COUNT':
       case 'COMMUNICATION_DURATION':
       case 'RESPONSE_TIME':
@@ -268,7 +285,37 @@ export default function GoalDataInputComponent({
           communication: tool !== captureType,
         };
         if (tool === 'BEHAVIOR_FREQUENCY') return <FrequencyInput {...behaviorProps} />;
-        if (tool === 'BEHAVIOR_DURATION') return <DurationInput {...behaviorProps} />;
+        if (tool === 'BEHAVIOR_DURATION') {
+          if (captureType !== 'COMMUNICATION_DURATION') return <DurationInput {...behaviorProps} />;
+          // Communication duration: the time engaged, with the supports present noted (Reports → Duration).
+          const present = cleanSupportsPresent(data.supportsPresent);
+          return (
+            <>
+              <DurationInput {...behaviorProps} />
+              <fieldset className="space-y-1 pt-1">
+                <legend className="text-xs font-medium text-muted-foreground">Supports present</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUPPORT_CODES.map(s => {
+                    const on = present.includes(s.code);
+                    return (
+                      <button key={s.code} type="button" aria-pressed={on} disabled={isArchived || isLocked} title={s.label}
+                        aria-label={`${s.code}: ${s.label}`}
+                        onClick={e => handleInteraction(e, () => onChange('supportsPresent', current => {
+                          const next = cleanSupportsPresent(on ? present.filter(c => c !== s.code) : [...present, s.code]);
+                          const { supportsPresent: _old, ...rest } = current ?? {};
+                          return next.length ? { ...rest, supportsPresent: next } : rest;
+                        }))}
+                        className={cn('min-h-11 rounded-md border px-3 text-sm touch-manipulation disabled:opacity-50',
+                          on ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background hover:bg-accent')}>
+                        <span className="font-bold">{s.code}</span><span className="ml-1">{s.chip}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </>
+          );
+        }
         if (captureType === 'BEHAVIOR_INTERVAL') return <IntervalInput {...behaviorProps} />;
         if (tool === 'BEHAVIOR_LATENCY') return <LatencyInput {...behaviorProps} />;
         return <AbcInput {...behaviorProps} />;
@@ -341,6 +388,18 @@ export default function GoalDataInputComponent({
                     </div>
                   )}
                 </div>
+                {/* The goal plan's opportunity definition and context, so whoever takes data knows what to count. */}
+                {(() => {
+                  const { opportunity, context } = opportunityLine(goal);
+                  if (!opportunity && !context) return null;
+                  return (
+                    <p className="mt-1 text-xs leading-snug text-muted-foreground" data-testid="goal-opportunity">
+                      {opportunity && <><span className="font-medium text-foreground">Opportunity:</span> {opportunity}</>}
+                      {opportunity && context && ' · '}
+                      {context}
+                    </p>
+                  );
+                })()}
             </div>
         </div>
       </CardHeader>

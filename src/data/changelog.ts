@@ -9,12 +9,67 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
-    version: "5.4.0",
-    date: "2026-12-14",
+    version: "5.8.0",
+    date: "2026-12-16",
     title: "A New Address",
     summary: "Tallymetrics moves to tallymetrics.devinllewis-git.workers.dev; the old address shows how to bring your data across.",
     changes: [
       { category: "added", summary: "Tallymetrics Has a New Address", detail: "The app is now at tallymetrics.devinllewis-git.workers.dev. Data is saved under the address it was entered at, so it doesn't move by itself: opened at the old address, the app shows a notice with the steps (Back Up Now there, open the new address, Restore from Backup). Not now hides the notice until the app is next opened. The Android app isn't affected." },
+    ],
+  },
+  {
+    version: "5.7.0",
+    date: "2026-12-16",
+    title: "Duplicate a Student's Goal",
+    summary: "Copy one of a student's goals, with all its settings, to make a similar goal without starting over.",
+    changes: [
+      { category: "added", summary: "Duplicate a Student's Goal", detail: "Edit Student and the student's profile have a Duplicate button beside each goal. It adds a copy right after the goal, named \"(copy)\", with the same type, target, goal plan, steps or items, baseline and dates, and opens it in Edit Goal so you can change what differs. The copy starts with no data; the original keeps its sessions. Duplicating an archived goal makes an active copy." },
+    ],
+  },
+  {
+    version: "5.6.0",
+    date: "2026-12-16",
+    title: "Access Barriers in CSV Export; New Android App ID",
+    summary: "Session CSV exports include each session's access barriers, and the Android app's ID now matches the Tallymetrics name (a one-time move on Android only).",
+    changes: [
+      { category: "added", summary: "Access Barriers Column", detail: "The session CSV export has an Access Barriers column listing the barriers noted for each session (for example, \"Motor access; Fatigue\"), repeated on each of the session's goal rows like the other session columns. The de-identified export includes it too, since the barriers come from a fixed list and are never free text. Importing an exported file restores each session's barriers." },
+      { category: "improved", summary: "Android App ID Now Matches the Name", detail: "The Android app's ID is now io.github.meepzilla.tallymetrics instead of io.github.meepzilla.ascended. Android treats this as a different app, so the new version installs beside the old one and starts empty. To move: in the old app save a backup (Settings → Backup & Restore), install the new app, restore that backup there (Replace), check your students and sessions, then uninstall the old app. Uninstalling first deletes the old app's data. iPad Home Screen and browser use are unaffected." },
+    ],
+  },
+  {
+    version: "5.5.0",
+    date: "2026-12-16",
+    title: "Communication Reporting and Access Barriers",
+    summary: "Written summaries and progress reports now describe Communication Trials and Communication Duration goals, and access barriers are shown in Reports as context.",
+    changes: [
+      { category: "added", summary: "Communication Trials in Written Summaries", detail: "The Reports summary and Progress Report comments for a Communication Trials goal now give the attempts made in any mode, successes out of the scored opportunities, declined, inaccessible and other-mode attempts as counts left out of the score, the modes used (in the student's own mode names), successes by support, and the least support that led to a success when none was independent. Sessions where nothing could be scored still count toward these figures." },
+      { category: "added", summary: "Supports Present in Written Summaries", detail: "For a Communication Duration goal, the summary lists the supports noted as present and in how many sessions." },
+      { category: "added", summary: "Access Barriers in Reports", detail: "Communication Trials and Communication Duration goals show the access barriers noted in each session beside the trial-by-trial, frequency, prompt fading and duration tables, with a count of how often each was noted above the views. The written summary and Progress Report comments name them too. Barriers are context only and still never change a score." },
+      { category: "improved", summary: "Unscored Sessions in Communication Trials Views", detail: "A session where every opportunity was declined, inaccessible or in a mode the goal doesn't count now appears in the trial-by-trial, frequency, prompt fading and generalization views, with its access barriers. It still adds nothing to the goal's measure, chart or session count." },
+    ],
+  },
+  {
+    version: "5.4.0",
+    date: "2026-12-16",
+    title: "Communication Trials and Goal Plans",
+    summary: "A new Communication Trials goal type for any-mode communication, goal plans with typed criteria, new report views and a session note written from the data.",
+    changes: [
+      { category: "added", summary: "Communication Trials Goal Type", detail: "Record each opportunity with a tap: the mode the student used (speech, AAC, sign, gesture, point, eye gaze, drawing/writing, multimodal), the least support that made the response accessible (I independent, V visual or environmental, G gesture or point, M model, P prompt, R repair) and the outcome. Correct, understood and repaired are successes; declined and inaccessible are recorded and never scored as failures. Every mode is always offered." },
+      { category: "added", summary: "Each Student's Own Mode Names", detail: "In Edit Student, give a mode the student's own name (for example, AAC as their device and page set) or add a mode. The eight core modes can be renamed but never removed or hidden." },
+      { category: "added", summary: "Access Barriers", detail: "Mark motor access, device location, visual field, fatigue, sensory load, an unfamiliar partner or other on the Data Entry card. Barriers are saved with the session, shown in its details, and never enter any score." },
+      { category: "added", summary: "Goal Plans", detail: "Edit Assigned Goal has an optional Goal Plan: a one-sentence opportunity definition shown on the goal's Data Entry card, the routine and partner, the access or support given, the functional response, the modes that count, a review date, the baseline in context (what the student does now, where, with which modes and support) and a data plan (who collects, where, how often, and whether another mode is scored or recorded as an attempt)." },
+      { category: "added", summary: "Typed Criteria and X-of-Y Mastery", detail: "A Communication Trials goal can be measured by percentage, frequency count, support level (successes at a chosen support or less), successful repair, or consistency across observations; the target, charts and reports follow it. Setting an observation window on any goal makes mastery the target met in X of the last Y sessions instead of X in a row." },
+      { category: "added", summary: "New Report Views", detail: "Communication Trials goals show trial-by-trial rows, a frequency table with session length and opportunity count, a prompt fading chart of the least support per session, and a generalization table comparing partner, setting and material that flags when more than one changed. Record the context on the Data Entry card when it differs from the plan. Communication Duration goals can note the supports present, shown beside the time engaged." },
+      { category: "added", summary: "Session Notes Written From the Data", detail: "Each Communication Trials session gets a note in a fixed order: context, communication action, mode, support, result and next step. Only the next step is typed, and it is optional. The note is shown on the Data Entry card and in the session's details." },
+    ],
+  },
+  {
+    version: "5.3.5",
+    date: "2026-12-16",
+    title: "Faster Unlocking",
+    summary: "Unlocking the app with a passcode is faster, most noticeably on an iPad with a full caseload.",
+    changes: [
+      { category: "improved", summary: "Faster Unlocking", detail: "Opening the app with the passcode now takes about 40% less time with a full year of sessions, and the screen no longer freezes for over a second while the data opens on slower iPads. Nothing about how the data is encrypted has changed." },
     ],
   },
   {

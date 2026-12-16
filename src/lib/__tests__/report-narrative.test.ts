@@ -263,3 +263,66 @@ describe('task analysis NotDone and same-day trend handling', () => {
     expect(progress.trend).toBe('stable');
   });
 });
+
+describe('communication trials narrative', () => {
+  const ct = goal({ id: 'g5', name: 'Request help', type: 'COMMUNICATION_TRIALS', sessionTargetValue: 80 });
+  const t = (outcome: string, support = 'I', mode = 'aac') => ({ mode, support, outcome, at: null });
+  const s = (date: string, trials: ReturnType<typeof t>[]) =>
+    session({ date, goals: [{ goalId: 'g5', goalName: 'Request help', goalType: 'COMMUNICATION_TRIALS', data: { trials } }] });
+  const modesStudent = { ...student, commModes: { labels: { aac: 'Core board' } } } as Student;
+
+  it('reports attempts, successes, unscored rows, modes and supports, using the student\'s mode labels', () => {
+    const text = buildNarrative({
+      student: modesStudent, goals: [ct],
+      sessions: [
+        s('2026-11-02T09:00:00Z', [t('correct', 'M'), t('incorrect'), t('declined', 'I', 'sign')]),
+        s('2026-11-09T09:00:00Z', [t('understood', 'I', 'speech'), t('repaired', 'R'), t('inaccessible')]),
+      ],
+    });
+    expect(text).toContain('Ava made 6 communication attempts in any mode; 3 of 4 scored opportunities were successful (75%).');
+    expect(text).toContain('left out of the score: 1 declined and 1 inaccessible.');
+    expect(text).toMatch(/Modes used: Core board \(4\), .*Sign \(1\)/);
+    expect(text).toContain('Successful responses by support: independent 1, model 1 and repair 1.');
+    expect(text).not.toMatch(/No success was independent/);
+  });
+
+  it('keeps sessions with nothing scored in the counts, and names the least support when no success was independent', () => {
+    const text = buildNarrative({
+      student, goals: [ct],
+      sessions: [s('2026-11-02T09:00:00Z', [t('correct', 'G')]), s('2026-11-09T09:00:00Z', [t('declined'), t('declined')])],
+    });
+    expect(text).toContain('made 3 communication attempts');
+    expect(text).toContain('left out of the score: 2 declined.');
+    expect(text).toContain('the least support that led to a success was gesture or point.');
+  });
+
+  it('names the access barriers noted, as context, without changing the score', () => {
+    const withB = (date: string, trials: ReturnType<typeof t>[], accessBarriers?: string[]) =>
+      ({ ...s(date, trials), accessBarriers } as ReturnType<typeof s>);
+    const sessions = [
+      withB('2026-11-02T09:00:00Z', [t('correct'), t('incorrect')], ['fatigue', 'motor-access']),
+      withB('2026-11-09T09:00:00Z', [t('correct')], ['fatigue']),
+      withB('2026-11-16T09:00:00Z', [t('correct')]),
+    ];
+    const text = buildNarrative({ student, goals: [ct], sessions });
+    expect(text).toContain('Access barriers were noted in 2 of 3 sessions: fatigue (2 sessions) and motor access (1 session). They are reported as context and do not change any score.');
+    const plain = buildNarrative({ student, goals: [ct], sessions: sessions.map(x => ({ ...x, accessBarriers: undefined })) });
+    expect(text.replace(/ Access barriers were noted[^.]*\. They are reported as context and do not change any score\./, '')).toBe(plain);
+  });
+
+  it('carries the sentences into the progress report comment', () => {
+    const [row] = buildProgressReport({ student, goals: [ct], sessions: [s('2026-11-02T09:00:00Z', [t('correct'), t('incorrect')])] });
+    expect(row.comment).toContain('1 of 2 scored opportunities was successful (50%)');
+  });
+});
+
+describe('communication duration supports', () => {
+  it('lists the supports present by number of sessions', () => {
+    const cd = goal({ id: 'g6', name: 'Stay engaged', type: 'COMMUNICATION_DURATION', sessionTargetValue: 5 });
+    const s = (date: string, supportsPresent: string[]) => session({
+      date, goals: [{ goalId: 'g6', goalName: 'Stay engaged', goalType: 'COMMUNICATION_DURATION', data: { episodes: [{ start: '2026-11-02T09:00:00Z', end: '2026-11-02T09:05:00Z' }], totalSeconds: 300, recorded: true, supportsPresent } }],
+    });
+    const text = buildNarrative({ student, goals: [cd], sessions: [s('2026-11-02T09:00:00Z', ['V', 'M']), s('2026-11-09T09:00:00Z', ['V'])] });
+    expect(text).toContain('Supports present while engaged: visual or environmental support (2 sessions) and model (1 session).');
+  });
+});

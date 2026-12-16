@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignedGoalChanges, goalTemplateChanges, goalsWithAdded, goalsWithUpdated, goalsWithout, withStudentGoals } from '../goal-changes';
+import { assignedGoalChanges, duplicateGoal, goalTemplateChanges, goalsWithAdded, goalsWithDuplicate, goalsWithUpdated, goalsWithout, withStudentGoals } from '../goal-changes';
 import type { Goal, GoalTemplate, Student } from '../types';
 import { goal as goalBuilder } from './helpers';
 
@@ -191,5 +191,36 @@ describe('counting emerging forms', () => {
     expect(assignedGoalChanges(goal, { commCountsEmerging: false })).toEqual([]);
     const template = { id: 't1', name: 'Any means', type: 'COMMUNICATION_FUNCTIONS', smartGoalPrompt: 'p', generatedSmartGoal: 'g', createdAt: new Date(0), isDefault: false, userId: 'u', commCountsEmerging: true } as GoalTemplate;
     expect(goalFromTemplate(template).commCountsEmerging).toBe(true);
+  });
+});
+
+describe('duplicating a goal', () => {
+  const source = assigned({
+    id: 'g1', name: 'Say hello', isArchived: true, taskSteps: ['Wave', 'Say hi'], plan: { routine: 'Arrival', modes: ['aac'] },
+  });
+
+  it('keeps every setting with a new id and a "(copy)" name, active, and deep-copied', () => {
+    const copy = duplicateGoal(source, [source], 'g2');
+    expect(copy).toMatchObject({ id: 'g2', name: 'Say hello (copy)', sessionTargetValue: 80, targetDate: '2026-05-15', baseline: 40, taskSteps: ['Wave', 'Say hi'] });
+    expect(copy.isArchived).toBeUndefined();
+    expect(copy.plan).toEqual(source.plan);
+    copy.taskSteps!.push('Smile');
+    (copy.plan!.modes as string[]).push('sign');
+    expect(source.taskSteps).toEqual(['Wave', 'Say hi']);
+    expect(source.plan!.modes).toEqual(['aac']);
+  });
+
+  it('numbers further copies, also when copying a copy', () => {
+    const first = duplicateGoal(source, [source], 'g2');
+    const second = duplicateGoal(source, [source, first], 'g3');
+    expect(second.name).toBe('Say hello (copy 2)');
+    expect(duplicateGoal(first, [source, first, second], 'g4').name).toBe('Say hello (copy 3)');
+  });
+
+  it('places the copy right after its original', () => {
+    const a = assigned({ id: 'a' }), b = assigned({ id: 'b' }), c = assigned({ id: 'c' });
+    const copy = assigned({ id: 'b2' });
+    expect(goalsWithDuplicate([a, b, c], 'b', copy).map(g => g.id)).toEqual(['a', 'b', 'b2', 'c']);
+    expect(goalsWithDuplicate([a, c], 'b', copy).map(g => g.id)).toEqual(['a', 'c', 'b2']);
   });
 });

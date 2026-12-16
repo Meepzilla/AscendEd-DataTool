@@ -34,6 +34,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { hasTargetDirection } from '@/lib/goal-constants/behavior';
+import GoalPlanFields from './GoalPlanFields';
+import { studentModes } from '@/lib/communication-trials';
+import { masterySessions } from '@/lib/aim-line';
+import { toolTypeOf } from '@/lib/goal-constants';
 
 type EditAssignedGoalFormData = z.infer<typeof AssignedGoalEditSchema>;
 
@@ -99,6 +103,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
         isArchived: goalToEdit.isArchived || false,
         dataCaptureType: goalToEdit.dataCaptureType || goalToEdit.type,
         customType: goalToEdit.customType,
+        plan: goalToEdit.plan,
       });
     }
     // Only reset when a different goal is opened, so cross-tab reloads don't wipe in-progress edits.
@@ -107,12 +112,12 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
 
   // What changed, old to new, so the editor says plainly what saving will change. Compared against
   // the goal as it was, not against the form's dirty flags, so only real differences are listed.
-  const watched = form.watch(['name', 'smartGoal', 'sessionTargetValue', 'targetDate', 'taskSteps', 'baseline', 'baselineDate', 'gasLevelDescriptions', 'masterySessions', 'blankFills', 'targetDirection', 'isArchived', 'dataCaptureType', 'sessionTargetUses', 'listItems', 'sampleUnit', 'customType', 'commMeasure', 'wordCategory', 'commCountsEmerging']);
+  const watched = form.watch(['name', 'smartGoal', 'sessionTargetValue', 'targetDate', 'taskSteps', 'baseline', 'baselineDate', 'gasLevelDescriptions', 'masterySessions', 'blankFills', 'targetDirection', 'isArchived', 'dataCaptureType', 'sessionTargetUses', 'listItems', 'sampleUnit', 'customType', 'commMeasure', 'wordCategory', 'commCountsEmerging', 'plan']);
   const changes = React.useMemo(() => assignedGoalChanges(goalToEdit, {
     name: watched[0], smartGoal: watched[1], sessionTargetValue: watched[2], targetDate: watched[3],
     taskSteps: watched[4], baseline: watched[5], baselineDate: watched[6], gasLevelDescriptions: watched[7],
     masterySessions: watched[8], blankFills: watched[9], targetDirection: watched[10], isArchived: watched[11],
-    dataCaptureType: watched[12], sessionTargetUses: watched[13], listItems: watched[14], sampleUnit: watched[15], customType: watched[16], commMeasure: watched[17], wordCategory: watched[18], commCountsEmerging: watched[19] === true,
+    dataCaptureType: watched[12], sessionTargetUses: watched[13], listItems: watched[14], sampleUnit: watched[15], customType: watched[16], commMeasure: watched[17], wordCategory: watched[18], commCountsEmerging: watched[19] === true, plan: watched[20],
   }), [goalToEdit, watched]);
 
   const captureBefore = goalToEdit?.dataCaptureType || goalToEdit?.type;
@@ -359,6 +364,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
               customType: form.watch('customType'),
               wordCategory: form.watch('wordCategory'),
               commMeasure: form.watch('commMeasure'),
+              plan: form.watch('plan'),
             });
             return (
           <FormField
@@ -457,8 +463,17 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
           <p className="-mt-2 text-sm text-muted-foreground">
             The baseline is where the student started, in the goal&apos;s measure (e.g. 40 for 40%). With a target and a
             target date it draws an aim line on the charts and shows whether the student is on track. The goal counts as
-            mastered when the target is met in the set number of sessions in a row (3 if left blank).
+            mastered when the target is met in the set number of sessions in a row (3 if left blank), or in that many of
+            the last observations when the goal plan below sets an observation window.
           </p>
+
+          <GoalPlanFields
+            plan={form.watch('plan')}
+            onChange={next => form.setValue('plan', next, { shouldDirty: true })}
+            modes={studentModes(students.find(s => s.id === studentId))}
+            isCommTrials={toolTypeOf(captureNow ?? '') === 'COMMUNICATION_TRIALS'}
+            mastery={masterySessions({ ...goalToEdit, masterySessions: Number(form.watch('masterySessions')) || undefined })}
+          />
 
           <FormField
             control={form.control}

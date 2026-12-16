@@ -1,6 +1,9 @@
 
 'use client';
 
+import { barrierLabel, cleanBarriers, studentModes } from '@/lib/communication-trials';
+import { commSessionNote } from '@/lib/session-note';
+import { useStudentData } from '@/hooks/use-student-data';
 import React from 'react';
 import GenericModal from './generic-modal';
 import { Button } from '@/components/ui/button';
@@ -23,8 +26,13 @@ interface ViewSessionDetailsModalProps {
   onClose: () => void;
 }
 
+// Communication Trials: the rows, context and next step are read through the generated session note instead.
+const NOTE_KEYS = new Set(['trials', 'context', 'nextStep', 'numberOfTrials']);
+
 export default function ViewSessionDetailsModal({ session, isOpen, onClose }: ViewSessionDetailsModalProps) {
+  const { students } = useStudentData();
   if (!session) return null;
+  const modes = studentModes(students.find(s => s.id === session.studentId));
 
   return (
     <GenericModal
@@ -56,6 +64,15 @@ export default function ViewSessionDetailsModal({ session, isOpen, onClose }: Vi
                   <strong>Service minutes:</strong> <ServiceMinutesSummary session={session} />
                 </div>
               )}
+              {session.accessBarriers?.length ? (
+                <div className="md:col-span-2 flex items-start gap-2">
+                  <Info className="h-5 w-5 text-muted-foreground mt-0.5"/>
+                  <div>
+                    <strong>Access barriers:</strong> {cleanBarriers(session.accessBarriers).map(barrierLabel).join(', ')}
+                    <p className="text-xs text-muted-foreground">Recorded with the session; not part of any score.</p>
+                  </div>
+                </div>
+              ) : null}
               <div className="md:col-span-2 flex items-start gap-2">
                 <FileText className="h-5 w-5 text-muted-foreground mt-0.5"/>
                 <div>
@@ -92,8 +109,23 @@ export default function ViewSessionDetailsModal({ session, isOpen, onClose }: Vi
                         {originalGoal?.smartGoal && <CardDescription className="text-xs mt-1 line-clamp-2">{originalGoal.smartGoal}</CardDescription>}
                       </CardHeader>
                       <CardContent className="p-3 text-sm space-y-1">
+                        {(() => {
+                          if ((originalGoal?.dataCaptureType || originalGoal?.type || goalData.goalType) !== 'COMMUNICATION_TRIALS') return null;
+                          const lines = commSessionNote({ name: goalData.goalName, plan: originalGoal?.plan }, goalData.data, modes);
+                          if (!lines) return <p className="text-xs text-muted-foreground">No opportunities recorded.</p>;
+                          return (
+                            <dl className="space-y-1" data-testid="session-note-details">
+                              {lines.map(l => (
+                                <div key={l.part} className="grid grid-cols-[9rem_1fr] gap-2">
+                                  <dt className="text-muted-foreground">{l.label}</dt>
+                                  <dd className="font-medium text-foreground">{l.text}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          );
+                        })()}
                         {/* "recorded" is Data Entry's internal marker that the goal was worked on, not a data point. */}
-                        {Object.entries(goalData.data || {}).filter(([key]) => key !== 'recorded').map(([key, value]) => (
+                        {Object.entries(goalData.data || {}).filter(([key]) => key !== 'recorded' && !((originalGoal?.dataCaptureType || originalGoal?.type || goalData.goalType) === 'COMMUNICATION_TRIALS' && NOTE_KEYS.has(key))).map(([key, value]) => (
                           <div key={key} className="flex justify-between items-center">
                             <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1')}:</span>
                             <span className="font-medium text-foreground text-right">

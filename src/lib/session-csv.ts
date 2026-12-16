@@ -6,6 +6,7 @@ import { MISSED_REASON_SHORT } from './attendance';
 import { captureTypeOf } from './goal-constants';
 import { sessionMinutes, sessionServiceMinutes } from './student-overview';
 import { saveTextFile } from './save-file';
+import { ACCESS_BARRIERS, barrierLabel, cleanBarriers, type AccessBarrier } from './communication-trials';
 
 // Session export as CSV, one row per goal in each session (one row for a session without goals). Goal data
 // fields become "Goal Data: ..." columns; the import (import-data-modal) reads this same layout back.
@@ -49,6 +50,26 @@ export function parseServiceMinutesByType(value: string | undefined): Partial<Re
   return Object.keys(allocation).length > 0 ? allocation : undefined;
 }
 
+/**
+ * A session's access barriers as the export's "Access Barriers" cell ("Fatigue; Motor access"), in list order;
+ * empty when none were noted. Labels come from the fixed list, never free text, so the de-identified export keeps it.
+ */
+export function formatAccessBarriers(value: unknown): string {
+  return cleanBarriers(value).map(barrierLabel).join('; ');
+}
+
+/**
+ * Reads back the "Access Barriers" cell as the session's barriers, the inverse of formatAccessBarriers. Labels
+ * (or ids) match case-insensitively; anything else is dropped. Undefined when nothing matches.
+ */
+export function parseAccessBarriers(value: string | undefined): AccessBarrier[] | undefined {
+  if (!value) return undefined;
+  const byText = new Map<string, AccessBarrier>(ACCESS_BARRIERS.flatMap(b => [[b.label.toLowerCase(), b.id], [b.id, b.id]] as [string, AccessBarrier][]));
+  const found = value.split(';').map(part => byText.get(part.trim().toLowerCase())).filter((id): id is AccessBarrier => !!id);
+  const barriers = cleanBarriers(found);
+  return barriers.length ? barriers : undefined;
+}
+
 function goalCaptureTypeForRow(session: SessionData, goalId: string, fallbackType: string): string {
   const header = (session.originalGoalHeaders ?? []).find(h => h.id === goalId);
   return header ? captureTypeOf(header) : fallbackType;
@@ -74,6 +95,7 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
       'Activity': session.activity,
       'Session Notes': session.notes,
       'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',
+      'Access Barriers': formatAccessBarriers(session.accessBarriers),
     };
     if (!session.goals || session.goals.length === 0) return [{ ...base, 'Goal Name': session.missed ? 'N/A (Missed session)' : 'N/A (No goals recorded)' }];
     return session.goals.map(goalData => {
@@ -130,6 +152,7 @@ export function deidentifiedSessionRows(sessions: SessionData[]): Record<string,
       'End Time': session.endTime || 'N/A',
       'Minutes': sessionMinutes(session),
       'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',
+      'Access Barriers': formatAccessBarriers(session.accessBarriers),
     };
     if (!session.goals || session.goals.length === 0) return [{ ...base, 'Goal ID': '' }];
     return session.goals.map(goalData => {

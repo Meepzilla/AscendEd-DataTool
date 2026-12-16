@@ -3,6 +3,7 @@ import { captureTypeOf, goalDirection } from './goal-constants';
 import { goalMeasureInfo, goalResponses, meetsTarget, sessionMeetsTarget } from './goal-measures';
 import { getGoalTypeDef } from './goal-types';
 import { AIM_RULE_SESSIONS, aimValueAt, type AimLine } from './aim-line';
+import { masteryWindow } from './goal-plan';
 import { formatDate, formatDateOnly, formatGoalTarget } from './helpers';
 
 // How each figure on the Reports page is worked out, in words and with the numbers behind it, for the
@@ -102,7 +103,9 @@ export function goalStatExplanations(
     metTarget: target === undefined ? '' : isVocabGrowth
       ? `Cumulative unique words compared with the goal target (${targetText}): ${last ? last.value : 0} of ${target}.`
       : `Sessions where the ${label} was ${comparison(direction)} the target (${targetText}): ${met} of ${totalSessions}. `
-        + `Mastery is the target met in ${mastery} session${mastery === 1 ? '' : 's'} in a row.`,
+        + (masteryWindow(goal, mastery) === null
+          ? `Mastery is the target met in ${mastery} session${mastery === 1 ? '' : 's'} in a row.`
+          : `Mastery is the target met in ${mastery} of the last ${masteryWindow(goal, mastery)} sessions.`),
     aimLine: aimText,
   };
 }

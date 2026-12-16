@@ -3,6 +3,8 @@
 A district pilot approves one version of Tallymetrics. The main site is rebuilt from every master commit, and an
 installed app offers each new version when it is published, so the pilot uses its own address instead: a
 separate Cloudflare Worker, `ascended-pilot`, that changes only when a pilot version is deployed by hand.
+The Worker keeps the app's former name on purpose: renaming it would give the pilot a new address, and a new
+address starts with no data.
 
 - The pilot device installs the app from the pilot address only. Its data stays on that device and is separate
   from any install of the main site (a different address is a different site to the browser).

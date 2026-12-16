@@ -1,3 +1,4 @@
+import { cleanBarriers } from './communication-trials';
 import { CUSTOM_MEASURE_KINDS, type Goal, type SessionData, type SessionGoalData, type Student, type StudentSessionState } from './types';
 import { GOAL_TYPE_FIELDS, captureTypeOf } from './goal-constants';
 import { getGoalTypeDef } from './goal-types';
@@ -34,7 +35,7 @@ export function goalKindOf(goal: Goal): string {
 }
 
 /** A student's unsaved entry as the draft stores it. `goalKinds` (each goal's goalKindOf) is missing in older drafts. */
-export type DraftedEntry = Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes'> & { goalKinds?: Record<string, string> };
+export type DraftedEntry = Pick<StudentSessionState, 'activity' | 'notes' | 'goalData' | 'serviceMinutes' | 'accessBarriers'> & { goalKinds?: Record<string, string> };
 
 // Fields many goal types share, which say nothing about which type the data was entered for.
 const SHARED_FIELDS = new Set<string>(['notes', 'recorded', ...PROMPT_TYPES]);
@@ -154,6 +155,7 @@ export function syncSessionStates(
       activity: existing?.activity || draft?.activity || '',
       notes: existing?.notes || draft?.notes || '',
       ...(existing?.serviceMinutes ?? draft?.serviceMinutes ? { serviceMinutes: existing?.serviceMinutes ?? draft?.serviceMinutes } : {}),
+      ...(existing?.accessBarriers ?? draft?.accessBarriers ? { accessBarriers: cleanBarriers(existing?.accessBarriers ?? draft?.accessBarriers) } : {}),
       originalGoalHeaders: goals,
       goalData,
     };
@@ -183,6 +185,8 @@ export function sessionFromState(
     activity: state.activity,
     notes: state.notes,
     ...(state.serviceMinutes ? { serviceMinutes: state.serviceMinutes } : {}),
+    // Session-level and apart from every goal's data: barriers never enter a score.
+    ...(state.accessBarriers?.length ? { accessBarriers: cleanBarriers(state.accessBarriers) } : {}),
     goals,
     originalGoalHeaders: state.originalGoalHeaders,
   };
@@ -205,7 +209,7 @@ export function moveGoal(goals: Goal[], goalId: string, direction: 'up' | 'down'
  * entered meanwhile counts toward the next session instead of being wiped when the save ends; `snapshot` is what
  * was being saved. Every field and goal still untouched since the clear gets the snapshot's value back; one
  * entered again meanwhile keeps the new entry, and `lost` names the goals (and 'activity', 'notes',
- * 'serviceMinutes') whose snapshot value couldn't be put back because of it. State updates replace what they
+ * 'serviceMinutes', 'accessBarriers') whose snapshot value couldn't be put back because of it. State updates replace what they
  * change, so "untouched" is "still the same object (or value) the clear set".
  */
 export function restoreAfterFailedSave(
@@ -232,6 +236,7 @@ export function restoreAfterFailedSave(
       activity: pick('activity', current.activity, cleared.activity, snapshot.activity),
       notes: pick('notes', current.notes, cleared.notes, snapshot.notes),
       serviceMinutes: pick('serviceMinutes', current.serviceMinutes, cleared.serviceMinutes, snapshot.serviceMinutes),
+      accessBarriers: pick('accessBarriers', current.accessBarriers, cleared.accessBarriers, snapshot.accessBarriers),
       goalData,
     },
     lost,
@@ -240,7 +245,7 @@ export function restoreAfterFailedSave(
 
 /** A card's state with nothing entered, keeping its goals and their order. */
 export function blankStudentState(state: StudentSessionState): StudentSessionState {
-  const { serviceMinutes: _minutes, ...rest } = state;
+  const { serviceMinutes: _minutes, accessBarriers: _barriers, ...rest } = state;
   return { ...rest, activity: '', notes: '', goalData: Object.fromEntries(state.originalGoalHeaders.map(goal => [goal.id, freshGoalData(goal)])) };
 }
 
@@ -262,6 +267,7 @@ export function restoreSaveFailedElsewhere(
     activity: same(current.activity, blank.activity) ? current.activity : blank.activity,
     notes: same(current.notes, blank.notes) ? current.notes : blank.notes,
     serviceMinutes: same(current.serviceMinutes, undefined) ? current.serviceMinutes : undefined,
+    accessBarriers: same(current.accessBarriers, undefined) ? current.accessBarriers : undefined,
     goalData: Object.fromEntries(Object.keys(current.goalData).map(goalId =>
       [goalId, same(current.goalData[goalId], blank.goalData[goalId]) ? current.goalData[goalId] : blank.goalData[goalId] ?? {}])),
   };

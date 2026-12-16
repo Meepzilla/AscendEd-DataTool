@@ -20,10 +20,12 @@ import BehaviorTimeCharts from './BehaviorTimeCharts';
 import { ItemMasteryCharts, LanguageSampleCharts } from './LanguageItemCharts';
 import { VocabularyGrowthCharts } from './VocabularyGrowthCharts';
 import { CommFunctionsBySession } from './CommFunctionsBySession';
+import { CommTrialsViews, DurationSupports } from './CommTrialsViews';
 import StatTile from './StatTile';
 import { goalStatExplanations } from '@/lib/report-formulas';
 import type { TaskStepScore } from '@/lib/task-analysis';
 import { AIM_STATUS_LABELS, aimLine, aimStatus, masterySessions } from '@/lib/aim-line';
+import { masteryReached, masteryRuleText } from '@/lib/goal-plan';
 import ExpandableGoalName from './ExpandableGoalName';
 import { gasLevelDescription, gasLevelLabel, gasLevelText } from '@/lib/gas';
 import ViewModeToggle from './ViewModeToggle';
@@ -184,6 +186,12 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[]; history?: Ses
       <CommFunctionsBySession key="by-session" recorded={recorded} />,
     );
   }
+  if (type === 'COMMUNICATION_TRIALS') {
+    panels.push(<CommTrialsViews key="comm-trials" goal={goal} recorded={recorded} />);
+  }
+  if (type === 'COMMUNICATION_DURATION') {
+    panels.push(<DurationSupports key="duration-supports" recorded={recorded} />);
+  }
   if (type === 'TASK_ANALYSIS') {
     const byStep = new Map<string, { independent: number; prompted: number; notDone: number }>();
     data.forEach(d => (Array.isArray(d.steps) ? d.steps as TaskStepScore[] : []).forEach(s => {
@@ -300,7 +308,11 @@ const GoalChartCard: React.FC<{
   const direction = goalDirection(goal);
   const target = goal.sessionTargetValue;
   const recorded = useMemo(() => recordedSessions(goal, sessions, false, history), [goal, sessions, history]);
+  // Also the sessions with data but no measure (value NaN): latency with no response, and Communication Trials
+  // sessions where nothing could be scored (only declined, inaccessible or another mode).
   const behaviorRecorded = useMemo(() => recordedSessions(goal, sessions, true, history), [goal, sessions, history]);
+  // Communication Trials views list every session with attempts, scored or not; other breakdowns use measured sessions.
+  const breakdownRecorded = type === 'COMMUNICATION_TRIALS' ? behaviorRecorded : recorded;
   const hasNotes = useMemo(() => goalHasNotes(sessions, goal.id), [sessions, goal.id]);
   const gasTick = (level: number) => (level > 0 ? `+${level}` : String(level));
 
@@ -381,10 +393,10 @@ const GoalChartCard: React.FC<{
     }]),
     ...(onTrack ? [{ label: 'Aim line', value: AIM_STATUS_LABELS[onTrack], explanation: explain.aimLine }] : []),
   ];
+  // Mastery: the target met in X sessions in a row, or in X of the last Y when the goal plan sets a window.
   const mastered =
     target !== undefined &&
-    allSessions.length >= mastery &&
-    allSessions.slice(-mastery).every(r => !Number.isNaN(r.value) && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target)));
+    masteryReached(goal, mastery, allSessions.map(r => !Number.isNaN(r.value) && (isVocabGrowth ? meetsTarget(goal, r.value, target) : sessionMeetsTarget(goal, r.data, target))));
 
   const formatCellValue = (val: number) => {
     if (isGas) return Number.isInteger(val) ? gasLevelText(goal, val) : gasLevelLabel(val);
@@ -404,7 +416,7 @@ const GoalChartCard: React.FC<{
               {goalTypeLabel(goal)} · {info.label} ({isVocabGrowth ? (grouping === 'session' ? 'cumulative' : `end of ${grouping}`) : PERIOD_UNIT_LABEL[grouping]})
               {target !== undefined && ` · Target ${formatGoalTarget(goal, target, goal.targetDirection, goal.sessionTargetUses)}`}
               {storyWords !== null && ` · ${storyWords} linking words`}
-              {target !== undefined && (!isVocabGrowth || mastery > 1) && ` · Mastery: ${mastery} in a row`}
+              {target !== undefined && (!isVocabGrowth || mastery > 1) && ` · Mastery: ${masteryRuleText(goal, mastery)}`}
               {mastered && <span className="ml-2 inline-block rounded-full border border-green-500/50 bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-700 dark:text-green-400">{isVocabGrowth ? 'Goal met' : 'Mastered'}</span>}
             </CardDescription>
           </div>
@@ -674,7 +686,7 @@ const GoalChartCard: React.FC<{
             )}
           </div>
         )}
-        {recorded.length > 0 && <GoalBreakdowns goal={goal} recorded={recorded} history={history} />}
+        {breakdownRecorded.length > 0 && <GoalBreakdowns goal={goal} recorded={breakdownRecorded} history={history} />}
         {behaviorRecorded.length > 0 && BEHAVIOR_GOAL_TYPES.includes(toolTypeOf(type)) && <BehaviorTimeCharts type={type} recorded={behaviorRecorded} />}
         {activeView !== 'table' && notes.length > 0 && (
           <div>

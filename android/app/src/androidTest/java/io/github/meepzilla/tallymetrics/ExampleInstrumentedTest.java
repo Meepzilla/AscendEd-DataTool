@@ -1,4 +1,4 @@
-package io.github.meepzilla.ascended;
+package io.github.meepzilla.tallymetrics;
 
 import static org.junit.Assert.*;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("io.github.meepzilla.ascended", appContext.getPackageName());
+        assertEquals("io.github.meepzilla.tallymetrics", appContext.getPackageName());
     }
 }

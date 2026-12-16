@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import ModeLegendEditor from '@/components/student-profile/ModeLegendEditor';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ import { useStudentData } from '@/hooks/use-student-data';
 import type { Student, Goal, GoalTemplate } from '@/lib/types';
 import { StudentSchema } from '@/lib/schemas';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { XIcon, PlusCircleIcon, Archive, ArchiveRestore, Pencil } from 'lucide-react';
+import { XIcon, PlusCircleIcon, Archive, ArchiveRestore, Pencil, Copy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { fillNameBlanks } from '@/lib/goal-blanks';
 import { TEMPLATE_PICKER_LIMIT, goalStatement, goalTypeLabel } from '@/lib/helpers';
@@ -43,6 +44,7 @@ export default function EditStudentModal({ studentToEdit } : EditStudentModalPro
     goalTemplates,
     assignGoalToStudent,
     removeGoalFromStudent,
+    duplicateStudentGoal,
     currentUser,
   } = useStudentData();
   
@@ -105,6 +107,13 @@ export default function EditStudentModal({ studentToEdit } : EditStudentModalPro
     if (await assignGoalToStudent(currentStudent.id, goalFromTemplate(template))) recordRecentTemplates(currentUser?.uid, [template.id]);
   };
   
+  /** Adds a copy right after the goal and opens it for editing, to change it into a similar goal. */
+  const handleDuplicateGoal = async (goal: Goal) => {
+    if (!currentStudent) return;
+    const copy = await duplicateStudentGoal(currentStudent.id, goal.id);
+    if (copy) setEditingGoal(copy);
+  };
+
   const handleToggleArchiveGoal = async (goal: Goal) => {
     if (currentStudent) {
       await updateStudentGoal(currentStudent.id, goal.id, { isArchived: !goal.isArchived });
@@ -163,6 +172,7 @@ export default function EditStudentModal({ studentToEdit } : EditStudentModalPro
             </Form>
           </div>
 
+          <ModeLegendEditor key={currentStudent.id} student={currentStudent} />
         </div>
 
         {/* Column 2: Manage Assigned Goals (Templates & Current) */}
@@ -184,6 +194,9 @@ export default function EditStudentModal({ studentToEdit } : EditStudentModalPro
                             </Button>
                             <Button variant="ghost" size="icon" className="h-6 w-6 min-h-11 min-w-11 shrink-0" onClick={() => setEditingGoal(goal)} title="Edit Goal" aria-label={`Edit goal ${goal.name}`}>
                                 <Pencil className="h-4 w-4 text-primary" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 min-h-11 min-w-11 shrink-0" onClick={() => handleDuplicateGoal(goal)} title="Duplicate Goal" aria-label={`Duplicate goal ${goal.name}`}>
+                                <Copy className="h-4 w-4 text-primary" />
                             </Button>
                             <Button variant="ghost" size="icon" className="h-6 w-6 min-h-11 min-w-11 shrink-0" onClick={() => setGoalToRemove(goal.id)} title="Remove Goal Assignment" aria-label={`Remove goal ${goal.name}`}>
                                 <XIcon className="h-4 w-4 text-destructive" />

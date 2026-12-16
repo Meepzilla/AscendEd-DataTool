@@ -2,6 +2,8 @@ import type { CustomGoalType, Goal, GoalTemplate, Student, TargetDirection } fro
 import { goalTypeLabel } from '@/lib/helpers';
 import { formatGasLevel } from '@/lib/gas';
 import { isGoalWordCategory, VOCAB_CATEGORY_META } from '@/lib/vocabulary-growth';
+import { planChanges } from '@/lib/goal-plan';
+import { modeLabel, studentModes } from '@/lib/communication-trials';
 
 const commMeasureLabel = (measure: 'functions' | 'uses' | undefined) =>
   measure === 'uses' ? 'Total uses (all functions)' : 'Different functions';
@@ -99,6 +101,8 @@ export interface AssignedGoalFormValues {
   isArchived?: boolean;
   dataCaptureType?: string;
   customType?: CustomGoalType;
+  /** The goal plan (goal-plan.ts); compared field by field. */
+  plan?: unknown;
 }
 
 export function assignedGoalChanges(original: Goal, values: AssignedGoalFormValues): GoalChange[] {
@@ -213,6 +217,10 @@ export function assignedGoalChanges(original: Goal, values: AssignedGoalFormValu
       }
     }
   }
+  if ('plan' in values) {
+    const modes = studentModes(null);
+    changes.push(...planChanges(original.plan, values.plan, id => modeLabel(modes, id)));
+  }
   return changes;
 }
 
@@ -282,6 +290,28 @@ export function goalTemplateChanges(original: GoalTemplate, values: GoalTemplate
 /** A student's goals with one more added (assigning a goal to a student). */
 export function goalsWithAdded(goals: Goal[], goal: Goal): Goal[] {
   return [...goals, goal];
+}
+
+/**
+ * A copy of one of a student's goals, to edit into a similar goal: every setting (type, target, plan, steps,
+ * items, baseline, dates, custom type) is kept, with a new id and a name that tells it apart ("Name (copy)",
+ * then "(copy 2)" and so on). The copy is active even when the original is archived. Recorded data stays
+ * with the original: sessions refer to goals by id.
+ */
+export function duplicateGoal(source: Goal, goals: Goal[], id: string): Goal {
+  const copy = structuredClone(source) as Goal;
+  delete copy.isArchived;
+  const names = new Set(goals.map(g => g.name.trim().toLowerCase()));
+  const base = source.name.replace(/\s*\(copy(?: \d+)?\)$/i, '').trim() || source.name.trim();
+  let name = `${base} (copy)`;
+  for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} (copy ${n})`;
+  return { ...copy, id, name };
+}
+
+/** A student's goals with a copy placed right after its original (or at the end if the original is gone). */
+export function goalsWithDuplicate(goals: Goal[], sourceId: string, copy: Goal): Goal[] {
+  const at = goals.findIndex(g => g.id === sourceId);
+  return at < 0 ? [...goals, copy] : [...goals.slice(0, at + 1), copy, ...goals.slice(at + 1)];
 }
 
 /** A student's goals without the named one (removing a goal from a student). */

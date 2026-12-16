@@ -1,6 +1,7 @@
 
 'use client';
 
+import AccessBarriersField from '@/components/AccessBarriersField';
 import React, { useState, useEffect, useRef } from 'react';
 import GenericModal from './generic-modal';
 import { SessionDateProvider } from '@/components/forms/session-date-context';
@@ -238,6 +239,12 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                         idSuffix="edit-session"
                     />
                 </div>
+
+                <AccessBarriersField
+                    value={formData.accessBarriers}
+                    onChange={(next) => setFormData(prev => ({ ...prev, accessBarriers: next }))}
+                    idSuffix="edit-session"
+                />
 
                 <div>
                     <Label htmlFor="sessionActivityEdit">Activity</Label>

@@ -14,6 +14,7 @@ import { decryptWithPassword, encryptWithPassword, type PasswordProtected } from
 import { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged } from './backup-constants';
 import { isRealDate, isReservedKey } from './helpers';
 import { withoutInvalidGasLevel } from './gas';
+import { cleanPlan } from './goal-plan';
 
 export { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged };
 
@@ -115,6 +116,8 @@ const BackupGoalSchema = z.object({
   // Checked after parsing (see withCheckedCustomType): a damaged definition is left out with a warning, keeping
   // the goal, instead of rejecting the whole backup.
   customType: z.unknown().optional(),
+  // A plan field this version can't read is dropped on its own, keeping the rest of the plan and the goal.
+  plan: z.unknown().optional().transform(v => cleanPlan(v)),
 });
 
 const BackupStudentSchema = z.object({
@@ -126,6 +129,10 @@ const BackupStudentSchema = z.object({
   updatedAt: z.string().optional(),
   userId: z.string().optional(),
   isArchived: z.boolean().optional(),
+  commModes: z.object({
+    labels: z.record(z.string(), z.string()).optional(),
+    extra: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
+  }).optional(),
   iep: z.object({
     iepDate: z.string().optional(),
     annualReviewDate: z.string().optional(),
@@ -193,6 +200,7 @@ const BackupSessionSchema = z.object({
   originalGoalHeaders: z.array(BackupGoalSchema).optional(),
   missed: z.object({ reason: z.string(), note: z.string().optional() }).optional(),
   serviceMinutes: z.record(z.string(), z.number()).optional(),
+  accessBarriers: z.array(z.string()).optional(),
   userId: z.string().optional(),
 });
 
@@ -252,10 +260,10 @@ function extractSettings(raw: unknown): { settings?: BackupSettings; droppedSett
 
 // Fields restore knows about, for reporting fields that were present and stripped.
 const KNOWN_KEYS: Record<string, Set<string>> = {
-  student: new Set(['id', 'name', 'goals', 'createdAt', 'updatedAt', 'userId', 'isArchived', 'iep']),
-  goal: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'targetDirection', 'isArchived', 'templateId', 'targetDate', 'baseline', 'baselineDate', 'masterySessions', 'taskSteps', 'listItems', 'sampleUnit', 'wordCategory', 'blankFills', 'gasLevelDescriptions', 'customType']),
+  student: new Set(['id', 'name', 'goals', 'createdAt', 'updatedAt', 'userId', 'isArchived', 'iep', 'commModes']),
+  goal: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'targetDirection', 'isArchived', 'templateId', 'targetDate', 'baseline', 'baselineDate', 'masterySessions', 'taskSteps', 'listItems', 'sampleUnit', 'wordCategory', 'blankFills', 'gasLevelDescriptions', 'customType', 'plan']),
   template: new Set(['id', 'name', 'type', 'dataCaptureType', 'smartGoalPrompt', 'generatedSmartGoal', 'sessionTargetValue', 'sessionTargetUses', 'commMeasure', 'commCountsEmerging', 'createdAt', 'isDefault', 'userId', 'isArchived', 'category', 'source', 'bankId', 'targetDirection', 'retired', 'baseline', 'taskSteps', 'listItems', 'sampleUnit', 'wordCategory', 'defaultKey', 'deleted', 'gasLevelDescriptions', 'customType']),
-  session: new Set(['sessionId', 'studentId', 'studentName', 'date', 'time', 'endTime', 'activity', 'notes', 'goals', 'originalGoalHeaders', 'missed', 'serviceMinutes', 'userId']),
+  session: new Set(['sessionId', 'studentId', 'studentName', 'date', 'time', 'endTime', 'activity', 'notes', 'goals', 'originalGoalHeaders', 'missed', 'serviceMinutes', 'accessBarriers', 'userId']),
   sessionGoal: new Set(['goalId', 'goalName', 'goalType', 'data']),
   iep: new Set(['iepDate', 'annualReviewDate', 'reevaluationDate', 'serviceMinutes', 'servicePer', 'services']),
   missed: new Set(['reason', 'note']),
