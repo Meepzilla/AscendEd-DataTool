@@ -16,7 +16,7 @@ import { needsFirstRunPrompt, needsPasscodeOffer, passcodeGateStatus } from '@/l
 // instead. Existing data is never locked behind a passcode (see passcode-onboarding.ts). Repeated wrong
 // passcodes lock the screen for a growing time (see attempt-lockout.ts).
 
-export const PASSCODE_CHANGE_EVENT = 'ascended-passcode-change';
+export const PASSCODE_CHANGE_EVENT = 'tallymetrics-passcode-change';
 
 // PasscodeScreens is imported statically, not lazily: this gate sits above every route error boundary, so a
 // lazy chunk that failed to load (offline, or pruned from the service worker cache by a newer version) would

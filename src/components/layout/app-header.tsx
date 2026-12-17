@@ -61,8 +61,8 @@ export default function AppHeader({ atBottom = false }: { atBottom?: boolean }) 
   useEffect(() => {
     const check = () => setPasscodeOn(isPasscodeEnabled());
     check();
-    window.addEventListener('ascended-passcode-change', check);
-    return () => window.removeEventListener('ascended-passcode-change', check);
+    window.addEventListener('tallymetrics-passcode-change', check); // PASSCODE_CHANGE_EVENT in PasscodeGate.tsx
+    return () => window.removeEventListener('tallymetrics-passcode-change', check);
   }, []);
 
   // The phone menu closes once a page is chosen.

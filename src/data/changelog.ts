@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.9.3",
+    date: "2026-12-17",
+    title: "Backups Carry the Tallymetrics Name",
+    summary: "New backups are marked with the Tallymetrics name, and the app's offline copy is stored under the new name.",
+    changes: [
+      { category: "improved", summary: "Backups Marked Tallymetrics", detail: "New backups and exported custom goal types are marked Tallymetrics instead of the app's former name, AscendEd. Every older backup still restores. A copy of the app older than 5.9.2 can't restore a backup made now, so update other devices before restoring a new backup on them." },
+      { category: "improved", summary: "Offline Copy Renamed", detail: "The copy of the app kept on the device for working offline is now stored under the Tallymetrics name. Files already downloaded are reused rather than downloaded again, and the old copy is removed. Student data is not affected." },
+    ],
+  },
+  {
     version: "5.9.2",
     date: "2026-12-17",
     title: "Backups Ready for the Tallymetrics Name",

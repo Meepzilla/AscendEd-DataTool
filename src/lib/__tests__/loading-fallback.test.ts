@@ -109,7 +109,7 @@ describe('loading fallback', () => {
     const deleted: string[] = [];
     const unregister = vi.fn(async () => true);
     vi.stubGlobal('caches', {
-      keys: async () => ['ascended-static', 'ascended-pages-abc', 'someone-else'],
+      keys: async () => ['tallymetrics-static', 'tallymetrics-pages-abc', 'ascended-static', 'ascended-pages-abc', 'someone-else'],
       delete: async (key: string) => { deleted.push(key); return true; },
     });
     Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistrations: async () => [{ unregister }] }, configurable: true });
@@ -117,7 +117,7 @@ describe('loading fallback', () => {
     start();
     part('[data-action="reset"]').click();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(deleted.sort()).toEqual(['ascended-pages-abc', 'ascended-static']);
+    expect(deleted.sort()).toEqual(['ascended-pages-abc', 'ascended-static', 'tallymetrics-pages-abc', 'tallymetrics-static']);
     expect(unregister).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('ascended_students_v2_local-guest-user')).toBe('kept');
     expect(sessionStorage.getItem(FALLBACK_RELOAD_KEY)).toBeNull();

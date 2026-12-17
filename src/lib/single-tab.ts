@@ -15,7 +15,7 @@ export type SingleTabScope = 'data-entry' | 'passcode-settings';
 export type SingleTabStatus = 'checking' | 'active' | 'blocked';
 
 export const SINGLE_TAB_MODE_KEY = 'ascended_single_tab_mode';
-export const SINGLE_TAB_MODE_EVENT = 'ascended-single-tab-mode';
+export const SINGLE_TAB_MODE_EVENT = 'tallymetrics-single-tab-mode';
 const CHANNEL_NAME = 'ascended_single_tab_v1';
 const LEASE_PREFIX = 'ascended_single_tab_lease_';
 const LEASE_TTL_MS = 10_000;

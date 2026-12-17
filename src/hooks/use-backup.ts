@@ -9,7 +9,7 @@ import { LAST_BACKUP_KEY } from '@/lib/backup-constants';
 import { saveTextFile } from '@/lib/save-file';
 import { plural } from '@/lib/helpers';
 
-const BACKUP_SAVED_EVENT = 'ascended-backup-saved';
+const BACKUP_SAVED_EVENT = 'tallymetrics-backup-saved';
 
 const readLastBackup = (): Date | null => {
   try {

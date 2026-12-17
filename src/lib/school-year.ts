@@ -6,7 +6,7 @@ import { clearStorageFailure, reportStorageFailure } from './storage-failure';
 // Saved on this device only; August 1 to July 31 when not set.
 
 export const SCHOOL_YEAR_KEY = 'ascended_school_year';
-export const SCHOOL_YEAR_EVENT = 'ascended-school-year';
+export const SCHOOL_YEAR_EVENT = 'tallymetrics-school-year';
 
 export interface SchoolYearSetting {
   /** First day, "MM-DD". */

@@ -31,24 +31,25 @@ describe('backups', () => {
     expect(() => parseBackup('{"hello":1}')).toThrow(/not a Tallymetrics backup/);
   });
 
-  it('still writes the AscendEd marker, so copies of the app before 5.9.2 can restore new backups', async () => {
-    expect(JSON.parse(await backupFileText(createBackup(data()))).app).toBe('AscendEd');
-    expect(JSON.parse(await backupFileText(createBackup(data()), 'secret-pass')).app).toBe('AscendEd');
+  it('writes the Tallymetrics marker', async () => {
+    expect(JSON.parse(await backupFileText(createBackup(data()))).app).toBe('Tallymetrics');
+    expect(JSON.parse(await backupFileText(createBackup(data()), 'secret-pass')).app).toBe('Tallymetrics');
   }, 20000);
 
   it('restores a backup marked with either name, and refuses any other marker', async () => {
     const written = JSON.parse(await backupFileText(createBackup(data())));
     // The checksum covers data and settings only, so the marker can change without breaking it.
-    const renamed = parseBackup(JSON.stringify({ ...written, app: 'Tallymetrics' }));
-    expect(renamed.app).toBe('Tallymetrics');
-    expect(renamed.data.students[0].id).toBe('ava');
-    expect(parseBackup(JSON.stringify(written)).app).toBe('AscendEd');
+    const older = parseBackup(JSON.stringify({ ...written, app: 'AscendEd' }));
+    expect(older.app).toBe('AscendEd');
+    expect(older.data.students[0].id).toBe('ava');
+    expect(parseBackup(JSON.stringify(written)).app).toBe('Tallymetrics');
     expect(() => parseBackup(JSON.stringify({ ...written, app: 'SomethingElse' }))).toThrow();
   });
 
-  it('opens a password-protected backup marked Tallymetrics, but not one with another marker', async () => {
+  it('opens a password-protected backup marked with either name, but not one with another marker', async () => {
     const file = JSON.parse(await backupFileText(createBackup(data()), 'secret-pass'));
-    const renamed = JSON.stringify({ ...file, app: 'Tallymetrics' });
+    expect(isProtectedBackup(JSON.stringify(file))).toBe(true);
+    const renamed = JSON.stringify({ ...file, app: 'AscendEd' });
     expect(isProtectedBackup(renamed)).toBe(true);
     expect(parseBackup(await decryptBackupText(renamed, 'secret-pass')).data.students[0].id).toBe('ava');
     expect(isProtectedBackup(JSON.stringify({ ...file, app: 'SomethingElse' }))).toBe(false);

@@ -9,7 +9,7 @@ import { DEFAULT_COMM_FUNCTIONS, isSafeCommFunctionKey, registerCommFunctionLoad
 // be read is shown as the defaults and never written over (only a restore replaces it).
 
 export const COMM_FUNCTIONS_KEY = 'ascended_comm_functions';
-const CHANGE_EVENT = 'ascended-comm-functions-change';
+const CHANGE_EVENT = 'tallymetrics-comm-functions-change';
 const DAMAGED_MESSAGE = 'The saved communication functions could not be read, so they were not changed. Restore a backup in Settings to replace them.';
 /** The most functions the list can hold (hidden ones included). */
 export const MAX_COMM_FUNCTIONS = 40;

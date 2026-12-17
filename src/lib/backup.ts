@@ -23,10 +23,10 @@ export { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMEN
 // It is a JSON file the user saves and can restore later.
 
 export const BACKUP_VERSION = 1;
-// The file-format marker. Backups are still written with the app's former name, so that copies of the app from
-// before 5.9.2 (which accept only 'AscendEd') can restore them. Both names are accepted when reading, so a later
-// version can switch to writing 'Tallymetrics' once every device reads it.
-const BACKUP_APP = 'AscendEd';
+// The file-format marker. Backups are written as 'Tallymetrics' (since 5.9.3); files marked with the app's former
+// name, 'AscendEd', are still accepted, so every older backup restores. Copies of the app before 5.9.2 accept only
+// 'AscendEd', so they cannot restore a backup made by 5.9.3 or later.
+const BACKUP_APP = 'Tallymetrics';
 /** The markers a backup file may carry: the app's former name and its current one. */
 export const BACKUP_APP_NAMES = ['AscendEd', 'Tallymetrics'] as const;
 export type BackupAppName = typeof BACKUP_APP_NAMES[number];
