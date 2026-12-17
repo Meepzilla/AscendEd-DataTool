@@ -41,9 +41,9 @@ describe('Communication Opportunities', () => {
     expect(goalMeasure(countGoal, data)).toBe(4);
   });
 
-  it('gives a count of 0 no scored trials, and caps a count at the trial limit', () => {
-    const zero = countDataAsTrials({ count: 0 }, gridGoal);
-    expect(zero).toMatchObject({ numberOfTrials: 1, trials: ['untouched'] });
+  it('leaves a count of 0 as it is (nothing to convert), and caps a count at the trial limit', () => {
+    const zero = { count: 0 };
+    expect(countDataAsTrials(zero, gridGoal)).toBe(zero);
     expect(goalMeasure(gridGoal, zero)).toBeNull();
     expect(countDataAsTrials({ count: 250 }, gridGoal).trials).toHaveLength(100);
   });
@@ -83,6 +83,23 @@ describe('Communication Trials', () => {
     const real = { trials: [{ mode: 'speech', support: 'I', outcome: 'incorrect' }], count: 5 };
     expect(countDataAsTrials(real, commGoal)).toBe(real);
     expect(goalMeasure(commGoal, countDataAsTrials({ count: 0 }, commGoal))).toBeNull();
+  });
+
+  // A count of 0 used to convert to no rows, so the session still read as an unconverted count and Edit Goal kept
+  // offering to convert it, changing nothing each time.
+  it('is not offered again after converting, whatever the counts were', () => {
+    const counted = (id: string, count: number) => ({
+      sessionId: id, studentId: 'a', originalGoalHeaders: [commGoal], goals: [{ goalId: 'g1', data: { count, recorded: true } }],
+    }) as unknown as SessionData;
+    const before = [counted('a', 3), counted('b', 0), counted('c', 1)];
+    expect(unconvertedCountSessions(before, commGoal)).toBe(2);
+    const after = before.map(s => sessionWithCountsAsTrials(s, commGoal));
+    expect(unconvertedCountSessions(after, commGoal)).toBe(0);
+    expect(after.map(s => sessionWithCountsAsTrials(s, commGoal))).toEqual(after);
+    expect(after[0].goals[0].data.countConverted).toBe('COMMUNICATION_TRIALS');
+    // Every row removed later in Edit Session: still converted, not offered again.
+    const emptied = { ...after[0], goals: [{ ...after[0].goals[0], data: { ...after[0].goals[0].data, trials: [] } }] };
+    expect(unconvertedCountSessions([emptied], commGoal)).toBe(0);
   });
 });
 

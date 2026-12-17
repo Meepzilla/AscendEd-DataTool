@@ -28,6 +28,9 @@ interface ViewSessionDetailsModalProps {
 
 // Communication Trials: the rows, context and next step are read through the generated session note instead.
 const NOTE_KEYS = new Set(['trials', 'context', 'nextStep', 'numberOfTrials']);
+// Stored with the data but not data points: Data Entry's worked-on marker, and what converting a count to trials
+// keeps (count-to-trials.ts).
+const INTERNAL_KEYS = new Set(['recorded', 'countConverted', 'previousTrials']);
 
 export default function ViewSessionDetailsModal({ session, isOpen, onClose }: ViewSessionDetailsModalProps) {
   const { students } = useStudentData();
@@ -124,8 +127,8 @@ export default function ViewSessionDetailsModal({ session, isOpen, onClose }: Vi
                             </dl>
                           );
                         })()}
-                        {/* "recorded" is Data Entry's internal marker that the goal was worked on, not a data point. */}
-                        {Object.entries(goalData.data || {}).filter(([key]) => key !== 'recorded' && !((originalGoal?.dataCaptureType || originalGoal?.type || goalData.goalType) === 'COMMUNICATION_TRIALS' && NOTE_KEYS.has(key))).map(([key, value]) => (
+                        {/* "recorded" (the goal was worked on) and the count-to-trials markers are internal, not data points. */}
+                        {Object.entries(goalData.data || {}).filter(([key]) => !INTERNAL_KEYS.has(key) && !((originalGoal?.dataCaptureType || originalGoal?.type || goalData.goalType) === 'COMMUNICATION_TRIALS' && NOTE_KEYS.has(key))).map(([key, value]) => (
                           <div key={key} className="flex justify-between items-center">
                             <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1')}:</span>
                             <span className="font-medium text-foreground text-right">

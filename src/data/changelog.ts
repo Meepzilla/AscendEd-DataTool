@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.10.2",
+    date: "2026-12-17",
+    title: "Convert Prompt Clears After Converting",
+    summary: "Edit Goal no longer keeps offering to convert past sessions after they were converted.",
+    changes: [
+      { category: "fixed", summary: "Convert to Correct Trials Kept Showing", detail: "After converting past counts to correct trials, Edit Goal kept offering to convert one session, and pressing it changed nothing. That session had a count of 0, which has nothing to convert; such sessions are no longer offered, and a converted session isn't offered again even if its trials are later removed." },
+    ],
+  },
+  {
     version: "5.10.1",
     date: "2026-12-17",
     title: "Counts Convert to Communication Trials",
