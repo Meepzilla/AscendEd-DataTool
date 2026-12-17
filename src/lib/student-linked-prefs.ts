@@ -6,9 +6,10 @@
 // page, which clears them. A stored copy found while protection is on (written before it was turned on) is
 // removed when it is read.
 
-import { STUDENT_LINKED_PREF_KEYS, isPasscodeEnabled } from './secure-store';
+import { isPasscodeEnabled } from './secure-store';
 
-export type StudentLinkedPrefKey = (typeof STUDENT_LINKED_PREF_KEYS)[number];
+// One of STUDENT_LINKED_PREF_KEYS. A plain string: the keys are built from the storage prefix (storage-names.ts).
+export type StudentLinkedPrefKey = string;
 
 const memory = new Map<StudentLinkedPrefKey, string>();
 

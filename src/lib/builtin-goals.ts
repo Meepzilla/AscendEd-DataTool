@@ -5,8 +5,9 @@
 
 import type { GoalTemplate } from './types';
 import { readLocal, writeLocal } from './safe-storage';
+import { KEY_PREFIX } from './storage-names';
 
-export const HIDE_BUILTIN_GOALS_KEY = 'ascended_goals_hide_builtin';
+export const HIDE_BUILTIN_GOALS_KEY = `${KEY_PREFIX}goals_hide_builtin`;
 
 export function getHideBuiltInGoals(): boolean {
   return readLocal(HIDE_BUILTIN_GOALS_KEY) === '1';

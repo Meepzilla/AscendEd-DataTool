@@ -2,7 +2,9 @@
 // Home Screen app can't be pinch-zoomed below 100%). It works like pinch-zoom by setting the
 // viewport's scale, so everything shrinks together, including layouts sized in pixels.
 
-export const DISPLAY_SCALE_KEY = 'ascended_display_scale';
+import { KEY_PREFIX } from './storage-names';
+
+export const DISPLAY_SCALE_KEY = `${KEY_PREFIX}display_scale`;
 export const DISPLAY_SCALE_OPTIONS = [1, 0.9, 0.8, 0.7] as const;
 export const TABLET_DEFAULT_SCALE = 0.8;
 
@@ -25,14 +27,17 @@ export const TABLET_DEFAULT_SCALE = 0.8;
  */
 export function applyDisplayScale(scale?: number) {
   try {
+    // The start of the app's localStorage keys (storage-names.ts). Worked out here, not imported: this function is
+    // also serialized into an inline script.
+    const prefix = window.localStorage.getItem('tallymetrics_storage_names_v1') === '1' ? 'tallymetrics_' : 'ascended_';
     // The menu bar's position (menu-position.ts), set here too so the first paint already has it.
-    if (scale === undefined) document.documentElement.classList.toggle('menu-bottom', window.localStorage.getItem('ascended_menu_position') === 'bottom');
+    if (scale === undefined) document.documentElement.classList.toggle('menu-bottom', window.localStorage.getItem(prefix + 'menu_position') === 'bottom');
     // The color theme (theme.ts): light and pastel take off "dark"; high contrast adds "theme-contrast" and pastel
     // "theme-pastel". Only on the first
     // run (the page still has the default classes), so it isn't re-applied on every viewport change.
     if (scale === undefined && !(window as unknown as { __themeApplied?: boolean }).__themeApplied) {
       (window as unknown as { __themeApplied?: boolean }).__themeApplied = true;
-      const theme = window.localStorage.getItem('ascended_theme');
+      const theme = window.localStorage.getItem(prefix + 'theme');
       document.documentElement.classList.toggle('dark', theme !== 'light' && theme !== 'pastel');
       document.documentElement.classList.toggle('theme-contrast', theme === 'contrast');
       document.documentElement.classList.toggle('theme-pastel', theme === 'pastel');
@@ -40,13 +45,13 @@ export function applyDisplayScale(scale?: number) {
       // touch screens hide (the `touch:` variant). Noted from a key pressed with Alt/Ctrl/Cmd, a key the on-screen
       // keyboard doesn't have, or any key outside a text box (the on-screen keyboard only types into text boxes),
       // and remembered on the device.
-      if (window.localStorage.getItem('ascended_has_keyboard') === '1') document.documentElement.classList.add('has-keyboard');
+      if (window.localStorage.getItem(prefix + 'has_keyboard') === '1') document.documentElement.classList.add('has-keyboard');
       const noteKeyboard = (e: KeyboardEvent) => {
         const target = e.target as HTMLElement | null;
         const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
         if (!(e.altKey || e.ctrlKey || e.metaKey || /^(Tab|Escape|Arrow)/.test(e.key) || !typing)) return;
         document.documentElement.classList.add('has-keyboard');
-        try { window.localStorage.setItem('ascended_has_keyboard', '1'); } catch { /* for this visit */ }
+        try { window.localStorage.setItem(prefix + 'has_keyboard', '1'); } catch { /* for this visit */ }
         document.removeEventListener('keydown', noteKeyboard, true);
       };
       if (!document.documentElement.classList.contains('has-keyboard')) document.addEventListener('keydown', noteKeyboard, true);
@@ -54,7 +59,7 @@ export function applyDisplayScale(scale?: number) {
     const state = window as unknown as { __displayScale?: number; __displayScaleObserver?: MutationObserver };
     if (scale !== undefined) state.__displayScale = scale;
     if (state.__displayScale === undefined) {
-      const stored = Number(window.localStorage.getItem('ascended_display_scale'));
+      const stored = Number(window.localStorage.getItem(prefix + 'display_scale'));
       const isTablet = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 600;
       state.__displayScale = stored > 0 ? stored : isTablet ? 0.8 : 1;
     }

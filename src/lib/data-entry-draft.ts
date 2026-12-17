@@ -2,6 +2,7 @@ import type { Goal, StudentSessionState } from './types';
 import { goalKindOf, type DraftedEntry } from './data-entry-session';
 import * as secureStore from './secure-store';
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
+import { CROSS_TAB_PREFIX, KEY_PREFIX } from './storage-names';
 
 // Unsaved Data Entry work, kept on the device so it is still there after switching pages, closing the app
 // or reloading. It is updated on every change; a student drops out of it once their session is saved or
@@ -11,7 +12,7 @@ import { clearStorageFailure, reportStorageFailure } from './storage-failure';
 // the failure (shown as a persistent warning on the Data Entry screen until a save lands) — the entries
 // themselves stay in memory on that screen, so the user can still save the sessions or retry the draft.
 
-const DRAFT_KEY_BASE = 'ascended_data_entry_draft_v1';
+const DRAFT_KEY_BASE = `${KEY_PREFIX}data_entry_draft_v1`;
 
 const draftKey = (uid: string | undefined) => `${DRAFT_KEY_BASE}_${uid}`;
 /** The draft's storage key (for matching a background write failure back to the draft). */
@@ -265,7 +266,7 @@ export function subscribeDraftEntrySaves(listener: SaveListener): () => void {
 }
 
 /** BroadcastChannel name posted when a tab finishes saving a student's Data Entry session. */
-export const DRAFT_SAVED_CHANNEL = 'ascended-data-entry-saved';
+export const DRAFT_SAVED_CHANNEL = `${CROSS_TAB_PREFIX}-data-entry-saved`;
 const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID()
   : Math.random().toString(36).slice(2);

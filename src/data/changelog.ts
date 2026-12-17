@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.9.4",
+    date: "2026-12-17",
+    title: "Data Stored Under the Tallymetrics Name",
+    summary: "The data the app keeps on this device moves from the app's former name to Tallymetrics, once, the first time the app opens with no other Tallymetrics tab open.",
+    changes: [
+      { category: "improved", summary: "Stored Data Renamed", detail: "Students, sessions, settings and everything else kept on this device are now stored under the Tallymetrics name instead of AscendEd. The move happens once, when the app opens and no other Tallymetrics tab or window is open, and the page reloads by itself when it's done. Nothing is decrypted or re-entered: with passcode protection on, the same passcode opens everything. If the move can't finish, nothing changes and it's tried again the next time." },
+    ],
+  },
+  {
     version: "5.9.3",
     date: "2026-12-17",
     title: "Backups Carry the Tallymetrics Name",

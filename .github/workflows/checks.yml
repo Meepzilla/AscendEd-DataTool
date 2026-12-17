@@ -47,3 +47,7 @@ jobs:
 
       - name: Browser security test
         run: npm run test:security-e2e
+
+      # A device as 5.9.3 left it moves its stored data to the current names (scripts/storage-names-e2e.mjs).
+      - name: Browser storage names test
+        run: npm run test:storage-names-e2e

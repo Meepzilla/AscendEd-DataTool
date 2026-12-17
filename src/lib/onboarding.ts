@@ -3,9 +3,10 @@
 // Reports page notes it here. Saved on this device, for each user like the rest of their data.
 
 import { readLocal, writeLocal } from './safe-storage';
+import { KEY_PREFIX } from './storage-names';
 
-const REPORT_VIEWED_KEY = 'ascended_onboarding_report_viewed';
-const GETTING_STARTED_KEY = 'ascended_getting_started';
+const REPORT_VIEWED_KEY = `${KEY_PREFIX}onboarding_report_viewed`;
+const GETTING_STARTED_KEY = `${KEY_PREFIX}getting_started`;
 
 /**
  * Whether the checklist is shown: "shown", or "hidden" (hidden by the user, or someone who already had sessions

@@ -1,6 +1,7 @@
 'use client';
 
 import { APP_UPDATED_ELSEWHERE_MESSAGE, isChunkLoadError, toSafeErrorMessage } from './error-message';
+import { KEY_PREFIX } from './storage-names';
 
 /**
  * Saves a text file in the way that works on each platform:
@@ -110,7 +111,7 @@ export async function sweepShareCache(): Promise<void> {
   }
 }
 
-const SHARE_SWEEP_MARK = 'ascended_share_cache_swept';
+const SHARE_SWEEP_MARK = `${KEY_PREFIX}share_cache_swept`;
 
 /** True only on the first page load since the app started (and marks it): see sweepShareCache. */
 function firstLoadThisRun(): boolean {

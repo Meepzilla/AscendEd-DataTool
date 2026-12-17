@@ -11,9 +11,10 @@
 
 import { readStudentLinkedPref, writeStudentLinkedPref } from './student-linked-prefs';
 import { rememberReportStudent } from './report-filters';
+import { KEY_PREFIX } from './storage-names';
 
 export const STUDENT_PROFILE_PATH = '/student-profile/view';
-const OPEN_STUDENT_KEY = 'ascended_open_student';
+const OPEN_STUDENT_KEY = `${KEY_PREFIX}open_student`;
 
 const openStudentListeners = new Set<() => void>();
 

@@ -1,11 +1,12 @@
 import { formatDate } from './helpers';
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
+import { KEY_PREFIX } from './storage-names';
 
 // The school year's first and last day (Settings → Interface → School Year), as month and day so it repeats each
 // year. Used for school-year attendance and service minutes, and the Progress Report's "School year to date".
 // Saved on this device only; August 1 to July 31 when not set.
 
-export const SCHOOL_YEAR_KEY = 'ascended_school_year';
+export const SCHOOL_YEAR_KEY = `${KEY_PREFIX}school_year`;
 export const SCHOOL_YEAR_EVENT = 'tallymetrics-school-year';
 
 export interface SchoolYearSetting {

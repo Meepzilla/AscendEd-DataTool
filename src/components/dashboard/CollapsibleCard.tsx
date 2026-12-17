@@ -5,11 +5,12 @@ import { ChevronDown } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { KEY_PREFIX } from '@/lib/storage-names';
 
 // A dashboard card that can be collapsed to its title (with its count, so it still says how many need
 // attention). Whether each card is collapsed is remembered on this device.
 
-const STORAGE_KEY = 'ascended_dashboard_collapsed';
+const STORAGE_KEY = `${KEY_PREFIX}dashboard_collapsed`;
 
 // Before the browser paints, so a card saved as collapsed doesn't show open for a moment and then shrink
 // (useEffect on the server, where there is nothing to paint and useLayoutEffect would warn).

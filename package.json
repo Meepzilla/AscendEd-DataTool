@@ -1,6 +1,6 @@
 {
   "name": "nextn",
-  "version": "5.9.3",
+  "version": "5.9.4",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -13,6 +13,7 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:security-e2e": "node scripts/security-e2e.mjs",
+    "test:storage-names-e2e": "node scripts/storage-names-e2e.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

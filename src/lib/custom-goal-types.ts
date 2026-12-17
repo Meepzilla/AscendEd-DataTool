@@ -3,8 +3,9 @@ import { CUSTOM_CHART_IDS, CUSTOM_GAS_LEVEL_COUNT, CUSTOM_MEASURE_KINDS, CUSTOM_
 import { cloneCustomGoalType, makeCustomDef } from './goal-types/custom';
 import type { MeasuredGoal } from './goal-types/definition';
 import { HEX_COLOR, isReservedKey } from './helpers';
+import { KEY_PREFIX } from './storage-names';
 
-const KEY_BASE = 'ascended_custom_goal_types_v1_';
+const KEY_BASE = `${KEY_PREFIX}custom_goal_types_v1_`;
 export const customGoalTypesKey = (userId: string | undefined) => KEY_BASE + (userId || 'guest');
 export const CUSTOM_GOAL_TYPES_EVENT = 'tallymetrics-custom-goal-types';
 const DAMAGED_MESSAGE = 'The saved custom goal types could not be read, so they were not changed. Restore a backup in Settings to replace them.';

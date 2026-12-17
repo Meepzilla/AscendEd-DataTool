@@ -6,8 +6,9 @@ import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { APP_NAME } from '@/lib/appConstants';
+import { KEY_PREFIX } from '@/lib/storage-names';
 
-const HOTKEYS_COLLAPSED_KEY = 'ascended_footer_hotkeys_collapsed';
+const HOTKEYS_COLLAPSED_KEY = `${KEY_PREFIX}footer_hotkeys_collapsed`;
 
 export default function AppFooter() {
   const pathname = usePathname();

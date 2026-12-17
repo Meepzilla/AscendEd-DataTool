@@ -3,6 +3,7 @@ import { clearStorageFailure, reportStorageFailure } from './storage-failure';
 import {
   ABC_ANTECEDENTS, ABC_BEHAVIORS, ABC_CONSEQUENCES, ABC_REPLACEMENT_BEHAVIOR, BEHAVIOR_FUNCTIONS, type BehaviorFunction,
 } from './goal-constants/behavior';
+import { KEY_PREFIX } from './storage-names';
 
 // The choices shown when recording ABC data, editable in Settings. They are stored on this device and
 // included in backups. "Used replacement skill" is always the first behavior and isn't part of the list.
@@ -62,7 +63,7 @@ export function parseAbcLists(raw: unknown): AbcLists | null {
   return { antecedents, behaviors, consequences };
 }
 
-export const ABC_LISTS_KEY = 'ascended_abc_lists';
+export const ABC_LISTS_KEY = `${KEY_PREFIX}abc_lists`;
 const CHANGE_EVENT = 'tallymetrics-abc-lists-change';
 const DAMAGED_MESSAGE = 'The saved ABC lists could not be read, so they were not changed. Restore a backup in Settings to replace them.';
 

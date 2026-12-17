@@ -4,6 +4,7 @@ import { GOAL_TYPES_WITHOUT_PROMPT_COUNTERS, alignTimes } from './goal-constants
 import { storedTrialCount } from './goal-input-logic';
 import { scoreNextStep, type StepLevel } from './task-analysis';
 import { scoreNextItem } from './item-mastery';
+import { KEY_PREFIX } from './storage-names';
 
 // Data Entry hotkeys that record data for the focused goal (see Help → Hotkeys):
 //   C = correct, N = incorrect, B = approximate (Blocks for fluency); R/H/J = fluency repetitions,
@@ -182,7 +183,7 @@ export function applyGoalHotkey(
 
 /** Settings → Data Entry single-key shortcuts. Off leaves only the Alt and Ctrl/Cmd shortcuts, so speech input
  *  or a stray key press can't record data (WCAG 2.1.4). On unless turned off. */
-export const SINGLE_KEY_SHORTCUTS_KEY = 'ascended_single_key_shortcuts';
+export const SINGLE_KEY_SHORTCUTS_KEY = `${KEY_PREFIX}single_key_shortcuts`;
 export function singleKeyShortcutsEnabled(): boolean {
   try { return localStorage.getItem(SINGLE_KEY_SHORTCUTS_KEY) !== 'off'; } catch { return true; }
 }
