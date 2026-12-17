@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.10.0",
+    date: "2026-12-17",
+    title: "Convert Counts to Trials",
+    summary: "A Behavior Frequency or Communication Count goal can change to Communication Opportunities, with its past sessions converted to trials.",
+    changes: [
+      { category: "added", summary: "Convert Counts to Trials", detail: "In Edit Goal, changing a Behavior Frequency or Communication Count goal to Communication Opportunities converts its recorded sessions: each counted time becomes a correct trial, so 4 times becomes 4 of 4 correct. Counts didn't record misses, so converted sessions show 100%; a session with a count of 0 has no trials. Each session keeps its count, so switching the goal back reads it as before. The goal and its sessions are saved together, or not at all." },
+    ],
+  },
+  {
     version: "5.9.5",
     date: "2026-12-17",
     title: "Switch Behavior Goals to Communication Measures",

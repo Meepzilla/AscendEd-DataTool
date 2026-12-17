@@ -21,7 +21,7 @@ const session = {
 };
 
 const state = { goals: [behaviorGoal] as Record<string, unknown>[] };
-const updateStudentGoal = vi.fn(async (_s: string, _g: string, _u: Record<string, unknown>) => true);
+const updateStudentGoal = vi.fn(async (_s: string, _g: string, _u: Record<string, unknown>, _o?: { sessions?: unknown }) => true);
 const updateSession = vi.fn(async (_id: string, _data: unknown) => true);
 vi.mock('@/hooks/use-student-data', () => ({
   useStudentData: () => ({
@@ -35,6 +35,7 @@ vi.mock('@/components/goal-templates/GoalTypeSelect', () => ({
     <>
       <button type="button" onClick={() => onChange('COMMUNICATION_COUNT')}>pick Communication Count</button>
       <button type="button" onClick={() => onChange('PERCENTAGE_ACCURACY')}>pick Percentage Accuracy</button>
+      <button type="button" onClick={() => onChange('COMMUNICATION_OPPORTUNITIES')}>pick Communication Opportunities</button>
     </>
   ),
 }));
@@ -108,6 +109,25 @@ describe('Edit Goal: Behavior Frequency to Communication Count', () => {
     await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={noDirection as never} />);
     await act(async () => { button(/pick Communication Count/)!.click(); });
     expect(text()).toContain('aim to increase instead of decrease');
+  });
+});
+
+describe('Edit Goal: a count to Communication Opportunities', () => {
+  it('converts the sessions on save, without the confirmation', async () => {
+    await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={behaviorGoal as never} />);
+    await act(async () => { button(/pick Communication Opportunities/)!.click(); });
+    expect(text()).toContain('Past sessions become trials');
+    expect(text()).not.toContain('Past sessions will be read with the new method');
+    await act(async () => { button(/Save Changes/)!.click(); });
+    expect(updateStudentGoal.mock.calls[0][2].dataCaptureType).toBe('COMMUNICATION_OPPORTUNITIES');
+    expect(typeof updateStudentGoal.mock.calls[0][3]?.sessions).toBe('function');
+  });
+
+  it('converts nothing for other switches', async () => {
+    await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={behaviorGoal as never} />);
+    await act(async () => { button(/pick Communication Count/)!.click(); });
+    await act(async () => { button(/Save Changes/)!.click(); });
+    expect(updateStudentGoal.mock.calls[0][3]).toBeUndefined();
   });
 });
 

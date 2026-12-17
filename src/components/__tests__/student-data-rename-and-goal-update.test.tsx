@@ -303,3 +303,42 @@ describe('importing sessions that add no goals', () => {
     act(() => root.unmount());
   });
 });
+
+describe('updating a goal with its sessions (counts converted to trials)', () => {
+  const countGoal: Goal = { id: 'g2', name: 'Requests', type: 'BEHAVIOR_FREQUENCY', smartGoal: 'Request a break.' } as Goal;
+  const counted = (id: string, count: number): SessionData => ({
+    sessionId: id, studentId: 's1', studentName: 'Jonathan Smith', date: '2026-03-01', userId: 'u1', originalGoalHeaders: [countGoal],
+    goals: [{ goalId: 'g2', goalName: 'Requests', goalType: 'BEHAVIOR_FREQUENCY', data: { count, recorded: true } }],
+  }) as unknown as SessionData;
+  beforeEach(() => {
+    stored.set(KEYS.students, copy([other, { ...student, goals: [goal, countGoal] }]));
+    stored.set(KEYS.sessions, copy([counted('x', 3), session('b', 's2', 'Ava Jones')]));
+  });
+
+  it('stores the new method and the converted sessions together', async () => {
+    const { sessionWithCountsAsTrials } = await import('@/lib/count-to-trials');
+    const root = await mount();
+    let ok = false;
+    await act(async () => { ok = await api.updateStudentGoal('s1', 'g2', { dataCaptureType: 'COMMUNICATION_OPPORTUNITIES' }, { sessions: sessionWithCountsAsTrials }); });
+    expect(ok).toBe(true);
+    const saved = (stored.get(KEYS.sessions) as SessionData[]).find(s => s.sessionId === 'x')!;
+    expect(saved.goals[0].data).toMatchObject({ count: 3, numberOfTrials: 3, trials: ['correct', 'correct', 'correct'] });
+    expect(saved.originalGoalHeaders[0]).toMatchObject({ id: 'g2', dataCaptureType: 'COMMUNICATION_OPPORTUNITIES' });
+    expect((stored.get(KEYS.students) as Student[]).find(s => s.id === 's1')!.goals[1].dataCaptureType).toBe('COMMUNICATION_OPPORTUNITIES');
+    expect(api.sessions.find(s => s.sessionId === 'x')!.goals[0].data.trials).toHaveLength(3);
+    act(() => root.unmount());
+  });
+
+  it('changes neither when the sessions can\'t be written', async () => {
+    const { sessionWithCountsAsTrials } = await import('@/lib/count-to-trials');
+    const root = await mount();
+    const before = JSON.stringify(stored.get(KEYS.students));
+    unreadable.add(KEYS.sessions);
+    let ok = true;
+    await act(async () => { ok = await api.updateStudentGoal('s1', 'g2', { dataCaptureType: 'COMMUNICATION_OPPORTUNITIES' }, { sessions: sessionWithCountsAsTrials }); });
+    expect(ok).toBe(false);
+    expect(JSON.stringify(stored.get(KEYS.students))).toBe(before);
+    expect(api.students.find(s => s.id === 's1')!.goals[1].dataCaptureType).toBeUndefined();
+    act(() => root.unmount());
+  });
+});
