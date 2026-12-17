@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.9.2",
+    date: "2026-12-17",
+    title: "Backups Ready for the Tallymetrics Name",
+    summary: "Backups marked with the Tallymetrics name can now be restored, ahead of a later update that writes them that way.",
+    changes: [
+      { category: "improved", summary: "Restore Accepts Both Names", detail: "Restoring a backup now accepts files marked Tallymetrics as well as files marked with the app's former name, AscendEd. Backups made now are unchanged and still restore in older copies of the app." },
+    ],
+  },
+  {
     version: "5.9.1",
     date: "2026-12-17",
     title: "Softer Student Profile Header",
