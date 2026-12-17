@@ -253,6 +253,7 @@ export default function GoalDataInputComponent({
             goal={goal}
             interact={handleInteraction}
             disabled={isArchived}
+            isLocked={isLocked}
             goalId={goal.id}
           />
         );

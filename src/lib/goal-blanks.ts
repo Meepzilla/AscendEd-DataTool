@@ -1,4 +1,5 @@
 import { CUSTOM_PERCENT_KINDS, type Goal } from './types';
+import { criterionMeasureInfo } from './goal-plan';
 
 // Blanks in goal text (goal bank wording such as "using ______ (AAC device) ... in ___ out of ___ opportunities
 // as measured by ______"). A run of three or more underscores is a blank. Blanks are filled where the goal is
@@ -46,7 +47,7 @@ export function percentAsFraction(percent: number): [number, number] | null {
   return null;
 }
 
-type BlankGoal = Partial<Pick<Goal, 'smartGoal' | 'sessionTargetValue' | 'masterySessions' | 'blankFills' | 'type' | 'dataCaptureType' | 'targetDirection' | 'customType'>>;
+type BlankGoal = Partial<Pick<Goal, 'smartGoal' | 'sessionTargetValue' | 'masterySessions' | 'blankFills' | 'type' | 'dataCaptureType' | 'targetDirection' | 'customType' | 'plan'>>;
 
 /** What each blank in the text is filled with automatically from the goal's settings (undefined when nothing fits). */
 export function automaticBlankValues(text: string, goal: BlankGoal): (string | undefined)[] {
@@ -125,6 +126,9 @@ function percentTarget(goal: BlankGoal): boolean {
     return !!kind && CUSTOM_PERCENT_KINDS.includes(kind);
   }
   if (type === 'BEHAVIOR_ABC') return goal.targetDirection === 'increase';
+  // A Communication Trials goal's target is a percentage only under the percent, support and repair criteria;
+  // under frequency and consistency it is a count of successful opportunities.
+  if (type === 'COMMUNICATION_TRIALS') return criterionMeasureInfo(goal).unit === '%';
   return !NOT_PERCENT.has(type);
 }
 

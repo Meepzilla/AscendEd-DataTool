@@ -281,7 +281,7 @@ export function sessionInDateRange(date: string, from?: Date | null, to?: Date |
  * the goal's target date, and "STUDENT" / "the student" with the student's first name. The stored text is unchanged.
  */
 type StatementGoal = Pick<Goal, 'smartGoal' | 'targetDate' | 'sessionTargetValue' | 'masterySessions' | 'blankFills'>
-  & Partial<Pick<Goal, 'type' | 'dataCaptureType' | 'targetDirection' | 'baseline' | 'baselineDate' | 'customType'>>;
+  & Partial<Pick<Goal, 'type' | 'dataCaptureType' | 'targetDirection' | 'baseline' | 'baselineDate' | 'customType' | 'plan'>>;
 
 /**
  * The value of each placeholder in goal text (goal-placeholders.ts) for a goal and its student. Without a student

@@ -23,6 +23,8 @@ interface Props {
   update: (data: GoalDataUpdater) => void;
   interact: (e: React.SyntheticEvent<HTMLButtonElement>, callback: () => void) => void;
   disabled?: boolean;
+  /** Student access is locked: taps still go through interact (which blocks them); typed fields are disabled. */
+  isLocked?: boolean;
   goalId: string;
   /** The goal, for its plan: the modes that count and the criterion (goal-plan.ts). */
   goal?: Pick<Goal, 'plan'> & Partial<Pick<Goal, 'name'>>;
@@ -39,7 +41,7 @@ const chip = (selected: boolean) => cn(
   selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background hover:bg-accent',
 );
 
-export default function CommunicationTrialsInput({ modes, data, update, interact, disabled, goalId, goal }: Props) {
+export default function CommunicationTrialsInput({ modes, data, update, interact, disabled, isLocked, goalId, goal }: Props) {
   const trials = commTrials(data);
   const last = trials[trials.length - 1];
   // Kept from the last row, so a run of opportunities in the same mode and support takes one tap each.
@@ -137,8 +139,8 @@ export default function CommunicationTrialsInput({ modes, data, update, interact
         </div>
       )}
 
-      <ObservationContextFields data={data} update={update} disabled={disabled} goalId={goalId} goal={goal} />
-      <SessionNote data={data} update={update} disabled={disabled} goalId={goalId} goal={goal} modes={modes} />
+      <ObservationContextFields data={data} update={update} disabled={disabled || isLocked} goalId={goalId} goal={goal} />
+      <SessionNote data={data} update={update} disabled={disabled || isLocked} goalId={goalId} goal={goal} modes={modes} />
     </div>
   );
 }

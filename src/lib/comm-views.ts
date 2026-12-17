@@ -16,7 +16,7 @@ import {
   ACCESS_BARRIERS, RANKED_SUPPORT, SUPPORT_CODES, cleanBarriers, commTrials, modeLabel, outcomeLabel, summarizeCommTrials, supportRank,
   type AccessBarrier, type CommMode, type SupportCode,
 } from './communication-trials';
-import { criterionMeasure, trialRulesOf } from './goal-plan';
+import { criterionMeasure, criterionOf, trialRulesOf } from './goal-plan';
 
 export interface ViewSession { session: Pick<SessionData, 'sessionId' | 'date' | 'time' | 'endTime'> & Partial<Pick<SessionData, 'accessBarriers'>>; data: Record<string, any> }
 
@@ -192,13 +192,28 @@ export interface GeneralizationCondition {
   context: Required<ObservationContext>;
   sessions: number;
   attempts: number;
-  /** The goal's measure over every row in this condition pooled (the criterion's measure; percent by default). */
+  /**
+   * The goal's measure in this condition: for a percentage criterion, over every row in the condition pooled; for a
+   * count criterion (frequency, consistency), the average per session, so a condition seen more often doesn't look
+   * better just for having more sessions.
+   */
   measure: number | null;
   declined: number;
   inaccessible: number;
   /** The variables that differ from the reference condition. */
   changed: ContextKey[];
   isReference: boolean;
+}
+
+/** True when the goal's criterion measures a count per session (frequency, consistency), not a percentage. */
+export function isCountCriterion(goal: Pick<Goal, 'plan'>): boolean {
+  const c = criterionOf(goal);
+  return c === 'frequency' || c === 'consistency';
+}
+
+function averagePerSession(goal: Pick<Goal, 'plan'>, data: Record<string, any>[]): number | null {
+  const values = data.map(d => criterionMeasure(goal, d)).filter((v): v is number => v !== null);
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
 
 /**
@@ -219,6 +234,7 @@ export function generalization(goal: Pick<Goal, 'plan'>, recorded: ViewSession[]
   const planKey = [norm(goal.plan?.partner ?? ''), norm(goal.plan?.routine ?? ''), ''].join('|');
   const referenceKey = groups.has(planKey) ? planKey : groups.keys().next().value as string;
   const reference = groups.get(referenceKey)!.context;
+  const count = isCountCriterion(goal);
   return [...groups].map(([key, g]) => {
     const pooled = { trials: g.data.flatMap(d => (Array.isArray(d.trials) ? d.trials : [])) };
     const s = summarizeCommTrials(pooled, trialRulesOf(goal));
@@ -227,7 +243,7 @@ export function generalization(goal: Pick<Goal, 'plan'>, recorded: ViewSession[]
       context: g.context,
       sessions: g.data.length,
       attempts: s.attempts,
-      measure: criterionMeasure(goal, pooled),
+      measure: count ? averagePerSession(goal, g.data) : criterionMeasure(goal, pooled),
       declined: s.declined,
       inaccessible: s.inaccessible,
       changed: CONTEXT_FIELDS.map(f => f.key).filter(k => norm(g.context[k]) !== norm(reference[k])),

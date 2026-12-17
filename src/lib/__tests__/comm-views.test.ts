@@ -83,6 +83,14 @@ describe('generalization', () => {
     expect(rows[2]).toMatchObject({ changed: ['partner', 'setting', 'material'], measure: 0, declined: 1 });
   });
 
+  it('compares a count criterion as the average per session, not the pooled total', () => {
+    const counted: Goal = { ...goal, plan: { ...goal.plan, criterion: 'frequency' } };
+    const often = Array.from({ length: 4 }, (_, i) => at(`2026-11-1${i}`, { trials: [row('correct'), row('correct'), row('correct')] }));
+    const once = at('2026-11-20', { trials: Array.from({ length: 5 }, () => row('correct')), context: { partner: 'Peer' } });
+    const rows = generalization(counted, [...often, once]);
+    expect(rows.map(r => [r.sessions, r.measure])).toEqual([[4, 3], [1, 5]]);
+  });
+
   it('access barriers on the data change nothing', () => {
     const withBarriers = sessions.map(s => ({ ...s, data: { ...s.data, accessBarriers: ['fatigue'] } }));
     expect(generalization(goal, withBarriers)).toEqual(generalization(goal, sessions));

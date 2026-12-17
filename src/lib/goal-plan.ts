@@ -129,8 +129,9 @@ export function criterionMeasure(goal: PlannedGoal, data: Record<string, unknown
     case 'support':
       return s.scored > 0 ? (s.atOrBelow[criterionSupportOf(goal)] / s.scored) * 100 : null;
     case 'repair': {
-      const breakdowns = s.byOutcome.repaired + s.notYet;
-      return breakdowns > 0 ? (s.byOutcome.repaired / breakdowns) * 100 : null;
+      // Only rows in a counted mode: a repair in a mode the goal records as an attempt only is not scored.
+      const breakdowns = s.repaired + s.notYet;
+      return breakdowns > 0 ? (s.repaired / breakdowns) * 100 : null;
     }
     default:
       return s.percent;

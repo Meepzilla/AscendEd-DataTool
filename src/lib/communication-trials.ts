@@ -175,6 +175,8 @@ export interface CommTrialSummary {
   otherMode: number;
   /** Scored rows that were successful at each ranked support or less: atOrBelow.V counts I and V successes. */
   atOrBelow: Record<SupportCode, number>;
+  /** Repaired rows in a mode the goal counts (byOutcome.repaired also has rows in other modes). */
+  repaired: number;
 }
 
 /**
@@ -198,6 +200,7 @@ export function summarizeCommTrials(data: Record<string, unknown> | undefined, r
   let otherMode = 0;
   let successes = 0;
   let notYet = 0;
+  let repaired = 0;
   for (const t of trials) {
     byOutcome[t.outcome]++;
     bySupport[t.support]++;
@@ -209,6 +212,7 @@ export function summarizeCommTrials(data: Record<string, unknown> | undefined, r
     if (group === 'not-yet') notYet++;
     if (group !== 'success') continue;
     successes++;
+    if (t.outcome === 'repaired') repaired++;
     const rank = supportRank(t.support);
     if (rank === null) continue;
     if (least === null || rank < least) least = rank;
@@ -229,6 +233,7 @@ export function summarizeCommTrials(data: Record<string, unknown> | undefined, r
     leastSupport: least === null ? null : RANKED_SUPPORT[least],
     otherMode,
     atOrBelow,
+    repaired,
   };
 }
 

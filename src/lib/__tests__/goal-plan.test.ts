@@ -81,6 +81,15 @@ describe('typed criterion (Communication Trials)', () => {
     expect(formatGoalTarget(goalWith({ criterion: 'support', criterionSupport: 'G' }), 80)).toBe('80% of scored opportunities at G or less support');
   });
 
+  it('repair: a repair in a mode recorded as an attempt only is not scored', () => {
+    const goal = goalWith({ criterion: 'repair', modes: ['aac'], otherMode: 'attempt' });
+    const data = dataOf(row('repaired', 'M', 'speech'), row('repaired', 'M', 'speech'), row('repaired', 'M', 'speech'), row('incorrect', 'P', 'aac'));
+    expect(criterionMeasure(goal, data)).toBe(0);
+    expect(criterionMeasure(goal, dataOf(row('repaired', 'M', 'aac'), row('incorrect', 'P', 'aac'), row('repaired', 'M', 'speech')))).toBe(50);
+    // When every mode counts, repairs in any mode are scored.
+    expect(criterionMeasure(goalWith({ criterion: 'repair' }), data)).toBe(75);
+  });
+
   it('repair: repaired over repaired plus incorrect', () => {
     expect(criterionMeasure(goalWith({ criterion: 'repair' }), mixed)).toBe(50);
     expect(criterionMeasure(goalWith({ criterion: 'repair' }), dataOf(row('correct')))).toBeNull();

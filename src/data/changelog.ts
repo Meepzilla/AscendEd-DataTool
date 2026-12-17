@@ -9,6 +9,20 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.8.1",
+    date: "2026-12-17",
+    title: "Communication Trials and Restore Fixes",
+    summary: "Fixes to Communication Trials goal text, scoring, reports, Data Entry and CSV export, and to restoring a backup over encrypted data whose passcode settings are gone.",
+    changes: [
+      { category: "fixed", summary: "Goal Text for Frequency and Consistency Targets", detail: "A Communication Trials goal measured by frequency or consistency has a count as its target, so its goal text is no longer rewritten as if the target were a percentage (a target of 5 turned \"in 80% of opportunities\" into \"in 5% of opportunities\")." },
+      { category: "fixed", summary: "Repair Percentage With Attempt-Only Modes", detail: "Under the Successful repair criterion, a repair in a mode the goal records as an attempt only is no longer counted as a scored repair. Before, it raised the percentage, and with it reports, mastery and the session note." },
+      { category: "fixed", summary: "Generalization With a Count Target", detail: "Under the frequency or consistency criterion, the Generalization view compares contexts by the average successes per session instead of the total, so a context seen more often no longer looks better just for having more sessions." },
+      { category: "fixed", summary: "Student Lock on Communication Trials", detail: "With student access locked, the Context and Next step fields on a Communication Trials card are now disabled, as on every other goal type." },
+      { category: "fixed", summary: "Restoring Over Unreadable Encrypted Data", detail: "When encrypted data is left without the passcode settings that open it, the app says to restore a backup or erase the data. Restoring a backup (Replace) now works in that case, including groups, ABC lists and custom goal types. Before, it failed with a storage-full message or left those settings unreadable. If the restore fails, the old data is put back as it was." },
+      { category: "fixed", summary: "De-identified CSV Keeps Communication Trials Data", detail: "The de-identified session CSV now includes each Communication Trials opportunity's mode, support and outcome (a mode added for the student, which has a typed name, shows as \"other\") and each item's result for item-mastery goals, without item names. Context, next steps and other typed text are still left out." },
+    ],
+  },
+  {
     version: "5.8.0",
     date: "2026-12-16",
     title: "Four More Ways to Measure Custom Goal Types",
