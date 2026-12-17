@@ -31,6 +31,29 @@ describe('backups', () => {
     expect(() => parseBackup('{"hello":1}')).toThrow(/not a Tallymetrics backup/);
   });
 
+  it('still writes the AscendEd marker, so copies of the app before 5.9.2 can restore new backups', async () => {
+    expect(JSON.parse(await backupFileText(createBackup(data()))).app).toBe('AscendEd');
+    expect(JSON.parse(await backupFileText(createBackup(data()), 'secret-pass')).app).toBe('AscendEd');
+  }, 20000);
+
+  it('restores a backup marked with either name, and refuses any other marker', async () => {
+    const written = JSON.parse(await backupFileText(createBackup(data())));
+    // The checksum covers data and settings only, so the marker can change without breaking it.
+    const renamed = parseBackup(JSON.stringify({ ...written, app: 'Tallymetrics' }));
+    expect(renamed.app).toBe('Tallymetrics');
+    expect(renamed.data.students[0].id).toBe('ava');
+    expect(parseBackup(JSON.stringify(written)).app).toBe('AscendEd');
+    expect(() => parseBackup(JSON.stringify({ ...written, app: 'SomethingElse' }))).toThrow();
+  });
+
+  it('opens a password-protected backup marked Tallymetrics, but not one with another marker', async () => {
+    const file = JSON.parse(await backupFileText(createBackup(data()), 'secret-pass'));
+    const renamed = JSON.stringify({ ...file, app: 'Tallymetrics' });
+    expect(isProtectedBackup(renamed)).toBe(true);
+    expect(parseBackup(await decryptBackupText(renamed, 'secret-pass')).data.students[0].id).toBe('ava');
+    expect(isProtectedBackup(JSON.stringify({ ...file, app: 'SomethingElse' }))).toBe(false);
+  }, 20000);
+
   it('reads earlier goal type keys in older backups', () => {
     const backup = createBackup({ students: [], goalTemplates: [{ id: 't', name: 'T', type: ['STORY', 'OLD'].join('_') } as never], sessions: [] });
     expect(parseBackup(JSON.stringify(backup)).data.goalTemplates[0].type).toBe('STORY_ELEMENTS');

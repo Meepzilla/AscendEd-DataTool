@@ -23,8 +23,14 @@ export { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMEN
 // It is a JSON file the user saves and can restore later.
 
 export const BACKUP_VERSION = 1;
-// The app's former name. It marks the file format, so it stays: changing it would make older backups unreadable.
+// The file-format marker. Backups are still written with the app's former name, so that copies of the app from
+// before 5.9.2 (which accept only 'AscendEd') can restore them. Both names are accepted when reading, so a later
+// version can switch to writing 'Tallymetrics' once every device reads it.
 const BACKUP_APP = 'AscendEd';
+/** The markers a backup file may carry: the app's former name and its current one. */
+export const BACKUP_APP_NAMES = ['AscendEd', 'Tallymetrics'] as const;
+export type BackupAppName = typeof BACKUP_APP_NAMES[number];
+const isBackupAppName = (value: unknown): value is BackupAppName => (BACKUP_APP_NAMES as readonly unknown[]).includes(value);
 
 export interface BackupData {
   students: Student[];
@@ -49,7 +55,7 @@ export const SETTING_NAMES = ['abcLists', 'commFunctions', 'studentGroups', 'cus
 export type SettingName = typeof SETTING_NAMES[number];
 
 export interface AppBackup {
-  app: typeof BACKUP_APP;
+  app: BackupAppName;
   version: number;
   exportedAt: string;
   /** SHA-256 of the canonical payload (data + settings), added when the file is written. Absent on legacy backups. */
@@ -205,7 +211,7 @@ const BackupSessionSchema = z.object({
 });
 
 const BackupSchema = z.object({
-  app: z.literal(BACKUP_APP),
+  app: z.enum(BACKUP_APP_NAMES),
   version: z.number().int(),
   exportedAt: z.string(),
   checksum: z.string().optional(),
@@ -438,7 +444,7 @@ export async function computeBackupChecksum(data: BackupData, settings?: BackupS
 
 // A backup file can be protected with a password: the backup's JSON is then encrypted, and the file holds only
 // what is needed to decrypt it with the password.
-export interface ProtectedBackupFile { app: typeof BACKUP_APP; protected: PasswordProtected }
+export interface ProtectedBackupFile { app: BackupAppName; protected: PasswordProtected }
 
 /** The text of a backup file, encrypted with the password when one is given. */
 export async function backupFileText(backup: AppBackup, password?: string): Promise<string> {
@@ -464,7 +470,7 @@ export async function backupFileText(backup: AppBackup, password?: string): Prom
 export function isProtectedBackup(text: string): boolean {
   try {
     const json = JSON.parse(text);
-    return json?.app === BACKUP_APP && !!json.protected?.data;
+    return isBackupAppName(json?.app) && !!json.protected?.data;
   } catch {
     return false;
   }
