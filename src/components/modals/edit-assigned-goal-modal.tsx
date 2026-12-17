@@ -34,7 +34,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Info } from 'lucide-react';
 import { goalDirection, hasTargetDirection, keepsSessionData } from '@/lib/goal-constants/behavior';
-import { convertsCountsToTrials, countsOverTrialLimit, sessionWithCountsAsTrials } from '@/lib/count-to-trials';
+import { convertedRowDefaults, convertsCountsToTrials, countsOverTrialLimit, sessionWithCountsAsTrials, unconvertedCountSessions } from '@/lib/count-to-trials';
+import { modeLabel, supportLabel } from '@/lib/communication-trials';
 import { MAX_TRIALS } from '@/lib/goal-input-logic';
 import GoalPlanFields from './GoalPlanFields';
 import { studentModes } from '@/lib/communication-trials';
@@ -135,6 +136,29 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
   // a correct trial (count-to-trials.ts), with the counts kept, so it needs no confirmation either.
   const convertsCounts = methodChanged && convertsCountsToTrials(captureBefore ?? '', captureNow ?? '');
   const needsMethodConfirm = methodChanged && !methodKeepsData && !convertsCounts && recordedSessionCount > 0;
+  // A trial goal whose sessions still hold counts: switched from a count method before conversion existed (or
+  // before it covered Communication Trials). Edit Goal offers to convert them now.
+  const studentSessions = useMemo(() => sessions.filter(s => s.studentId === studentId), [sessions, studentId]);
+  const pendingCounts = useMemo(
+    () => (!methodChanged && goalToEdit ? unconvertedCountSessions(studentSessions, goalToEdit) : 0),
+    [methodChanged, goalToEdit, studentSessions],
+  );
+  const [convertingNow, setConvertingNow] = useState(false);
+  const convertPendingCounts = async () => {
+    if (!goalToEdit) return;
+    setConvertingNow(true);
+    try {
+      if (await updateStudentGoal(studentId, goalToEdit.id, {}, { quiet: true, sessions: sessionWithCountsAsTrials })) {
+        toast({ title: 'Sessions converted', description: `${pendingCounts} past session${pendingCounts === 1 ? '' : 's'} now show their counts as correct trials.` });
+      }
+    } finally {
+      setConvertingNow(false);
+    }
+  };
+  // What a converted Communication Trials row is recorded as, for the notes below.
+  const trialGoalNow = { plan: form.watch('plan') ?? goalToEdit?.plan };
+  const rowDefaults = convertedRowDefaults(trialGoalNow);
+  const rowDefaultsText = `${modeLabel(studentModes(students.find(s => s.id === studentId)), rowDefaults.mode)}, ${supportLabel(rowDefaults.support)}`;
   const overTrialLimit = useMemo(
     () => (convertsCounts && goalToEdit ? countsOverTrialLimit(sessions.filter(s => s.studentId === studentId), goalToEdit.id) : 0),
     [convertsCounts, sessions, studentId, goalToEdit],
@@ -535,6 +559,25 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
             </Alert>
           )}
 
+          {pendingCounts > 0 && (
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertTitle>Past sessions recorded as counts</AlertTitle>
+              <AlertDescription className="space-y-2">
+                <p>
+                  {pendingCounts} past session{pendingCounts === 1 ? ' was' : 's were'} recorded as counts before this goal
+                  became {goalTypeLabel({ type: captureBefore ?? '' })}, so {pendingCounts === 1 ? 'it doesn\u2019t' : 'they don\u2019t'} show
+                  in its reports. Convert them to make each counted time a correct trial (4 times becomes 4 of 4 correct).
+                  {captureBefore === 'COMMUNICATION_TRIALS' ? ` Each trial is recorded as ${rowDefaultsText}; edit a session to change it.` : ''} Each
+                  session keeps its count.
+                </p>
+                <Button type="button" size="sm" variant="outline" disabled={convertingNow || dataLoading} onClick={convertPendingCounts}>
+                  {convertingNow ? 'Converting…' : `Convert ${pendingCounts} session${pendingCounts === 1 ? '' : 's'} to correct trials`}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+
           {convertsCounts && recordedSessionCount > 0 && (
             <Alert>
               <Info className="h-4 w-4" />
@@ -546,6 +589,12 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
                   misses, so these sessions show 100% in charts and reports; a session with a count of 0 has no trials. Each
                   session keeps its count, so switching back to {goalTypeLabel({ type: captureBefore ?? '' })} reads it as before.
                 </p>
+                {captureNow === 'COMMUNICATION_TRIALS' && (
+                  <p>
+                    Counts didn&apos;t record the mode or support, so each trial is recorded as {rowDefaultsText}. Edit a session
+                    to change them.
+                  </p>
+                )}
                 {overTrialLimit > 0 && (
                   <p>
                     {overTrialLimit} session{overTrialLimit === 1 ? ' has' : 's have'} a count over {MAX_TRIALS}, the most trials a
