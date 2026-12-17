@@ -9,7 +9,7 @@ import { useStudentData } from '@/hooks/use-student-data';
 import { DUE_SOON_DAYS, dueSoon } from '@/lib/dashboard';
 import { formatDateOnly, plural } from '@/lib/helpers';
 import { studentProfileLink } from '@/lib/student-nav';
-import { DueBadge } from '@/components/student-profile/StudentOverviewCard';
+import { DueBadge } from '@/components/student-profile/IepDetails';
 
 // The dashboard's Due Soon: annual reviews and re-evaluations that are overdue or coming up, from the IEP dates
 // on each student's profile (Edit IEP Details). Shows 4 at a time and scrolls for the rest.

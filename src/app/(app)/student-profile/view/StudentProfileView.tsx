@@ -3,16 +3,19 @@
 
 import React, { useEffect, useRef, useState, Suspense } from 'react';
 import { LazyBoundary, retryableLazy } from '@/components/ui/lazy-boundary';
-import { fillNameBlanks } from '@/lib/goal-blanks';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStudentData } from '@/hooks/use-student-data';
 import type { Student, Goal } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Edit, Copy, Trash2, PlusCircle, Info, Target, Edit3, CheckSquare, TrendingUp, Archive, ArchiveRestore, Upload, Download, ArrowLeft, BarChart2, MoreHorizontal } from 'lucide-react';
+import { Trash2, PlusCircle, Info, Target, Edit3, CheckSquare, Archive, ArchiveRestore, Upload, Download, ArrowLeft, BarChart2, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { formatDate, formatGoalTarget, goalStatement, goalTypeLabel } from '@/lib/helpers';
+import { formatDate, formatDateOnly } from '@/lib/helpers';
+import { captureTypeOf } from '@/lib/goal-constants';
+import { profileGoalFilter, profileGoalSummary, type ProfileGoalFilter } from '@/lib/profile-goal-summary';
+import { profileSwitchList } from '@/lib/profile-students';
+import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -20,13 +23,27 @@ import CsvExportWarning from '@/components/CsvExportWarning';
 import { useToast } from '@/hooks/use-toast';
 import { dataEntryLink, onOpenStudent, openedStudentId, openStudentProfile, STUDENT_PROFILE_PATH, studentReportLink } from '@/lib/student-nav';
 
-import StudentOverviewCard from '@/components/student-profile/StudentOverviewCard';
+import ProfileGlance from '@/components/student-profile/ProfileGlance';
+import ProfileGoalCard from '@/components/student-profile/ProfileGoalCard';
+import StudentSwitcher from '@/components/student-profile/StudentSwitcher';
+import { CommunicationModes, RecentSessions } from '@/components/student-profile/ProfileSidePanel';
 import { DataLoadWarning } from '@/components/DataLoadWarning';
 
 const ImportDataModal = retryableLazy(() => import('@/components/modals/import-data-modal'));
 const AssignGoalToStudentModal = retryableLazy(() => import('@/components/modals/assign-goal-to-student-modal'));
 const EditAssignedGoalModal = retryableLazy(() => import('@/components/modals/edit-assigned-goal-modal'));
 const ConfirmationModal = retryableLazy(() => import('@/components/modals/confirmation-modal'));
+
+const GOAL_FILTERS: { id: ProfileGoalFilter; label: string }[] = [
+  { id: 'active', label: 'Active' },
+  { id: 'mastered', label: 'Mastered' },
+  { id: 'archived', label: 'Archived' },
+];
+const GOAL_FILTER_EMPTY: Record<ProfileGoalFilter, string> = {
+  active: 'No goals still being worked on. Mastered and archived goals are under their own buttons.',
+  mastered: 'No goals have met mastery yet.',
+  archived: 'No archived goals.',
+};
 
 
 export default function StudentProfileView() {
@@ -114,6 +131,14 @@ export default function StudentProfileView() {
     return sessions.filter(s => s.studentId === currentStudent.id);
   }, [currentStudent, sessions]);
 
+  // Each goal card's latest value, trend and mastery, as Reports works them out.
+  const goalSummaries = React.useMemo(
+    () => new Map((currentStudent?.goals ?? []).map(g => [g.id, profileGoalSummary(g, studentSessions)] as const)),
+    [currentStudent, studentSessions],
+  );
+  const [goalFilter, setGoalFilter] = useState<ProfileGoalFilter>('active');
+  const switchList = React.useMemo(() => profileSwitchList(students, currentStudent?.id), [students, currentStudent?.id]);
+
 
   if ((loading || !openStudentRead) && !currentStudent) { 
     return <StudentProfileSkeleton />;
@@ -136,6 +161,12 @@ export default function StudentProfileView() {
   if (!currentStudent) {
     return <StudentProfileSkeleton />; 
   }
+
+  const filterOf = (goal: Goal) => profileGoalFilter(goal, goalSummaries.get(goal.id) ?? { mastered: false });
+  const filterCounts: Record<ProfileGoalFilter, number> = { active: 0, mastered: 0, archived: 0 };
+  currentStudent.goals.forEach(g => { filterCounts[filterOf(g)]++; });
+  const shownGoals = currentStudent.goals.filter(g => filterOf(g) === goalFilter);
+  const showModes = !!currentStudent.commModes || currentStudent.goals.some(g => captureTypeOf(g) === 'COMMUNICATION_TRIALS');
 
   const handleExportData = () => {
     if (!currentStudent || studentSessions.length === 0) {
@@ -267,61 +298,67 @@ export default function StudentProfileView() {
       )}
 
 
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 p-4 sm:p-6">
-          <div className="flex items-center gap-3 sm:gap-4">
-             <Link href="/student-profile" passHref>
-                <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0">
-                  <ArrowLeft className="h-6 w-6" />
-                  <span className="sr-only">Back to All Students</span>
-                </Button>
-              </Link>
-            <Avatar className="h-14 w-14 sm:h-16 sm:w-16">
-              <AvatarFallback className="bg-primary/15 text-primary text-xl font-semibold">{currentStudent.name.substring(0, 2).toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <div>
-              <div className="flex items-center gap-2">
-                <CardTitle role="heading" aria-level={1} className="text-2xl sm:text-3xl font-bold">{currentStudent.name}</CardTitle>
-                {currentStudent.isArchived && <Badge variant="outline" className="border-orange-500 text-orange-700 dark:text-orange-600 bg-orange-50 dark:bg-orange-900/20">Archived</Badge>}
-              </div>
-              <CardDescription className="text-xs sm:text-sm">
-                Added {formatDate(currentStudent.createdAt)}
-              </CardDescription>
+      {/* Header band: back to Students, the switcher to the previous or next student, then who this is and the main actions. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="ghost" size="sm" className="-ml-2">
+          <Link href="/student-profile"><ArrowLeft className="mr-1 h-4 w-4" aria-hidden />All Students</Link>
+        </Button>
+        <StudentSwitcher students={switchList} currentId={currentStudent.id} />
+      </div>
+
+      <section aria-labelledby="student-name" className="-mx-4 bg-primary px-4 py-6 text-primary-foreground sm:mx-0 sm:rounded-xl sm:px-6">
+        <div className="grid items-center gap-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] grid-cols-[auto_minmax(0,1fr)]">
+          <Avatar className="h-14 w-14 sm:h-16 sm:w-16">
+            <AvatarFallback className="bg-primary-foreground/20 text-xl font-semibold text-primary-foreground">{currentStudent.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 id="student-name" className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{currentStudent.name}</h1>
+              {currentStudent.isArchived && <Badge variant="outline" className="border-primary-foreground/60 text-primary-foreground">Archived</Badge>}
             </div>
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm opacity-90">
+              <span>Added {formatDate(currentStudent.createdAt)}</span>
+              {currentStudent.iep?.iepDate && <span>IEP {formatDateOnly(currentStudent.iep.iepDate)}</span>}
+              <span>{filterCounts.active} active goal{filterCounts.active === 1 ? '' : 's'}{filterCounts.mastered > 0 && ` · ${filterCounts.mastered} mastered`}</span>
+            </p>
           </div>
-          <div className="flex flex-wrap xl:flex-nowrap gap-2 w-full xl:w-auto">
-            {/* This student's charts, data summary and attendance, with the Progress Report from there. */}
+          <div className="col-span-2 flex flex-wrap gap-2 lg:col-span-1">
             {!currentStudent.isArchived && (
-              <Button asChild size="sm" className="w-full sm:w-auto">
-                <Link {...studentReportLink(currentStudent.id)}>
-                  <BarChart2 className="mr-2 h-4 w-4" /> View Report
-                </Link>
+              <Button asChild className="flex-[1_1_100%] bg-background text-foreground hover:bg-background/90 sm:flex-none">
+                <Link {...dataEntryLink(currentStudent.id)}><CheckSquare className="mr-2 h-4 w-4" aria-hidden />Enter Data</Link>
               </Button>
             )}
-                {currentStudent && (
-                  <CsvExportWarning
-                    studentName={currentStudent.name}
-                    open={isCsvWarningOpen}
-                    onCancel={() => setIsCsvWarningOpen(false)}
-                    onConfirm={(deidentified) => {
-                      setIsCsvWarningOpen(false);
-                      void import('@/lib/session-csv')
-                        .then(({ downloadSessionsCsv }) => downloadSessionsCsv(studentSessions, currentStudent.name, { deidentified }))
-                        .catch(() => {
-                          toast({ title: 'Export Failed', description: 'Could not save the CSV file on this device.', variant: 'destructive' });
-                        });
-                    }}
-                  />
-                )}
-            <Button variant="outline" size="sm" onClick={() => openEditStudentModal(currentStudent)} className="w-full sm:w-auto">
-              <Edit3 className="mr-2 h-4 w-4" /> Edit Student Info
+            {!currentStudent.isArchived && (
+              <Button asChild variant="outline" className="flex-1 border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground sm:flex-none">
+                <Link {...studentReportLink(currentStudent.id)}><BarChart2 className="mr-2 h-4 w-4" aria-hidden />View Report</Link>
+              </Button>
+            )}
+            {currentStudent && (
+              <CsvExportWarning
+                studentName={currentStudent.name}
+                open={isCsvWarningOpen}
+                onCancel={() => setIsCsvWarningOpen(false)}
+                onConfirm={(deidentified) => {
+                  setIsCsvWarningOpen(false);
+                  void import('@/lib/session-csv')
+                    .then(({ downloadSessionsCsv }) => downloadSessionsCsv(studentSessions, currentStudent.name, { deidentified }))
+                    .catch(() => {
+                      toast({ title: 'Export Failed', description: 'Could not save the CSV file on this device.', variant: 'destructive' });
+                    });
+                }}
+              />
+            )}
+            <Button variant="outline" onClick={() => openEditStudentModal(currentStudent)}
+              className="flex-1 border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground sm:flex-none">
+              <Edit3 className="mr-2 h-4 w-4" aria-hidden />Edit Student Info
             </Button>
             {/* Used less often, so kept in a menu: moving data in and out, archiving and deleting. Not modal, and the
                 items act on select, so a dialog opened from it gets the focus and leaves the page usable when closed. */}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full sm:w-auto" aria-label={`More actions for ${currentStudent.name}`}>
-                  <MoreHorizontal className="mr-2 h-4 w-4" aria-hidden /> More
+                <Button variant="outline" aria-label={`More actions for ${currentStudent.name}`}
+                  className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                  <MoreHorizontal className="h-4 w-4" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -342,73 +379,56 @@ export default function StudentProfileView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </CardHeader>
-      </Card>
+        </div>
+      </section>
 
-      <StudentOverviewCard student={currentStudent} sessions={studentSessions} />
+      {/* The tiles overlap the bottom of the band. */}
+      <div>
+        <ProfileGlance student={currentStudent} sessions={studentSessions} />
+      </div>
 
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-          <CardTitle className="flex items-center gap-2"><Target className="text-primary" /> Assigned Goals ({currentStudent.goals.filter(g => !g.isArchived).length} Active / {currentStudent.goals.length} Total)</CardTitle>
-          <Button size="sm" onClick={() => setIsAssignGoalModalOpen(true)} className="w-full sm:w-auto mt-2 sm:mt-0">
-            <PlusCircle className="mr-2 h-4 w-4" /> Assign / Create Goal
-          </Button>
-        </CardHeader>
-        <CardContent>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-labelledby="goals-heading" className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 id="goals-heading" className="flex items-center gap-2 text-xl font-bold text-foreground"><Target className="h-5 w-5 text-primary" aria-hidden />Goals</h2>
+            <div role="group" aria-label="Show goals" className="flex overflow-hidden rounded-md border bg-card">
+              {GOAL_FILTERS.map(f => (
+                <button key={f.id} type="button" aria-pressed={goalFilter === f.id} onClick={() => setGoalFilter(f.id)}
+                  className={cn('h-9 px-3 text-sm font-semibold text-muted-foreground transition-colors', goalFilter === f.id && 'bg-accent text-primary')}>
+                  {f.label} <span className="tabular-nums">({filterCounts[f.id]})</span>
+                </button>
+              ))}
+            </div>
+            <Button size="sm" onClick={() => setIsAssignGoalModalOpen(true)} className="ml-auto">
+              <PlusCircle className="mr-2 h-4 w-4" aria-hidden /> Assign / Create Goal
+            </Button>
+          </div>
           {currentStudent.goals.length === 0 ? (
-            <p className="text-muted-foreground">No goals assigned to this student yet. Click &ldquo;Assign / Create Goal&rdquo; to add one.</p>
+            <p className="rounded-xl border border-dashed bg-card p-6 text-center text-muted-foreground">No goals assigned to this student yet. Click &ldquo;Assign / Create Goal&rdquo; to add one.</p>
+          ) : shownGoals.length === 0 ? (
+            <p className="rounded-xl border border-dashed bg-card p-6 text-center text-muted-foreground">{GOAL_FILTER_EMPTY[goalFilter]}</p>
           ) : (
-            <ul className="space-y-4">
-              {currentStudent.goals.map((goal) => (
-                <li key={goal.id} className={`p-4 border rounded-lg shadow-sm bg-card hover:shadow-md transition-shadow ${goal.isArchived ? 'opacity-60 bg-muted/50' : ''}`}>
-                  <div>
-                      <h3 className="text-lg font-semibold text-primary">{fillNameBlanks(goal)}</h3>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <Badge variant="secondary" className="inline-flex items-center gap-1">
-                          {goal.type === 'CUSTOM' && goal.customType?.color && (
-                            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: goal.customType.color }} aria-hidden />
-                          )}
-                          {goalTypeLabel(goal)}
-                        </Badge>
-                        {goal.sessionTargetValue !== undefined && (
-                          <Badge variant="outline">
-                            <TrendingUp className="mr-1.5 h-3.5 w-3.5 text-green-700 dark:text-green-600" />
-                            Target: {formatGoalTarget(goal, goal.sessionTargetValue, goal.targetDirection, goal.sessionTargetUses)}
-                          </Badge>
-                        )}
-                        {goal.isArchived && <Badge variant="outline" className="border-orange-500 text-orange-700 dark:text-orange-600">Archived</Badge>}
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{goalStatement(goal, currentStudent.name, currentStudent.iep)}</p>
-                  </div>
-                  {/* Labelled actions, in one row (they wrap on a phone). */}
-                  <div className="mt-3 pt-3 border-t flex flex-wrap items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => handleOpenEditAssignedGoalModal(goal)} aria-label={`Edit goal ${goal.name}`}>
-                      <Edit className="mr-2 h-4 w-4" /> Edit Goal
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handleDuplicateGoal(goal)} aria-label={`Duplicate goal ${goal.name}`}>
-                      <Copy className="mr-2 h-4 w-4" /> Duplicate
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handleToggleArchiveGoal(goal)}>
-                      {goal.isArchived
-                        ? <><ArchiveRestore className="mr-2 h-4 w-4 text-green-700 dark:text-green-600" /> Unarchive</>
-                        : <><Archive className="mr-2 h-4 w-4 text-orange-700 dark:text-orange-600" /> Archive</>}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => openDeleteAssignedGoalConfirmationModal(currentStudent.id, goal)}>
-                      <Trash2 className="mr-2 h-4 w-4 text-destructive" /> Remove
-                    </Button>
-                    {!goal.isArchived && (
-                      <Link {...dataEntryLink(currentStudent.id, goal.id)}
-                            className="inline-flex items-center text-sm text-primary hover:underline sm:ml-auto">
-                        <CheckSquare className="mr-2 h-4 w-4" /> Enter/View Progress Data
-                      </Link>
-                    )}
-                  </div>
-                </li>
+            <ul className="space-y-3">
+              {shownGoals.map(goal => (
+                <ProfileGoalCard
+                  key={goal.id}
+                  goal={goal}
+                  student={currentStudent}
+                  summary={goalSummaries.get(goal.id)!}
+                  onEdit={() => handleOpenEditAssignedGoalModal(goal)}
+                  onDuplicate={() => handleDuplicateGoal(goal)}
+                  onToggleArchive={() => handleToggleArchiveGoal(goal)}
+                  onRemove={() => openDeleteAssignedGoalConfirmationModal(currentStudent.id, goal)}
+                />
               ))}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </section>
+        <aside className="grid content-start gap-4">
+          <RecentSessions sessions={studentSessions} />
+          {showModes && <CommunicationModes student={currentStudent} onEdit={() => openEditStudentModal(currentStudent)} />}
+        </aside>
+      </div>
 
       <LazyBoundary label="The assign-goal dialog">
         <Suspense fallback={null}>
