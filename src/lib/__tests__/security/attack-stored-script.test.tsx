@@ -30,7 +30,7 @@ import GoalCharts from '@/components/charts/analysis-charts/GoalCharts';
 import GoalSummaryTable from '@/components/charts/analysis-charts/GoalSummaryTable';
 import SessionNotesCard from '@/components/charts/analysis-charts/SessionNotesCard';
 import ProgressReportDocument from '@/components/reports/ProgressReportDocument';
-import StudentOverviewCard from '@/components/student-profile/StudentOverviewCard';
+import ProfileGlance from "@/components/student-profile/ProfileGlance";
 import GoalDataInputComponent from '@/components/forms/goal-data-input';
 import EditSessionModal from '@/components/modals/edit-session-modal';
 import MergeSessionsDialog from '@/components/sessions/MergeSessionsDialog';
@@ -190,7 +190,7 @@ describe('stored script in student data is shown as text on every screen', () =>
   });
 
   it('the student profile overview', async () => {
-    const el = await render(<StudentOverviewCard student={student} sessions={sessions} />);
+    const el = await render(<ProfileGlance student={student} sessions={sessions} />);
     expectInert(el, []);
   });
 

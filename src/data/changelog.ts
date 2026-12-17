@@ -9,6 +9,19 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.9.0",
+    date: "2026-12-17",
+    title: "Redesigned Student Profile",
+    summary: "The student profile has been redesigned around progress: service minutes, deadlines, attendance and each goal's trend and mastery at a glance.",
+    changes: [
+      { category: "added", summary: "Profile at a Glance", detail: "The top of each student profile shows service minutes against the IEP, the next IEP deadline, how far through the IEP year the student is, and attendance for the school year, with Enter Data and View Report always at hand." },
+      { category: "added", summary: "Goal Progress Cards", detail: "Each goal shows its latest value, a trend line of the last 10 sessions against the target, and how close it is to mastery (for example \"2 of 3 in a row at target\"), using the same numbers as Reports. Long goal text is shortened with a Show full goal link, and Edit, Duplicate, Archive and Remove are under More." },
+      { category: "added", summary: "Goal Filters", detail: "Goals can be filtered by Active, Mastered or Archived, with a count on each." },
+      { category: "added", summary: "Recent Sessions and Communication Modes", detail: "The latest five sessions (held or missed, minutes, goals recorded and access barriers) and the student's communication modes are listed beside the goals." },
+      { category: "added", summary: "Switch Students From the Profile", detail: "Previous and next arrows and a student list at the top of the profile move straight to another student." },
+    ],
+  },
+  {
     version: "5.8.1",
     date: "2026-12-17",
     title: "Communication Trials and Restore Fixes",

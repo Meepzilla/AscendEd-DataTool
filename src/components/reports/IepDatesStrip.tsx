@@ -6,7 +6,7 @@ import { CalendarClock } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { formatDateOnly } from '@/lib/helpers';
 import { studentProfileLink } from '@/lib/student-nav';
-import { DueBadge } from '@/components/student-profile/StudentOverviewCard';
+import { DueBadge } from '@/components/student-profile/IepDetails';
 
 // The report student's IEP dates (student profile → Overview → Edit IEP Details), so an approaching annual
 // review or re-evaluation is in view while reading their progress. Due dates get the same badge as the
