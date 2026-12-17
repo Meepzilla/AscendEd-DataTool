@@ -32,8 +32,8 @@ import { GOAL_WORD_CATEGORIES, VOCAB_CATEGORY_META } from '@/lib/vocabulary-grow
 import { tidiedUpdate } from '@/lib/goal-type-fields';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle } from 'lucide-react';
-import { hasTargetDirection } from '@/lib/goal-constants/behavior';
+import { AlertTriangle, Info } from 'lucide-react';
+import { goalDirection, hasTargetDirection, keepsSessionData } from '@/lib/goal-constants/behavior';
 import GoalPlanFields from './GoalPlanFields';
 import { studentModes } from '@/lib/communication-trials';
 import { masterySessions } from '@/lib/aim-line';
@@ -125,7 +125,15 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
   const customNow = form.watch('customType');
   const methodChanged = captureNow !== captureBefore
     || (captureNow === 'CUSTOM' && (customNow?.id !== goalToEdit?.customType?.id));
-  const needsMethodConfirm = methodChanged && recordedSessionCount > 0;
+  // A switch between methods recorded by the same tool (Behavior Frequency to Communication Count and back, and
+  // the other pairs) reads every past session exactly as before, so it needs no confirmation: only the wording,
+  // and the direction when the goal has none of its own, change.
+  const methodKeepsData = methodChanged && keepsSessionData(captureBefore ?? '', captureNow ?? '');
+  const needsMethodConfirm = methodChanged && !methodKeepsData && recordedSessionCount > 0;
+  const directionWas = goalToEdit ? goalDirection(goalToEdit) : 'increase';
+  const directionNow = goalToEdit
+    ? goalDirection({ type: goalToEdit.type, dataCaptureType: captureNow, targetDirection: form.watch('targetDirection') })
+    : 'increase';
   useEffect(() => { if (!methodChanged) setMethodChangeUnderstood(false); }, [methodChanged]);
   useEffect(() => { if (isOpen) setMethodChangeUnderstood(false); }, [isOpen]);
 
@@ -496,6 +504,26 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
             )}
           />
 
+
+          {methodKeepsData && recordedSessionCount > 0 && (
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertTitle>Past sessions are kept</AlertTitle>
+              <AlertDescription className="space-y-2">
+                <p>
+                  {goalTypeLabel({ type: captureBefore ?? '' })} and {goalTypeLabel({ type: captureNow ?? '' })} record
+                  the same data, so this goal&apos;s {recordedSessionCount} recorded session{recordedSessionCount === 1 ? '' : 's'} keep
+                  their results in charts and reports. Only the wording changes.
+                </p>
+                {directionWas !== directionNow && (
+                  <p>
+                    The goal will aim to {directionNow} instead of {directionWas}, so whether past sessions met the target is
+                    judged that way. Change the target direction above to keep it as it was.
+                  </p>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
 
           {needsMethodConfirm && (
             <Alert variant="destructive">

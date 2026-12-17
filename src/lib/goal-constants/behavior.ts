@@ -29,6 +29,16 @@ export function toolTypeOf(type: string): GoalType {
   return (COMMUNICATION_MEASURE_TOOLS[type as GoalType] ?? type) as GoalType;
 }
 
+/**
+ * Whether a goal can switch from one data capture method to the other and keep its recorded sessions exactly as
+ * they are: both are built-in methods recorded by the same tool (Behavior Frequency and Communication Count,
+ * Behavior Duration and Communication Duration, Behavior Latency and Response Time, Discrete Trials and
+ * Communication Opportunities), so each past session is read the same way after the switch.
+ */
+export function keepsSessionData(from: string, to: string): boolean {
+  return from !== to && from !== 'CUSTOM' && to !== 'CUSTOM' && toolTypeOf(from) === toolTypeOf(to);
+}
+
 /** Whether the type is a communication goal measured with a behavior tool (count, minutes or seconds). */
 export const isCommunicationTimedType = (type: string) => type in COMMUNICATION_MEASURE_TOOLS && toolTypeOf(type) !== 'DISCRETE_TRIALS';
 
