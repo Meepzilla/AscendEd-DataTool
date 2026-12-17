@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatDate, latestSessionDate, plural } from '@/lib/helpers';
 import { deleteAllListData, flushWrites } from '@/lib/secure-store';
 import { postDataErased } from '@/lib/data-transaction';
+import { isAppStorageKey } from '@/lib/storage-names';
 
 // Settings → Delete Data:
 // - End-of-year clean-up: pick students who have left (archived ones can be selected in one tap) and delete them
@@ -25,8 +26,8 @@ import { postDataErased } from '@/lib/data-transaction';
 // - Delete all data on this device: every student, session, template and setting the app has stored here
 //   (passcode protection included), for handing the device on or leaving the app.
 
-/** Every key the app stores in this browser (all start with "ascended", plus the sidebar setting). */
-const isAppKey = (key: string) => key.startsWith('ascended_') || key.startsWith('__ascended') || key === 'sidebar_enabled';
+/** Every key the app stores in this browser (under the current or the pre-5.9.4 names, plus the sidebar setting). */
+const isAppKey = (key: string) => isAppStorageKey(key) || key === 'sidebar_enabled';
 
 export default function DeleteDataCard() {
   const { students, sessions, deleteStudents } = useStudentData();

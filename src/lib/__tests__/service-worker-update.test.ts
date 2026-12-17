@@ -316,6 +316,18 @@ describe('service worker update isolation (scripts/sw-template.js)', () => {
     expect(sw.skipWaitingCalls).toBe(1);
     expect(replies).toEqual([{ activated: false }, { activated: true }]);
   });
+
+  it('reports how many windows are open, for moving storage to its current names, without activating', async () => {
+    const networkFetch = async () => new Response('ok', { status: 200 });
+    const { caches } = createMockCacheStorage(networkFetch);
+    const sw = loadServiceWorker({ version: 'verB', precacheUrls: ['/'], caches, fetchImpl: networkFetch, clientCount: 3 });
+    const replies: unknown[] = [];
+    await sw.message({ type: 'COUNT_WINDOW_CLIENTS' }, [{ postMessage: (m) => replies.push(m) }]);
+    sw.setClientCount(1);
+    await sw.message({ type: 'COUNT_WINDOW_CLIENTS' }, [{ postMessage: (m) => replies.push(m) }]);
+    expect(replies).toEqual([{ count: 3 }, { count: 1 }]);
+    expect(sw.skipWaitingCalls).toBe(0);
+  });
 });
 
 // ---- Client-side coordinator tests ----

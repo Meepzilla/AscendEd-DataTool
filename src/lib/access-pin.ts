@@ -15,8 +15,9 @@
 // storing a weak hash.
 
 import { clearAttempts, isLockedOut, recordAttempt } from './attempt-lockout';
+import { KEY_PREFIX } from './storage-names';
 
-const PIN_KEY = 'ascended_access_pin_v1_';
+const PIN_KEY = `${KEY_PREFIX}access_pin_v1_`;
 const LOCKOUT_NAMESPACE = 'access-pin';
 
 export const PIN_PATTERN = /^\d{4,8}$/;
@@ -49,6 +50,8 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+// The label is part of every stored PIN hash, so it keeps the app's former name: changing it would make every saved PIN
+// fail to match.
 const pinText = (uid: string, pin: string) => `ascended-access-lock:${uid}:${pin}`;
 
 async function hashPinNew(uid: string, pin: string): Promise<string> {

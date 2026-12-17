@@ -1,5 +1,6 @@
 import { schoolYearStart } from './school-year';
 import { readStudentLinkedPref, writeStudentLinkedPref } from './student-linked-prefs';
+import { KEY_PREFIX } from './storage-names';
 
 // Reports' filters, remembered on this device: the date range (a quick range such as "Last 9 weeks", worked out
 // again from today each time, or custom dates) and the goal chosen for each student. Only ids and dates are
@@ -50,9 +51,9 @@ export function customRangeChoice(span: DateSpan | undefined): RangeChoice | nul
   return { from: dayKey(span.from), ...(span.to && !Number.isNaN(span.to.getTime()) ? { to: dayKey(span.to) } : {}) };
 }
 
-const RANGE_KEY = 'ascended_report_range';
+const RANGE_KEY = `${KEY_PREFIX}report_range`;
 // Maps student ids to goal ids, so it is a student-linked preference (memory only while a passcode is on).
-const GOAL_KEY = 'ascended_report_goals';
+const GOAL_KEY = `${KEY_PREFIX}report_goals`;
 
 function read<T>(key: string): T | null {
   try {
@@ -144,9 +145,9 @@ export const GOAL_CHART_VIEW_LABELS: Record<GoalChartView, string> = {
   table: 'Table',
 };
 
-const TAB_KEY = 'ascended_report_tab';
-const GROUPING_KEY = 'ascended_report_grouping';
-const GOAL_VIEW_KEY = 'ascended_report_goal_view';
+const TAB_KEY = `${KEY_PREFIX}report_tab`;
+const GROUPING_KEY = `${KEY_PREFIX}report_grouping`;
+const GOAL_VIEW_KEY = `${KEY_PREFIX}report_goal_view`;
 
 export function readReportTab(): ReportTab {
   const stored = read<unknown>(TAB_KEY);
@@ -179,7 +180,7 @@ export function rememberGoalChartView(view: GoalChartView): void {
 // the same student after switching to another page, closing the app or reloading. Only the student's id is
 // kept (a random id, not a name), and only in memory while a passcode is on. A remembered student who has since
 // been archived or deleted is ignored.
-const REPORT_STUDENT_KEY = 'ascended_report_student';
+const REPORT_STUDENT_KEY = `${KEY_PREFIX}report_student`;
 
 export function rememberReportStudent(studentId: string): void {
   writeStudentLinkedPref(REPORT_STUDENT_KEY, studentId);

@@ -15,12 +15,14 @@
 // message sent before the write lands would make the other tab reload a stale copy, so the
 // message is only posted after the transaction (or single-list save) has been verified.
 
+import { CROSS_TAB_PREFIX } from './storage-names';
+
 export type MainListKey = 'students' | 'goalTemplates' | 'sessions';
 
 export const MAIN_LIST_KEYS: MainListKey[] = ['students', 'goalTemplates', 'sessions'];
 
 /** BroadcastChannel name posted after a verified save of any of the three lists. */
-export const DATA_CHANGED_CHANNEL = 'ascended-data-changed';
+export const DATA_CHANGED_CHANNEL = `${CROSS_TAB_PREFIX}-data-changed`;
 
 /**
  * Identifies this tab in data-changed messages. A BroadcastChannel message is delivered to every

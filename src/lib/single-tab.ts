@@ -11,13 +11,15 @@
 // - When navigator.locks is unavailable (older WebViews or jsdom tests without Web Locks), a
 //   localStorage lease with a heartbeat + BroadcastChannel fallback provides the same behavior.
 
+import { KEY_PREFIX } from './storage-names';
+
 export type SingleTabScope = 'data-entry' | 'passcode-settings';
 export type SingleTabStatus = 'checking' | 'active' | 'blocked';
 
-export const SINGLE_TAB_MODE_KEY = 'ascended_single_tab_mode';
+export const SINGLE_TAB_MODE_KEY = `${KEY_PREFIX}single_tab_mode`;
 export const SINGLE_TAB_MODE_EVENT = 'tallymetrics-single-tab-mode';
-const CHANNEL_NAME = 'ascended_single_tab_v1';
-const LEASE_PREFIX = 'ascended_single_tab_lease_';
+const CHANNEL_NAME = `${KEY_PREFIX}single_tab_v1`;
+const LEASE_PREFIX = `${KEY_PREFIX}single_tab_lease_`;
 const LEASE_TTL_MS = 10_000;
 const LEASE_HEARTBEAT_MS = 3_000;
 
@@ -163,7 +165,7 @@ export function acquireSingleTabLock(
   onStatus: (status: SingleTabStatus) => void,
 ): SingleTabHandle {
   const tabId = createTabId();
-  const lockName = `ascended_single_tab:${scope}`;
+  const lockName = `${KEY_PREFIX}single_tab:${scope}`;
   const ch = openChannel();
   let disposed = false;
   let status: SingleTabStatus = 'checking';

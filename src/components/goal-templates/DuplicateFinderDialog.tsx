@@ -11,9 +11,10 @@ import { useStudentData } from '@/hooks/use-student-data';
 import { findDuplicateGroups, hasTemplateGoal } from '@/lib/goal-templates';
 import { goalTypeLabel } from '@/lib/helpers';
 import type { GoalTemplate } from '@/lib/types';
+import { KEY_PREFIX } from '@/lib/storage-names';
 
 // Groups the user marked "Not duplicates" (per device), by their template ids.
-const DISMISSED_KEY = 'ascended_duplicates_dismissed_v1_';
+const DISMISSED_KEY = `${KEY_PREFIX}duplicates_dismissed_v1_`;
 const groupKey = (group: GoalTemplate[]) => group.map(t => t.id).sort().join('|');
 
 function readDismissed(userId?: string): Set<string> {

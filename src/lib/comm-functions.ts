@@ -1,6 +1,7 @@
 import * as secureStore from './secure-store';
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
 import { DEFAULT_COMM_FUNCTIONS, isSafeCommFunctionKey, registerCommFunctionLoader, withUnknownCommFunction, type CommFunction } from './goal-constants/communication';
+import { KEY_PREFIX } from './storage-names';
 
 // The communicative functions offered for Communication Functions goals, editable in Settings (like the ABC lists).
 // Only a list the user changed is stored; it goes through secure-store, so with passcode protection on it is
@@ -8,7 +9,7 @@ import { DEFAULT_COMM_FUNCTIONS, isSafeCommFunctionKey, registerCommFunctionLoad
 // so a function is never deleted, only hidden: past sessions keep their counts and names. A stored list that can't
 // be read is shown as the defaults and never written over (only a restore replaces it).
 
-export const COMM_FUNCTIONS_KEY = 'ascended_comm_functions';
+export const COMM_FUNCTIONS_KEY = `${KEY_PREFIX}comm_functions`;
 const CHANGE_EVENT = 'tallymetrics-comm-functions-change';
 const DAMAGED_MESSAGE = 'The saved communication functions could not be read, so they were not changed. Restore a backup in Settings to replace them.';
 /** The most functions the list can hold (hidden ones included). */

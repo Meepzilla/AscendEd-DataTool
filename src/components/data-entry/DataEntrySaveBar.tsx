@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import TouchControls from '@/components/forms/touch-controls';
 import LoadGroupMenu from '@/components/student-groups/LoadGroupMenu';
 import type { StudentGroup } from '@/lib/student-groups';
+import { KEY_PREFIX } from '@/lib/storage-names';
 
 // Data Entry's bar at the bottom of the screen: Student and Goal at the left, Load Group, Remove All and the scroll
 // arrows in the middle (on the Student button's line), and Add Student, Reset and the save buttons at the right.
@@ -14,7 +15,7 @@ import type { StudentGroup } from '@/lib/student-groups';
 // student cards get the room; the
 // choice is remembered on this device. Keyboard shortcuts (save, next student, ...) still work while it is hidden.
 
-const COLLAPSED_KEY = 'ascended_data_entry_bar_collapsed';
+const COLLAPSED_KEY = `${KEY_PREFIX}data_entry_bar_collapsed`;
 
 // The large buttons at the right stay 44px tall on a short screen too (they were h-9 there, below the
 // 44px touch target); only their horizontal padding shrinks.

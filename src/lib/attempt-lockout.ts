@@ -4,7 +4,9 @@
 // 7th 15 minutes, 8th and later 60 minutes. The count is only cleared by a success, not by expiry,
 // so a failure after a lockout has expired escalates from where the count left off.
 
-const KEY_PREFIX = 'ascended_attempt_lockout_v1_';
+import { KEY_PREFIX as APP_KEY_PREFIX } from './storage-names';
+
+const KEY_PREFIX = `${APP_KEY_PREFIX}attempt_lockout_v1_`;
 
 interface AttemptRecord {
   failures: number;

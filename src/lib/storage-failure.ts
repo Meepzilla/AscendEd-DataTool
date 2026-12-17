@@ -8,6 +8,8 @@
 // The detail text is plain language with no identifiers in it: storage keys hold only the
 // constant local-guest-user id, and error messages can carry paths, so neither is shown.
 
+import { KEY_PREFIX } from './storage-names';
+
 export type StorageFailureSource =
   | 'draft'
   | 'student-groups'
@@ -121,10 +123,10 @@ export function subscribeStorageFailures(listener: () => void): () => void {
  * The Data Entry draft key carries the user id; groups and ABC lists have fixed prefixes.
  */
 export function sourceForStorageKey(storageKey: string): StorageFailureSource {
-  if (storageKey.startsWith('ascended_data_entry_draft_v1_')) return 'draft';
-  if (storageKey.startsWith('ascended_student_groups_v1_')) return 'student-groups';
-  if (storageKey === 'ascended_abc_lists') return 'abc-lists';
-  if (storageKey === 'ascended_comm_functions') return 'comm-functions';
-  if (storageKey.startsWith('ascended_custom_goal_types_v1_')) return 'custom-goal-types';
+  if (storageKey.startsWith(`${KEY_PREFIX}data_entry_draft_v1_`)) return 'draft';
+  if (storageKey.startsWith(`${KEY_PREFIX}student_groups_v1_`)) return 'student-groups';
+  if (storageKey === `${KEY_PREFIX}abc_lists`) return 'abc-lists';
+  if (storageKey === `${KEY_PREFIX}comm_functions`) return 'comm-functions';
+  if (storageKey.startsWith(`${KEY_PREFIX}custom_goal_types_v1_`)) return 'custom-goal-types';
   return 'save';
 }

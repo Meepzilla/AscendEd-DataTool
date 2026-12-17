@@ -29,12 +29,13 @@ import { periodService } from '@/lib/student-overview';
 import { studentHeldHistory } from '@/lib/report-chart-views';
 import { useUnsavedWork } from '@/lib/service-worker-update';
 import ProgressReportDocument, { type ProgressReportEdits } from '@/components/reports/ProgressReportDocument';
+import { KEY_PREFIX } from '@/lib/storage-names';
 
 // Reports → Progress Report: a printable IEP goal progress report for one student and reporting period. The
 // figures, status and comments come from the same analysis as the written narrative; status and comments can be
 // changed before printing (for this printout only, nothing is saved). Print → Save as PDF makes a PDF file.
 
-const PREPARER_KEY = 'ascended_report_preparer';
+const PREPARER_KEY = `${KEY_PREFIX}report_preparer`;
 
 type Period = 'last-30' | 'last-9-weeks' | 'school-year' | 'all' | 'custom';
 const PERIOD_LABELS: Record<Period, string> = {

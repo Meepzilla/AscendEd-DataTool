@@ -7,9 +7,10 @@
 // (display-scale.ts); the colors are the CSS variables in globals.css.
 
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
+import { KEY_PREFIX } from './storage-names';
 
 export type Theme = 'dark' | 'light' | 'contrast' | 'pastel';
-export const THEME_KEY = 'ascended_theme';
+export const THEME_KEY = `${KEY_PREFIX}theme`;
 export const THEMES: { value: Theme; label: string; description: string }[] = [
   { value: 'dark', label: 'Dark', description: 'Navy and gold (the default).' },
   { value: 'light', label: 'Light', description: 'White and gold, easier to read in a bright room.' },

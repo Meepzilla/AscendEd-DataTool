@@ -3,6 +3,7 @@ import { generateUUID } from './helpers';
 import { cloneCustomGoalType } from './goal-types/custom';
 import { withFieldsForCaptureType } from './goal-type-fields';
 import type { CustomGoalType } from './types';
+import { KEY_PREFIX } from './storage-names';
 
 /** A student goal made from a template. */
 export function goalFromTemplate(template: GoalTemplate): Goal {
@@ -86,7 +87,7 @@ export function linkGoalsToTemplates<T extends Pick<Student, 'goals'>>(students:
 
 // ---- Recently assigned templates (per device, a convenience for the goal pickers) ----
 
-const RECENT_KEY = 'ascended_recent_templates_v1_';
+const RECENT_KEY = `${KEY_PREFIX}recent_templates_v1_`;
 const RECENT_LIMIT = 12;
 
 export function getRecentTemplateIds(userId: string | undefined): string[] {

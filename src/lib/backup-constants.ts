@@ -1,7 +1,9 @@
 // Lightweight backup constants and helpers shared by pages/components that should not pull in
 // the full Zod backup parser & serializer (backup.ts) on initial load.
 
-export const LAST_BACKUP_KEY = 'ascended_last_backup_at';
+import { KEY_PREFIX } from './storage-names';
+
+export const LAST_BACKUP_KEY = `${KEY_PREFIX}last_backup_at`;
 
 /**
  * Backups larger than this are rejected on restore, before parsing, and are not written either: a backup the app

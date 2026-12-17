@@ -62,6 +62,13 @@ self.addEventListener('message', (event) => {
       // controllerchange instead of timing out and reloading under this worker.
       if (port) port.postMessage({ activated: true });
     })());
+  } else if (type === 'COUNT_WINDOW_CLIENTS') {
+    // How many Tallymetrics tabs and windows are open, whatever version they run (StorageNamesGate.tsx).
+    const port = event.ports && event.ports[0];
+    event.waitUntil((async () => {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (port) port.postMessage({ count: clients.length });
+    })());
   } else if (type === 'SKIP_WAITING_IF_ALONE') {
     const port = event.ports && event.ports[0];
     event.waitUntil((async () => {

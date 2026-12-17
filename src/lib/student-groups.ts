@@ -1,5 +1,6 @@
 import * as secureStore from './secure-store';
 import { clearStorageFailure, reportStorageFailure } from './storage-failure';
+import { KEY_PREFIX } from './storage-names';
 
 // Saved groups of students (a class, a small group) that can be loaded into Data Entry's slots together
 // (Students → Groups, or Data Entry → Load Group). A group keeps student IDs only, so renaming a student or
@@ -15,7 +16,7 @@ export interface StudentGroup {
   studentIds: string[];
 }
 
-const KEY_BASE = 'ascended_student_groups_v1_';
+const KEY_BASE = `${KEY_PREFIX}student_groups_v1_`;
 export const studentGroupsKey = (userId: string | undefined) => KEY_BASE + (userId || 'guest');
 export const STUDENT_GROUPS_EVENT = 'tallymetrics-student-groups';
 const DAMAGED_MESSAGE = 'The saved student groups could not be read, so they were not changed. Restore a backup in Settings to replace them.';

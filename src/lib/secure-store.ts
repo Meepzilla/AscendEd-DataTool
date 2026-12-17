@@ -47,8 +47,9 @@ import {
   BOUND_PREFIX, DamagedPasscodeSettingsError, ITERATIONS, PREFIX, b64, decryptBound, decryptWith, deriveKey,
   encryptBound, encryptWith, newDataKey, unb64, unwrapDek, wrapDek,
 } from './secure-crypto';
+import { CROSS_TAB_PREFIX, KEY_PREFIX, legacyStorageName } from './storage-names';
 
-const CONFIG_KEY = 'ascended_passcode_v1';
+const CONFIG_KEY = `${KEY_PREFIX}passcode_v1`;
 
 // Re-exported so existing importers of secure-store keep working.
 export {
@@ -57,16 +58,18 @@ export {
 } from './secure-crypto';
 
 /** Additional data for the passcode check value once the device is sealed (see the header). */
+// The encryption labels below (CHECK_CONTEXT, CHECK_TEXT, valueContext, rowContext) keep the app's former name: they
+// are part of every encrypted value, so changing them would mean re-encrypting all stored data.
 const CHECK_CONTEXT = 'ascended/check';
 /** Known plaintext encrypted under the data key, to tell a right passcode or recovery key from a wrong one. Not a secret. */
 export const CHECK_TEXT = 'ascended-passcode-check';
-const SPACE_CHECK_KEY = '__ascended_space_check';
+const SPACE_CHECK_KEY = `__${KEY_PREFIX}space_check`;
 /** LocalStorage flag: an IndexedDB scan found no rows still encrypted under the old passcode key. */
-const DEK_IDB_FLAG_KEY = 'ascended_dek_idb_migrated_v1';
+const DEK_IDB_FLAG_KEY = `${KEY_PREFIX}dek_idb_migrated_v1`;
 /** localStorage key holding { [storageKey]: true } for lists already moved to IndexedDB. */
-const MIGRATION_FLAG_KEY = 'ascended_idb_migrated_v1';
+const MIGRATION_FLAG_KEY = `${KEY_PREFIX}idb_migrated_v1`;
 /** localStorage key set by eraseProtectedData so a reload ignores IndexedDB rows even if it lands first. */
-const ERASED_KEY = 'ascended_idb_erased_v1';
+const ERASED_KEY = `${KEY_PREFIX}idb_erased_v1`;
 export const MIN_PASSCODE_LENGTH = 6;
 
 export const PASSCODE_CONFIG_KEY = CONFIG_KEY;
@@ -81,7 +84,7 @@ export const PASSCODE_ERASED_KEY = ERASED_KEY;
  * plaintext list. Student groups (student IDs), custom ABC lists (behavior wording), communication
  * functions, and custom goal types are in too. Display settings stay as they are.
  */
-const SENSITIVE = /^ascended_(students_v2|sessions_v2|data_entry_draft_v1|goal_templates_v2|student_groups_v1|abc_lists|comm_functions|custom_goal_types_v1)(_|$)/;
+const SENSITIVE = new RegExp(`^${KEY_PREFIX}(students_v2|sessions_v2|data_entry_draft_v1|goal_templates_v2|student_groups_v1|abc_lists|comm_functions|custom_goal_types_v1)(_|$)`);
 export const isSensitiveKey = (key: string) => SENSITIVE.test(key);
 
 /**
@@ -90,7 +93,7 @@ export const isSensitiveKey = (key: string) => SENSITIVE.test(key);
  * they are kept in memory for the visit only (src/lib/student-linked-prefs.ts) and never written to plain
  * storage, and any stored copy is removed when protection is turned on.
  */
-export const STUDENT_LINKED_PREF_KEYS = ['ascended_report_student', 'ascended_report_goals', 'ascended_interval_setups', 'ascended_open_student'] as const;
+export const STUDENT_LINKED_PREF_KEYS = [`${KEY_PREFIX}report_student`, `${KEY_PREFIX}report_goals`, `${KEY_PREFIX}interval_setups`, `${KEY_PREFIX}open_student`] as const;
 
 /** Removes stored copies of the student-linked preferences (see STUDENT_LINKED_PREF_KEYS). */
 export function removeStoredStudentLinkedPrefs() {
@@ -101,9 +104,9 @@ export function removeStoredStudentLinkedPrefs() {
 
 /** The three main lists, whatever their backend: base key, IndexedDB store, id field. */
 const LIST_KEYS = [
-  { base: 'ascended_students_v2', store: idb.LIST_STORES.students, idField: 'id' },
-  { base: 'ascended_goal_templates_v2', store: idb.LIST_STORES.goalTemplates, idField: 'id' },
-  { base: 'ascended_sessions_v2', store: idb.LIST_STORES.sessions, idField: 'sessionId' },
+  { base: `${KEY_PREFIX}students_v2`, store: idb.LIST_STORES.students, idField: 'id' },
+  { base: `${KEY_PREFIX}goal_templates_v2`, store: idb.LIST_STORES.goalTemplates, idField: 'id' },
+  { base: `${KEY_PREFIX}sessions_v2`, store: idb.LIST_STORES.sessions, idField: 'sessionId' },
 ] as const;
 
 export const isListKey = (key: string) => LIST_KEYS.some(({ base }) => key.startsWith(`${base}_`));
@@ -226,7 +229,7 @@ export function isListReadFailed(key: string) {
 
 // How many records each IndexedDB list held when it was last saved or read, so code that can't wait for
 // IndexedDB (the first-run check, before the app loads) can tell whether a student or session was stored.
-const LIST_COUNTS_KEY = 'ascended_idb_counts_v1';
+const LIST_COUNTS_KEY = `${KEY_PREFIX}idb_counts_v1`;
 
 function readListCounts(): Record<string, number> {
   try {
@@ -389,7 +392,7 @@ const dirty = new Set<string>();
  */
 let rowsRewrite: Promise<void> | null = null;
 
-const ROWS_LOCK = 'ascended-stored-rows';
+const ROWS_LOCK = `${CROSS_TAB_PREFIX}-stored-rows`;
 
 /**
  * Runs `fn` holding a lock shared by every tab of the app (Web Locks), so one tab's save can't land in the middle
@@ -538,7 +541,9 @@ export function setWriteErrorHandler(handler: ((error: unknown, storageKey?: str
 /** Whether a stored value is encrypted, in either form. */
 const isEncryptedValue = (stored: string) => stored.startsWith(PREFIX) || stored.startsWith(BOUND_PREFIX);
 /** Additional data for a localStorage value: its key. */
-const valueContext = (storageKey: string) => `ascended/value/${storageKey}`;
+// Names the value by its key as stored before 5.9.4 (storage-names.ts), so a value moved to its current key opens
+// there unchanged, and is still bound to that one key.
+const valueContext = (storageKey: string) => `ascended/value/${legacyStorageName(storageKey)}`;
 /** Additional data for an IndexedDB list row: its store and record id. */
 const rowContext = (store: string, id: string) => `ascended/row/${store}/${id}`;
 /** The context of a stored value: a list row when `rowId` is given, else the localStorage value. */
@@ -1002,14 +1007,14 @@ export function isUndecryptable(storageKey: string) {
 
 /** A human-readable name for a stored list, for telling the user which list could not be read. */
 export function labelForStorageKey(storageKey: string): string {
-  if (storageKey.startsWith('ascended_students_v2_')) return 'Students';
-  if (storageKey.startsWith('ascended_sessions_v2_')) return 'Sessions';
-  if (storageKey.startsWith('ascended_goal_templates_v2_')) return 'Goal templates';
-  if (storageKey.startsWith('ascended_data_entry_draft_v1_')) return 'Data Entry draft';
-  if (storageKey.startsWith('ascended_student_groups_v1_')) return 'Student groups';
-  if (storageKey === 'ascended_abc_lists') return 'ABC lists';
-  if (storageKey === 'ascended_comm_functions') return 'Communication functions';
-  if (storageKey.startsWith('ascended_custom_goal_types_v1_')) return 'Custom goal types';
+  if (storageKey.startsWith(`${KEY_PREFIX}students_v2_`)) return 'Students';
+  if (storageKey.startsWith(`${KEY_PREFIX}sessions_v2_`)) return 'Sessions';
+  if (storageKey.startsWith(`${KEY_PREFIX}goal_templates_v2_`)) return 'Goal templates';
+  if (storageKey.startsWith(`${KEY_PREFIX}data_entry_draft_v1_`)) return 'Data Entry draft';
+  if (storageKey.startsWith(`${KEY_PREFIX}student_groups_v1_`)) return 'Student groups';
+  if (storageKey === `${KEY_PREFIX}abc_lists`) return 'ABC lists';
+  if (storageKey === `${KEY_PREFIX}comm_functions`) return 'Communication functions';
+  if (storageKey.startsWith(`${KEY_PREFIX}custom_goal_types_v1_`)) return 'Custom goal types';
   return storageKey;
 }
 

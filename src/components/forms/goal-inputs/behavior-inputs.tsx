@@ -19,6 +19,7 @@ import { clockInputValue, formatClockTime, withClockTime } from '@/lib/behavior-
 import { useSessionDate } from '../session-date-context';
 import { useAbcLists } from '@/hooks/use-abc-lists';
 import { readStudentLinkedPref, writeStudentLinkedPref } from '@/lib/student-linked-prefs';
+import { KEY_PREFIX } from '@/lib/storage-names';
 
 // Data entry for the behavior goal types. `update` merges fields into the goal's session data;
 // `interact` runs a change unless the goal is archived or the student access lock is on.
@@ -409,8 +410,8 @@ export const AbcInput: React.FC<BehaviorInputProps> = (props) => {
 
 // The interval setup last used for each goal on this device, so it doesn't have to be chosen every session.
 // Keyed by goal id, so it is a student-linked preference (memory only while a passcode is on).
-const INTERVAL_SETUPS_KEY = 'ascended_interval_setups';
-const INTERVAL_CUE_KEY = 'ascended_interval_cue';
+const INTERVAL_SETUPS_KEY = `${KEY_PREFIX}interval_setups`;
+const INTERVAL_CUE_KEY = `${KEY_PREFIX}interval_cue`;
 
 function readStored<T>(key: string, fallback: T): T {
   try {

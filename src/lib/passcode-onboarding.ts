@@ -10,12 +10,13 @@
 
 import { idbMayHoldStudentData, isPasscodeEnabled } from './secure-store';
 import { LAST_BACKUP_KEY } from './backup-constants';
+import { KEY_PREFIX } from './storage-names';
 
 /** Plain localStorage key for the first-run decision. Device-wide, like the passcode config. */
-export const PASSCODE_DECISION_KEY = 'ascended_passcode_decision_v1';
+export const PASSCODE_DECISION_KEY = `${KEY_PREFIX}passcode_decision_v1`;
 
 /** Keys holding student data (same shape as the sensitive keys in secure-store). */
-const STUDENT_DATA_KEYS = /^ascended_(students_v2|sessions_v2|data_entry_draft_v1)_/;
+const STUDENT_DATA_KEYS = new RegExp(`^${KEY_PREFIX}(students_v2|sessions_v2|data_entry_draft_v1)_`);
 /** The encrypted form of a stored value (see secure-store). */
 /** Encrypted student data, in the earlier form (`enc1:`) or bound to its place in storage (`enc2:`). */
 const ENCRYPTED_PREFIXES = ['enc1:', 'enc2:'];
@@ -151,7 +152,7 @@ export function needsPasscodeOffer(): boolean {
 // decision above: it only records what was chosen.
 
 /** Plain localStorage key for a backup decline made while turning passcode protection on. */
-export const PASSCODE_BACKUP_DECLINED_KEY = 'ascended_passcode_backup_declined_v1';
+export const PASSCODE_BACKUP_DECLINED_KEY = `${KEY_PREFIX}passcode_backup_declined_v1`;
 
 export interface PasscodeBackupDeclined {
   v: 1;

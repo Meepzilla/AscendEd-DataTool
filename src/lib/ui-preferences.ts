@@ -1,8 +1,10 @@
 // Small device-only UI preferences saved in localStorage (none of these hold student data).
 
+import { KEY_PREFIX } from './storage-names';
+
 // --- School or district name (printed at the top of progress reports instead of the app's name) ---
 
-export const ORGANIZATION_NAME_KEY = 'ascended_organization_name';
+export const ORGANIZATION_NAME_KEY = `${KEY_PREFIX}organization_name`;
 
 export function getOrganizationName(): string {
   try { return localStorage.getItem(ORGANIZATION_NAME_KEY)?.trim() ?? ''; } catch { return ''; }
@@ -39,7 +41,7 @@ export function readSidebarEnabled(stored: string | null): boolean {
 // (display-scale.ts) and read by the CSS in globals.css.
 
 export type MenuPosition = 'top' | 'bottom';
-export const MENU_POSITION_KEY = 'ascended_menu_position';
+export const MENU_POSITION_KEY = `${KEY_PREFIX}menu_position`;
 export const MENU_POSITION_EVENT = 'tallymetrics-menu-position';
 
 export function getMenuPosition(): MenuPosition {

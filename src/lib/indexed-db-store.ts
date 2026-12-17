@@ -18,6 +18,7 @@
 // list-migration in data-store.ts). Tests opt into the memory store explicitly
 // with useMemoryIndexedDb().
 
+import { DB_NAME } from './storage-names';
 export interface IdRecord {
   /** Record id. */
   k: string;
@@ -27,7 +28,8 @@ export interface IdRecord {
   o: number;
 }
 
-export const DB_NAME = 'ascended-datatool';
+// 'tallymetrics', or 'ascended-datatool' on a device that hasn't moved to the current names yet (storage-names.ts).
+export { DB_NAME };
 export const DB_VERSION = 1;
 
 export const LIST_STORES = {
@@ -45,8 +47,9 @@ let memoryMode = false;
 /** Test-only switch: make the next writes fail, to test durability handling. */
 let failWrites = false;
 
+// Keyed by database name and store (`${database}/${store}`), so tests can move data between database names.
 const memoryStores = new Map<string, Map<string, IdRecord>>();
-const memoryMeta = new Map<string, unknown>();
+const memoryMetas = new Map<string, Map<string, unknown>>();
 
 /** Enables the in-memory store (tests only). */
 export function useMemoryIndexedDb() {
@@ -56,7 +59,7 @@ export function useMemoryIndexedDb() {
 /** Clears the in-memory store (tests only). */
 export function resetMemoryIndexedDb() {
   memoryStores.clear();
-  memoryMeta.clear();
+  memoryMetas.clear();
   failWrites = false;
   failReads = 0;
   afterNextRead = null;
@@ -84,18 +87,27 @@ export function isIndexedDbSupported(): boolean {
   return memoryMode || (typeof indexedDB !== 'undefined' && indexedDB !== null);
 }
 
-function memoryStore(name: string): Map<string, IdRecord> {
-  let store = memoryStores.get(name);
+function memoryStore(name: string, database: string = DB_NAME): Map<string, IdRecord> {
+  let store = memoryStores.get(`${database}/${name}`);
   if (!store) {
     store = new Map();
-    memoryStores.set(name, store);
+    memoryStores.set(`${database}/${name}`, store);
   }
   return store;
 }
 
-function openDb(): Promise<IDBDatabase> {
+function memoryMetaStore(database: string = DB_NAME): Map<string, unknown> {
+  let meta = memoryMetas.get(database);
+  if (!meta) {
+    meta = new Map();
+    memoryMetas.set(database, meta);
+  }
+  return meta;
+}
+
+function openDb(name: string = DB_NAME): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(name, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const name of Object.values(LIST_STORES)) {
@@ -290,7 +302,7 @@ export async function clearAllListStores(): Promise<void> {
 }
 
 export async function getMeta(key: string): Promise<unknown> {
-  if (memoryMode) return memoryMeta.get(key) ?? null;
+  if (memoryMode) return memoryMetaStore().get(key) ?? null;
   return withStore(META_STORE, 'readonly', store => runRequest(store.get(key))).then(
     (row: unknown) => (row as { value?: unknown } | undefined)?.value ?? null,
   );
@@ -298,8 +310,135 @@ export async function getMeta(key: string): Promise<unknown> {
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
   if (memoryMode) {
-    memoryMeta.set(key, value);
+    memoryMetaStore().set(key, value);
     return;
   }
   await withStore(META_STORE, 'readwrite', store => runRequest(store.put({ key, value })));
+}
+
+// ---- Moving the database to its current name (storage-name-migration.ts) ----
+
+const ALL_STORES = [...Object.values(LIST_STORES), META_STORE];
+
+const memoryDatabaseExists = (name: string) =>
+  memoryMetas.has(name) || [...memoryStores.keys()].some(key => key.startsWith(`${name}/`));
+
+/** Whether a database exists, without creating it: opening one that doesn't exist is stopped before it is made. */
+export function databaseExists(name: string): Promise<boolean> {
+  if (memoryMode) return Promise.resolve(memoryDatabaseExists(name));
+  return new Promise((resolve, reject) => {
+    let created = false;
+    const request = indexedDB.open(name);
+    request.onupgradeneeded = event => {
+      if (event.oldVersion === 0) {
+        created = true;
+        request.transaction?.abort();
+      }
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve(true);
+    };
+    request.onerror = () => {
+      if (created) resolve(false);
+      else reject(request.error ?? new Error('Could not open IndexedDB'));
+    };
+    request.onblocked = () => reject(new Error('IndexedDB is blocked by another tab'));
+  });
+}
+
+type DatabaseContents = Record<string, unknown[]>;
+
+async function readDatabase(name: string): Promise<DatabaseContents> {
+  if (memoryMode) {
+    const out: DatabaseContents = {};
+    for (const store of Object.values(LIST_STORES)) {
+      out[store] = [...memoryStore(store, name).values()].sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)).map(row => ({ ...row }));
+    }
+    out[META_STORE] = [...memoryMetaStore(name).entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, value]) => ({ key, value }));
+    return out;
+  }
+  const db = await openDb(name);
+  try {
+    const tx = db.transaction(ALL_STORES, 'readonly');
+    const out: DatabaseContents = {};
+    for (const store of ALL_STORES) out[store] = await runRequest(tx.objectStore(store).getAll());
+    return out;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Copies every row of database `from` into database `to` (creating it; anything already in `to` is replaced), then
+ * reads `to` back and checks it holds exactly what `from` does. Throws if anything differs; `from` is never changed.
+ */
+export async function copyDatabase(from: string, to: string): Promise<void> {
+  const contents = await readDatabase(from);
+  if (memoryMode) {
+    if (failWrites) throw new DOMException('Storage is full', 'QuotaExceededError');
+    for (const store of Object.values(LIST_STORES)) {
+      const target = memoryStore(store, to);
+      target.clear();
+      for (const row of contents[store] as IdRecord[]) target.set(row.k, { ...row });
+    }
+    const meta = memoryMetaStore(to);
+    meta.clear();
+    for (const row of contents[META_STORE] as { key: string; value: unknown }[]) meta.set(row.key, row.value);
+  } else {
+    const db = await openDb(to);
+    try {
+      const tx = db.transaction(ALL_STORES, 'readwrite');
+      const done = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+      for (const store of ALL_STORES) {
+        const target = tx.objectStore(store);
+        target.clear();
+        for (const row of contents[store] ?? []) target.put(row);
+      }
+      await done;
+    } finally {
+      db.close();
+    }
+  }
+  const copied = await readDatabase(to);
+  for (const store of ALL_STORES) {
+    if (JSON.stringify(copied[store] ?? []) !== JSON.stringify(contents[store] ?? [])) {
+      throw new Error(`The copy of ${store} does not match the original`);
+    }
+  }
+}
+
+/** Deletes a database. Resolves false (leaving it) if another tab still has it open after a short wait. */
+export function deleteDatabase(name: string): Promise<boolean> {
+  if (memoryMode) {
+    memoryMetas.delete(name);
+    for (const key of [...memoryStores.keys()]) if (key.startsWith(`${name}/`)) memoryStores.delete(key);
+    return Promise.resolve(true);
+  }
+  return new Promise(resolve => {
+    const request = indexedDB.deleteDatabase(name);
+    const timer = setTimeout(() => resolve(false), 3000);
+    request.onsuccess = () => { clearTimeout(timer); resolve(true); };
+    request.onerror = () => { clearTimeout(timer); resolve(false); };
+  });
+}
+
+/** Test-only: a copy of every in-memory database, to carry over a simulated reload (vi.resetModules). */
+export function snapshotMemoryDatabases() {
+  return {
+    stores: new Map([...memoryStores].map(([key, rows]) => [key, new Map([...rows].map(([k, row]) => [k, { ...row }]))])),
+    metas: new Map([...memoryMetas].map(([key, meta]) => [key, new Map(meta)])),
+  };
+}
+
+/** Test-only: puts back a snapshot taken with snapshotMemoryDatabases. */
+export function restoreMemoryDatabases(snapshot: ReturnType<typeof snapshotMemoryDatabases>) {
+  memoryStores.clear();
+  memoryMetas.clear();
+  for (const [key, rows] of snapshot.stores) memoryStores.set(key, new Map(rows));
+  for (const [key, meta] of snapshot.metas) memoryMetas.set(key, new Map(meta));
 }
