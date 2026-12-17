@@ -13,10 +13,11 @@ import {
 const LOCKOUT_PASSCODE = 'ascended_attempt_lockout_v1_passcode';
 const LOCKOUT_RECOVERY = 'ascended_attempt_lockout_v1_recovery-key';
 const source = readFileSync(path.resolve(import.meta.dirname, '../../secure-store.ts'), 'utf8');
+const cryptoSource = readFileSync(path.resolve(import.meta.dirname, '../../secure-crypto.ts'), 'utf8');
 
-/** The iteration count the module writes (its ITERATIONS constant) and the count its header documents. */
+/** The iteration count the app writes (secure-crypto's ITERATIONS constant) and the count secure-store's header documents. */
 function documentedIterations() {
-  const constant = Number(/const ITERATIONS = ([\d_]+);/.exec(source)![1].replace(/_/g, ''));
+  const constant = Number(/const ITERATIONS = ([\d_]+);/.exec(cryptoSource)![1].replace(/_/g, ''));
   const documented = Number(/PBKDF2-SHA-256, ([\d,]+) rounds/.exec(source)![1].replace(/,/g, ''));
   return { constant, documented };
 }

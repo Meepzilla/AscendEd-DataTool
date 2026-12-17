@@ -10,7 +10,7 @@ import { getStudentGroups, isStudentGroupsDamaged } from './student-groups';
 import { getCustomGoalTypes, isCustomGoalTypesDamaged } from './custom-goal-types';
 import { hydrateLists, readList, storageKeys } from './data-store';
 import { defaultTemplateKey } from './goal-constants';
-import { decryptWithPassword, encryptWithPassword, type PasswordProtected } from './secure-store';
+import { decryptWithPassword, encryptWithPassword, type PasswordProtected } from './secure-crypto';
 import { LAST_BACKUP_KEY, MAX_BACKUP_FILE_BYTES, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT, isPlaintextBackupAcknowledged } from './backup-constants';
 import { isRealDate, isReservedKey } from './helpers';
 import { withoutInvalidGasLevel } from './gas';
