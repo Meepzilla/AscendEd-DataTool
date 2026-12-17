@@ -69,7 +69,14 @@ interface StudentDataContextType {
     studentId: string,
     goalId: string,
     updatedGoalData: Partial<Goal> | ((current: Goal) => Partial<Goal> | null),
-    options?: { quiet?: boolean },
+    options?: {
+      quiet?: boolean;
+      /**
+       * Rewrites each of the student's sessions with the goal as saved (e.g. its counts converted to trials when
+       * the data capture method changes). The goal and the sessions are stored in one transaction.
+       */
+      sessions?: (session: SessionData, goal: Goal) => SessionData;
+    },
   ) => Promise<boolean>;
 
   addGoalTemplate: (templateData: Omit<GoalTemplate, 'id' | 'createdAt' | 'userId' | 'isDefault'>) => Promise<GoalTemplate | null>;
@@ -812,7 +819,7 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     studentId: string,
     goalId: string,
     data: Partial<Goal> | ((current: Goal) => Partial<Goal> | null),
-    options?: { quiet?: boolean },
+    options?: { quiet?: boolean; sessions?: (session: SessionData, goal: Goal) => SessionData },
   ): Promise<boolean> => {
       const student = studentsRef.current.find(s => s.id === studentId);
       if (!student) {
@@ -830,10 +837,26 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const change = typeof data === 'function' ? data(current) : data;
       // Nothing to change (e.g. already brought up to date in another tab): nothing is written.
       if (change === null) return true;
-      if (!(await commitStudentGoals(studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString()))) return false;
+      const rewriteSessions = options?.sessions;
+      if (rewriteSessions) {
+        const nextStudents = withStudentGoals(studentsRef.current, studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString());
+        const saved = nextStudents?.find(s => s.id === studentId)?.goals?.find(g => g.id === goalId);
+        if (!nextStudents || !saved) return false;
+        const next = {
+          students: nextStudents.sort(byName),
+          goalTemplates: templatesRef.current,
+          sessions: sessionsRef.current.map(s => (s.studentId === studentId ? rewriteSessions(s, saved) : s)),
+        };
+        // One transaction: the goal's new method and its converted sessions are stored together, or neither is.
+        // Templates are left alone, so a damaged templates list doesn't block it.
+        if (!(await applyTransaction(next, ['students', 'sessions']))) return false;
+        applyLists(next);
+      } else if (!(await commitStudentGoals(studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString()))) {
+        return false;
+      }
       if (!options?.quiet) toast({ title: "Success", description: "Student updated." });
       return true;
-  }, [commitStudentGoals, toast]);
+  }, [commitStudentGoals, toast, applyTransaction, applyLists]);
 
   // The data-changing actions, queued (see oneAtATime). Memoized, so components that depend on them keep the
   // same functions from render to render.

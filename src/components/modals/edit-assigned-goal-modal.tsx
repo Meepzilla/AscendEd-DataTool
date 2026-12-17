@@ -34,6 +34,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Info } from 'lucide-react';
 import { goalDirection, hasTargetDirection, keepsSessionData } from '@/lib/goal-constants/behavior';
+import { convertsCountsToTrials, countsOverTrialLimit, sessionWithCountsAsTrials } from '@/lib/count-to-trials';
+import { MAX_TRIALS } from '@/lib/goal-input-logic';
 import GoalPlanFields from './GoalPlanFields';
 import { studentModes } from '@/lib/communication-trials';
 import { masterySessions } from '@/lib/aim-line';
@@ -129,7 +131,14 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
   // the other pairs) reads every past session exactly as before, so it needs no confirmation: only the wording,
   // and the direction when the goal has none of its own, change.
   const methodKeepsData = methodChanged && keepsSessionData(captureBefore ?? '', captureNow ?? '');
-  const needsMethodConfirm = methodChanged && !methodKeepsData && recordedSessionCount > 0;
+  // A count goal switched to Communication Opportunities: its sessions are converted, each counted time becoming
+  // a correct trial (count-to-trials.ts), with the counts kept, so it needs no confirmation either.
+  const convertsCounts = methodChanged && convertsCountsToTrials(captureBefore ?? '', captureNow ?? '');
+  const needsMethodConfirm = methodChanged && !methodKeepsData && !convertsCounts && recordedSessionCount > 0;
+  const overTrialLimit = useMemo(
+    () => (convertsCounts && goalToEdit ? countsOverTrialLimit(sessions.filter(s => s.studentId === studentId), goalToEdit.id) : 0),
+    [convertsCounts, sessions, studentId, goalToEdit],
+  );
   const directionWas = goalToEdit ? goalDirection(goalToEdit) : 'increase';
   const directionNow = goalToEdit
     ? goalDirection({ type: goalToEdit.type, dataCaptureType: captureNow, targetDirection: form.watch('targetDirection') })
@@ -155,7 +164,8 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
       // Not saved (the storage error was shown): the window stays open with the edits, so they can be saved again.
       // A direction, custom type or negative baseline the new data capture method can't use is tidied (goal-type-fields.ts).
       const updates = tidiedUpdate(goalToEdit, { ...data, blankFills: blankFills.some(Boolean) ? blankFills : undefined, gasLevelDescriptions } as Partial<Goal>);
-      if (!(await updateStudentGoal(studentId, goalToEdit.id, updates))) return;
+      const converting = convertsCountsToTrials(captureBefore ?? '', updates.dataCaptureType || goalToEdit.type);
+      if (!(await updateStudentGoal(studentId, goalToEdit.id, updates, converting ? { sessions: sessionWithCountsAsTrials } : undefined))) return;
       toast({ title: 'Success', description: 'Goal updated successfully.' });
       onClose();
     } catch (error) {
@@ -519,6 +529,27 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
                   <p>
                     The goal will aim to {directionNow} instead of {directionWas}, so whether past sessions met the target is
                     judged that way. Change the target direction above to keep it as it was.
+                  </p>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {convertsCounts && recordedSessionCount > 0 && (
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertTitle>Past sessions become trials</AlertTitle>
+              <AlertDescription className="space-y-2">
+                <p>
+                  This goal&apos;s {recordedSessionCount} recorded session{recordedSessionCount === 1 ? '' : 's'} are converted when you
+                  save: each counted time becomes a correct trial (4 times becomes 4 of 4 correct). The counts didn&apos;t record
+                  misses, so these sessions show 100% in charts and reports; a session with a count of 0 has no trials. Each
+                  session keeps its count, so switching back to {goalTypeLabel({ type: captureBefore ?? '' })} reads it as before.
+                </p>
+                {overTrialLimit > 0 && (
+                  <p>
+                    {overTrialLimit} session{overTrialLimit === 1 ? ' has' : 's have'} a count over {MAX_TRIALS}, the most trials a
+                    session can hold, so {overTrialLimit === 1 ? 'it gets' : 'they get'} {MAX_TRIALS} trials.
                   </p>
                 )}
               </AlertDescription>
