@@ -21,7 +21,7 @@ const session = {
 };
 
 const state = { goals: [behaviorGoal] as Record<string, unknown>[] };
-const updateStudentGoal = vi.fn(async (_s: string, _g: string, _u: Record<string, unknown>, _o?: { sessions?: unknown }) => true);
+const updateStudentGoal = vi.fn(async (_s: string, _g: string, _u: Record<string, unknown>, _o?: { sessions?: unknown; quiet?: boolean }) => true);
 const updateSession = vi.fn(async (_id: string, _data: unknown) => true);
 vi.mock('@/hooks/use-student-data', () => ({
   useStudentData: () => ({
@@ -36,6 +36,7 @@ vi.mock('@/components/goal-templates/GoalTypeSelect', () => ({
       <button type="button" onClick={() => onChange('COMMUNICATION_COUNT')}>pick Communication Count</button>
       <button type="button" onClick={() => onChange('PERCENTAGE_ACCURACY')}>pick Percentage Accuracy</button>
       <button type="button" onClick={() => onChange('COMMUNICATION_OPPORTUNITIES')}>pick Communication Opportunities</button>
+      <button type="button" onClick={() => onChange('COMMUNICATION_TRIALS')}>pick Communication Trials</button>
     </>
   ),
 }));
@@ -128,6 +129,33 @@ describe('Edit Goal: a count to Communication Opportunities', () => {
     await act(async () => { button(/pick Communication Count/)!.click(); });
     await act(async () => { button(/Save Changes/)!.click(); });
     expect(updateStudentGoal.mock.calls[0][3]).toBeUndefined();
+  });
+});
+
+describe('Edit Goal: a count to Communication Trials', () => {
+  it('converts the sessions on save and says how the rows are recorded', async () => {
+    await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={behaviorGoal as never} />);
+    await act(async () => { button(/pick Communication Trials/)!.click(); });
+    expect(text()).toContain('Past sessions become trials');
+    expect(text()).toContain('recorded as Multimodal, Independent');
+    await act(async () => { button(/Save Changes/)!.click(); });
+    expect(updateStudentGoal.mock.calls[0][2].dataCaptureType).toBe('COMMUNICATION_TRIALS');
+    expect(typeof updateStudentGoal.mock.calls[0][3]?.sessions).toBe('function');
+  });
+
+  it('offers to convert counts left from an earlier switch, and converts them', async () => {
+    const already = { ...behaviorGoal, dataCaptureType: 'COMMUNICATION_TRIALS' };
+    await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={already as never} />);
+    expect(text()).toContain('Past sessions recorded as counts');
+    await act(async () => { button(/Convert 1 session to correct trials/)!.click(); });
+    expect(updateStudentGoal).toHaveBeenCalledTimes(1);
+    expect(updateStudentGoal.mock.calls[0][2]).toEqual({});
+    expect(typeof updateStudentGoal.mock.calls[0][3]?.sessions).toBe('function');
+  });
+
+  it('offers nothing for a goal that is still a count', async () => {
+    await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={behaviorGoal as never} />);
+    expect(text()).not.toContain('Past sessions recorded as counts');
   });
 });
 

@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.10.1",
+    date: "2026-12-17",
+    title: "Counts Convert to Communication Trials",
+    summary: "Behavior Frequency and Communication Count sessions now convert to correct trials on Communication Trials goals too, including goals switched earlier.",
+    changes: [
+      { category: "fixed", summary: "Converted Counts Missing from Communication Trials Reports", detail: "Changing a Behavior Frequency or Communication Count goal to Communication Trials now converts its past sessions: each counted time becomes a correct opportunity, so the sessions show in Communication Trials reports (4 times becomes 4 of 4 correct). Counts didn't record the mode or support, so the opportunities are recorded in the goal's first counting mode (Multimodal when it names none) and Independent, or the support level of a support criterion; edit a session to change them. For a goal already switched before this update, open Edit Goal and choose Convert to correct trials. Each session keeps its count." },
+    ],
+  },
+  {
     version: "5.10.0",
     date: "2026-12-17",
     title: "Convert Counts to Trials",
