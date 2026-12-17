@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.9.5",
+    date: "2026-12-17",
+    title: "Switch Behavior Goals to Communication Measures",
+    summary: "A Behavior Frequency goal can change to Communication Count, and the other matching pairs, without losing its past sessions.",
+    changes: [
+      { category: "improved", summary: "Behavior to Communication Without Losing Data", detail: "In Edit Goal, changing a goal between Behavior Frequency and Communication Count, Behavior Duration and Communication Duration, Behavior Latency and Response Time, or Discrete Trials and Communication Opportunities keeps every recorded session in charts and reports, because each pair records the same data. These changes no longer ask you to confirm. If the goal had no direction of its own and the new method's default direction is different, Edit Goal says so before you save." },
+      { category: "fixed", summary: "Edit Session After the Switch", detail: "Editing a session recorded before one of these switches shows it with the goal's new method and its data, instead of offering to re-enter it." },
+    ],
+  },
+  {
     version: "5.9.4",
     date: "2026-12-17",
     title: "Data Stored Under the Tallymetrics Name",

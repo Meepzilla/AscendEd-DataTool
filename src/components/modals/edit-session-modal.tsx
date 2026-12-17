@@ -15,6 +15,7 @@ import type { SessionData, Goal, GoalDataUpdater } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { GOAL_TYPE_FIELDS, captureTypeOf } from '@/lib/goal-constants';
+import { keepsSessionData } from '@/lib/goal-constants/behavior';
 import { getGoalTypeDef } from '@/lib/goal-types';
 import { freshGoalData } from '@/lib/data-entry-session';
 import { formatDate, goalTypeLabel, parseDateOnly } from '@/lib/helpers';
@@ -65,6 +66,12 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
     const current = studentGoals.find(g => g.id === header.id);
     if (!current) return undefined;
     return captureTypeOf(current) !== captureTypeOf(header) || goalTypeLabel(current) !== goalTypeLabel(header) ? current : undefined;
+  };
+  // A goal switched between methods recorded by the same tool (Behavior Frequency to Communication Count, ...):
+  // the session's data reads the same either way, so it is shown as the goal is now, with nothing to re-enter.
+  const headerFor = (header: Goal): Goal => {
+    const current = studentGoals.find(g => g.id === header.id);
+    return current && keepsSessionData(captureTypeOf(header), captureTypeOf(current)) ? current : header;
   };
   // Goals re-entered in their new type in this form, with what they were before, so the change can be undone.
   const [reentered, setReentered] = useState<Record<string, { header: Goal; data: Record<string, unknown> | undefined }>>({});
@@ -263,8 +270,9 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                         <div className="rounded-md border p-2">
                             <div className="space-y-3">
                                 {formData.goals.map((sessionGoal) => {
-                                    const originalGoal = goalHeaders.find(og => og.id === sessionGoal.goalId);
-                                    if (!originalGoal) return null;
+                                    const recordedAs = goalHeaders.find(og => og.id === sessionGoal.goalId);
+                                    if (!recordedAs) return null;
+                                    const originalGoal = headerFor(recordedAs);
                                     const newTypeGoal = changedTypeGoal(originalGoal);
                                     const wasReentered = !!reentered[sessionGoal.goalId];
 
