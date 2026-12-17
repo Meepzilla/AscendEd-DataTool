@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.9.1",
+    date: "2026-12-17",
+    title: "Softer Student Profile Header",
+    summary: "The student profile header is quieter: a lightly tinted card with a gold accent instead of a solid gold band.",
+    changes: [
+      { category: "improved", summary: "Calmer Profile Header", detail: "The header at the top of each student profile is now a lightly tinted card with a gold edge, so gold is kept for the student's initials and the Enter Data button. It matches the rest of the page in light and dark themes." },
+    ],
+  },
+  {
     version: "5.9.0",
     date: "2026-12-17",
     title: "Redesigned Student Profile",

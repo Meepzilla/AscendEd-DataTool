@@ -306,17 +306,17 @@ export default function StudentProfileView() {
         <StudentSwitcher students={switchList} currentId={currentStudent.id} />
       </div>
 
-      <section aria-labelledby="student-name" className="-mx-4 bg-primary px-4 py-6 text-primary-foreground sm:mx-0 sm:rounded-xl sm:px-6">
+      <section aria-labelledby="student-name" className="relative overflow-hidden rounded-xl border border-l-4 border-l-primary bg-gradient-to-r from-primary/10 via-card to-card px-4 py-5 shadow-sm sm:px-6">
         <div className="grid items-center gap-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] grid-cols-[auto_minmax(0,1fr)]">
           <Avatar className="h-14 w-14 sm:h-16 sm:w-16">
-            <AvatarFallback className="bg-primary-foreground/20 text-xl font-semibold text-primary-foreground">{currentStudent.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-primary/15 text-xl font-semibold text-primary">{currentStudent.name.substring(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 id="student-name" className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{currentStudent.name}</h1>
-              {currentStudent.isArchived && <Badge variant="outline" className="border-primary-foreground/60 text-primary-foreground">Archived</Badge>}
+              <h1 id="student-name" className="text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl">{currentStudent.name}</h1>
+              {currentStudent.isArchived && <Badge variant="outline" className="border-orange-500 text-orange-700 dark:text-orange-500">Archived</Badge>}
             </div>
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm opacity-90">
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground">
               <span>Added {formatDate(currentStudent.createdAt)}</span>
               {currentStudent.iep?.iepDate && <span>IEP {formatDateOnly(currentStudent.iep.iepDate)}</span>}
               <span>{filterCounts.active} active goal{filterCounts.active === 1 ? '' : 's'}{filterCounts.mastered > 0 && ` · ${filterCounts.mastered} mastered`}</span>
@@ -324,12 +324,12 @@ export default function StudentProfileView() {
           </div>
           <div className="col-span-2 flex flex-wrap gap-2 lg:col-span-1">
             {!currentStudent.isArchived && (
-              <Button asChild className="flex-[1_1_100%] bg-background text-foreground hover:bg-background/90 sm:flex-none">
+              <Button asChild className="flex-[1_1_100%] sm:flex-none">
                 <Link {...dataEntryLink(currentStudent.id)}><CheckSquare className="mr-2 h-4 w-4" aria-hidden />Enter Data</Link>
               </Button>
             )}
             {!currentStudent.isArchived && (
-              <Button asChild variant="outline" className="flex-1 border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground sm:flex-none">
+              <Button asChild variant="outline" className="flex-1 sm:flex-none">
                 <Link {...studentReportLink(currentStudent.id)}><BarChart2 className="mr-2 h-4 w-4" aria-hidden />View Report</Link>
               </Button>
             )}
@@ -349,15 +349,14 @@ export default function StudentProfileView() {
               />
             )}
             <Button variant="outline" onClick={() => openEditStudentModal(currentStudent)}
-              className="flex-1 border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground sm:flex-none">
+              className="flex-1 sm:flex-none">
               <Edit3 className="mr-2 h-4 w-4" aria-hidden />Edit Student Info
             </Button>
             {/* Used less often, so kept in a menu: moving data in and out, archiving and deleting. Not modal, and the
                 items act on select, so a dialog opened from it gets the focus and leaves the page usable when closed. */}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" aria-label={`More actions for ${currentStudent.name}`}
-                  className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                <Button variant="outline" aria-label={`More actions for ${currentStudent.name}`}>
                   <MoreHorizontal className="h-4 w-4" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
