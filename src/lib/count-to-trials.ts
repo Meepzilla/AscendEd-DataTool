@@ -39,16 +39,20 @@ export function convertedRowDefaults(goal: Pick<Goal, 'plan'>): Pick<CommTrial, 
 
 /**
  * Whether a session's data for this goal is a count still to be converted: the goal is a trial goal and the data
- * has a count and no trials the goal's method can read.
+ * has a count above 0, no trials the goal's method can read, and no mark that it was converted. A count of 0 has
+ * nothing to convert (it would give no trials, and so be offered again and again), and converted data is marked
+ * with the method it was converted to (countConverted), so a session whose rows were later all removed isn't
+ * offered again either; one converted to the Opportunities grid can still be converted on to Communication Trials.
  */
 export function isUnconvertedCount(goal: Pick<Goal, 'type' | 'dataCaptureType'>, data: Record<string, any> | undefined): boolean {
-  if (!TRIAL_TYPES.has(captureTypeOf(goal)) || recordedCount(data) === null) return false;
+  if (!TRIAL_TYPES.has(captureTypeOf(goal)) || data?.countConverted === captureTypeOf(goal)) return false;
+  if ((recordedCount(data) ?? 0) === 0) return false;
   return captureTypeOf(goal) === 'COMMUNICATION_TRIALS' ? commTrials(data).length === 0 : !Array.isArray(data?.trials);
 }
 
 /**
- * One session's count data as the goal's trials. Communication Opportunities: `count` correct trials on the grid,
- * no prompt levels (a count of 0 gives a one-trial grid with nothing scored). Communication Trials: `count` correct
+ * One session's count data as the goal's trials, marked with the method it was converted to (countConverted). Communication Opportunities: `count`
+ * correct trials on the grid, no prompt levels. Communication Trials: `count` correct
  * rows (see convertedRowDefaults); trials it can't read are kept as previousTrials. At most MAX_TRIALS trials.
  * Data that isn't an unconverted count is returned as it is.
  */
@@ -58,13 +62,14 @@ export function countDataAsTrials(data: Record<string, any> = {}, goal: Pick<Goa
   if (captureTypeOf(goal) === 'COMMUNICATION_TRIALS') {
     const row: CommTrial = { ...convertedRowDefaults(goal), outcome: 'correct', at: null };
     const previous = Array.isArray(data.trials) && data.trials.length ? { previousTrials: data.trials } : {};
-    return { ...data, ...previous, trials: Array.from({ length: count }, () => ({ ...row })) };
+    return { ...data, ...previous, trials: Array.from({ length: count }, () => ({ ...row })), countConverted: 'COMMUNICATION_TRIALS' };
   }
   return {
     ...data,
     numberOfTrials: Math.max(1, count),
     trials: count > 0 ? Array(count).fill('correct') : ['untouched'],
     ...Object.fromEntries(PROMPT_TYPES.map(p => [p, 0])),
+    countConverted: 'COMMUNICATION_OPPORTUNITIES',
   };
 }
 
