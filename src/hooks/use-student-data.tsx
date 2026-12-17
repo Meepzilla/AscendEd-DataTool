@@ -530,7 +530,14 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     // Replacing is how damaged data is recovered, so those lists may be overwritten now. If storage fills
     // part way, the transaction puts each list back exactly as it was stored (damaged ones too).
     unmark(damaged);
+    // Encrypted lists whose passcode settings are gone can't be read or written over by the app's normal saves;
+    // a restore is how they're recovered, so drop them now (the snapshots above can put them back).
+    const released = keys.filter((k): k is string => !!k && secureStore.releaseOrphaned(k));
     if (!(await applyTransaction(next))) {
+      // The transaction put back what it snapshotted, which for a released list is nothing: restore its bytes.
+      for (const entry of preRestoreSnapshots) {
+        if (entry && released.includes(entry[0])) secureStore.restoreItem(entry[0], entry[1]);
+      }
       mark(damaged);
       throw new Error("The backup couldn't be saved on this device (storage is full). Nothing was changed.");
     }

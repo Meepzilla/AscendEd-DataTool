@@ -50,6 +50,32 @@ describe('de-identified session CSV', () => {
     expect(row['Attendance']).toBe('Held');
   });
 
+  it('keeps Communication Trials codes and item results, never typed mode names, item names or notes', () => {
+    const rows = deidentifiedSessionRows([session({
+      sessionId: 's4', studentId: 'st1', studentName: 'Ava Example',
+      goals: [
+        {
+          goalId: 'g2', goalName: 'Request help', goalType: 'COMMUNICATION_TRIALS',
+          data: {
+            trials: [
+              { mode: 'aac', support: 'V', outcome: 'correct', at: '2026-10-05T09:01:00.000Z' },
+              { mode: 'ava-board', support: 'M', outcome: 'declined' },
+            ],
+            context: { partner: 'Ms. Rivera' }, nextStep: 'Try at lunch with Ava\'s brother',
+          },
+        },
+        { goalId: 'g3', goalName: 'Sight words', goalType: 'CUSTOM', data: { items: [{ label: 'the', result: 'correct' }, { label: 'Ava', result: '' }] } },
+      ],
+    })]);
+    expect(JSON.parse(rows[0]['Goal Data: trials'] as string)).toEqual([
+      { mode: 'aac', support: 'V', outcome: 'correct' },
+      { mode: 'other', support: 'M', outcome: 'declined' },
+    ]);
+    expect(JSON.parse(rows[1]['Goal Data: items'] as string)).toEqual(['correct', '']);
+    const text = JSON.stringify(rows);
+    for (const typed of ['Rivera', 'lunch', 'ava-board', 'Ava', '"the"']) expect(text).not.toContain(typed);
+  });
+
   it('names the file without the student name', () => {
     const { fileName } = deidentified();
     expect(fileName).toBe('sessions_deidentified_2026-11-06.csv');

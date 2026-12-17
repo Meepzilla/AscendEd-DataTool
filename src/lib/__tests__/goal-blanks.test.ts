@@ -123,3 +123,19 @@ describe('matchTextToTarget consecutive session wording', () => {
       .toBe('By [date], or across 4 consecutive speech therapy sessions, the student will use a script.');
   });
 });
+
+describe('Communication Trials goal text follows the criterion', () => {
+  const text = 'STUDENT will request help in 80% of opportunities, or 4 out of 5 opportunities.';
+  const trials = (criterion?: 'percent' | 'frequency' | 'consistency' | 'support' | 'repair') =>
+    ({ type: 'COMMUNICATION_TRIALS' as const, sessionTargetValue: 5, plan: criterion ? { criterion } : undefined });
+
+  it('leaves the text alone when the target is a count', () => {
+    expect(matchTextToTarget(text, trials('frequency'))).toBe(text);
+    expect(matchTextToTarget(text, trials('consistency'))).toBe(text);
+  });
+
+  it('matches a percentage target as before', () => {
+    expect(matchTextToTarget('in 80% of opportunities', { ...trials(), sessionTargetValue: 90 })).toBe('in 90% of opportunities');
+    expect(matchTextToTarget('in 80% of opportunities', { ...trials('support'), sessionTargetValue: 70 })).toBe('in 70% of opportunities');
+  });
+});

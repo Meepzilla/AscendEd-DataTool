@@ -6,7 +6,7 @@ import { MISSED_REASON_SHORT } from './attendance';
 import { captureTypeOf } from './goal-constants';
 import { sessionMinutes, sessionServiceMinutes } from './student-overview';
 import { saveTextFile } from './save-file';
-import { ACCESS_BARRIERS, barrierLabel, cleanBarriers, type AccessBarrier } from './communication-trials';
+import { ACCESS_BARRIERS, CORE_COMM_MODES, barrierLabel, cleanBarriers, commTrials, type AccessBarrier } from './communication-trials';
 
 // Session export as CSV, one row per goal in each session (one row for a session without goals). Goal data
 // fields become "Goal Data: ..." columns; the import (import-data-modal) reads this same layout back.
@@ -131,12 +131,28 @@ export interface SessionCsvOptions {
   deidentified?: boolean;
 }
 
-// Only numbers, booleans, and arrays of those survive a de-identified export: every string or object
-// in goal data is free text (or could hold it), so it is dropped rather than guessed at.
+// Numbers, booleans, and arrays of those survive a de-identified export, plus the lists of fixed codes below
+// (deidentifiedCodeList): every other string or object in goal data is free text (or could hold it), so it is
+// dropped rather than guessed at.
 function deidentifiedGoalValue(value: unknown): unknown {
   if (typeof value === 'number' || typeof value === 'boolean') return value;
   if (Array.isArray(value) && value.every(v => v === null || typeof v === 'number' || typeof v === 'boolean')) {
     return JSON.stringify(value);
+  }
+  return undefined;
+}
+
+// Lists of fixed codes kept in a de-identified export, with anything typed left out. Communication Trials rows keep
+// their mode (a core mode id; a mode added for the student has a typed name, so it reads 'other'), support code and
+// outcome. Item scores keep each item's result in list order, without the typed item names.
+function deidentifiedCodeList(key: string, value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  if (key === 'trials') {
+    const core = new Set<string>(CORE_COMM_MODES.map(m => m.id));
+    return JSON.stringify(commTrials({ trials: value }).map(t => ({ mode: core.has(t.mode) ? t.mode : 'other', support: t.support, outcome: t.outcome })));
+  }
+  if (key === 'items' && value.every(v => v && typeof v === 'object' && ['correct', 'incorrect', ''].includes((v as { result?: unknown }).result as string))) {
+    return JSON.stringify(value.map(v => (v as { result: string }).result));
   }
   return undefined;
 }
@@ -158,7 +174,7 @@ export function deidentifiedSessionRows(sessions: SessionData[]): Record<string,
     return session.goals.map(goalData => {
       const goalFields: Record<string, unknown> = {};
       Object.entries(goalData.data || {}).forEach(([key, value]) => {
-        const kept = deidentifiedGoalValue(value);
+        const kept = deidentifiedGoalValue(value) ?? deidentifiedCodeList(key, value);
         if (kept !== undefined) goalFields[`Goal Data: ${key.replace(/([A-Z])/g, ' $1').trim()}`] = kept;
       });
       return {

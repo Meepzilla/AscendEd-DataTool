@@ -288,6 +288,7 @@ export function idbMayHoldStudentData(): boolean {
 export function clearUndecryptable(storageKey: string) {
   undecryptable.delete(storageKey);
   readFailed.delete(storageKey);
+  releaseOrphaned(storageKey);
 }
 
 /**
@@ -928,6 +929,16 @@ function isOrphanedCiphertext(storageKey: string): boolean {
   const raw = localStorage.getItem(storageKey);
   return raw !== null && (raw.startsWith(PREFIX) || raw.startsWith(BOUND_PREFIX));
 }
+/**
+ * Drops an orphaned encrypted value (see isOrphanedCiphertext) so a restore can write over it: a restore is how the
+ * user recovers from it, as ORPHANED_MESSAGE says. Take a snapshot first (snapshotItem keeps it as stored) to be able
+ * to put it back. Returns whether anything was dropped.
+ */
+export function releaseOrphaned(storageKey: string): boolean {
+  if (!isOrphanedCiphertext(storageKey)) return false;
+  localStorage.removeItem(storageKey);
+  return true;
+}
 const ORPHANED_MESSAGE = 'This data is encrypted, but the passcode settings that open it are missing, so it can\'t be read or saved over. Restore a backup, or erase the data on this device in Settings.';
 
 /** Reads a stored value. Student data comes from memory (decrypted at unlock) when protection is on. */
@@ -1090,7 +1101,8 @@ export type ItemSnapshot = {
   records?: idb.IdRecord[];
 };
 export function snapshotItem(storageKey: string): ItemSnapshot {
-  if (isSensitiveKey(storageKey) && isPasscodeEnabled() && undecryptable.has(storageKey)) {
+  // Orphaned ciphertext reads as empty, so keep its bytes as stored: a rolled-back restore puts them back.
+  if (isOrphanedCiphertext(storageKey) || (isSensitiveKey(storageKey) && isPasscodeEnabled() && undecryptable.has(storageKey))) {
     return { damaged: true, value: localStorage.getItem(storageKey) };
   }
   return { damaged: false, value: getItem(storageKey) };

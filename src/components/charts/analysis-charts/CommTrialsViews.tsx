@@ -11,7 +11,7 @@ import { formatDate } from '@/lib/helpers';
 import { goalMeasureInfo } from '@/lib/goal-measures';
 import { RANKED_SUPPORT, SUPPORT_CODES, barrierLabel, outcomeGroup, studentModes, type AccessBarrier } from '@/lib/communication-trials';
 import {
-  CONTEXT_FIELDS, barrierSummary, durationRows, fadingDirection, frequencyRows, generalization, promptFading, trialTable,
+  CONTEXT_FIELDS, barrierSummary, durationRows, fadingDirection, frequencyRows, generalization, isCountCriterion, promptFading, trialTable,
 } from '@/lib/comm-views';
 import type { RecordedGoalSession } from '@/lib/report-chart-views';
 
@@ -204,6 +204,8 @@ function PromptFading({ goal, recorded }: { goal: Goal; recorded: RecordedGoalSe
 function Generalization({ goal, recorded }: { goal: Goal; recorded: RecordedGoalSession[] }) {
   const conditions = generalization(goal, recorded);
   const info = goalMeasureInfo(goal);
+  // A count criterion is compared as the average per session, so more sessions in a context don't inflate it.
+  const measureLabel = isCountCriterion(goal) ? `${info.label} (average per session)` : info.label;
   if (!conditions.length) return <p className="text-xs text-muted-foreground">No opportunities recorded.</p>;
   if (conditions.length === 1) {
     return (
@@ -217,15 +219,15 @@ function Generalization({ goal, recorded }: { goal: Goal; recorded: RecordedGoal
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        The same goal across contexts, pooled per context, against the reference (the plan&apos;s context, or the first
+        The same goal across contexts, {isCountCriterion(goal) ? 'averaged per session' : 'pooled'} per context, against the reference (the plan&apos;s context, or the first
         one recorded). Change one variable at a time so a difference can be put down to it.
       </p>
       <Region label="Generalization">
         <table className="w-full text-xs">
-          <caption className="sr-only">{info.label} in each context, with what differs from the reference context</caption>
+          <caption className="sr-only">{measureLabel} in each context, with what differs from the reference context</caption>
           <thead><tr className="border-b">
             {CONTEXT_FIELDS.map(f => <th key={f.key} className={th}>{f.label}</th>)}
-            <th className={th}>Sessions</th><th className={th}>Attempts</th><th className={th}>{info.label}</th><th className={th}>Changed</th>
+            <th className={th}>Sessions</th><th className={th}>Attempts</th><th className={th}>{measureLabel}</th><th className={th}>Changed</th>
           </tr></thead>
           <tbody>
             {conditions.map(c => (

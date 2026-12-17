@@ -299,3 +299,33 @@ describe('password-protected backups', () => {
     expect(await store.decryptWithPassword(payload, 'pw')).toBe('backup text');
   }, 20000);
 });
+
+describe('encrypted data left without its passcode settings', () => {
+  const orphan = 'enc2:AAAA';
+
+  it('refuses normal writes, but a restore can replace it', () => {
+    storage.setItem(A, orphan);
+    expect(store.getItem(A)).toBeNull();
+    expect(() => store.setItem(A, '{"x":1}')).toThrow(/passcode settings/);
+    // The restore paths clear the damaged mark first (saveAbcListsForRestore and the other settings).
+    store.clearUndecryptable(A);
+    store.setItem(A, '{"x":1}');
+    expect(storage.getItem(A)).toBe('{"x":1}');
+  });
+
+  it('a snapshot keeps the bytes as stored, so a rolled-back restore puts them back', () => {
+    storage.setItem(S, orphan);
+    const snapshot = store.snapshotItem(S);
+    expect(snapshot).toMatchObject({ damaged: true, value: orphan });
+    expect(store.releaseOrphaned(S)).toBe(true);
+    expect(storage.getItem(S)).toBeNull();
+    store.restoreItem(S, snapshot);
+    expect(storage.getItem(S)).toBe(orphan);
+  });
+
+  it('leaves readable data alone', () => {
+    storage.setItem(S, '[]');
+    expect(store.releaseOrphaned(S)).toBe(false);
+    expect(storage.getItem(S)).toBe('[]');
+  });
+});
