@@ -227,9 +227,9 @@ describe('service worker update isolation (scripts/sw-template.js)', () => {
     expect(requestedCacheModes.get('/manage-sessions/index.txt')).toBe('reload');
     expect(requestedCacheModes.get('/settings/')).toBe('reload');
     // Both caches exist until Build B actually activates; Build A's chunk is still cached.
-    expect(stores.has('ascended-pages-verA')).toBe(true);
-    expect(stores.has('ascended-pages-verB')).toBe(true);
-    expect(stores.get('ascended-static')!.has(`${ORIGIN}/_next/static/chunks/sessions-A.js`)).toBe(true);
+    expect(stores.has('tallymetrics-pages-verA')).toBe(true);
+    expect(stores.has('tallymetrics-pages-verB')).toBe(true);
+    expect(stores.get('tallymetrics-static')!.has(`${ORIGIN}/_next/static/chunks/sessions-A.js`)).toBe(true);
 
     // 3. The user unlocks Build A on Settings and switches to the Sessions tab:
     // Build A's SW must serve Build A's RSC payload (matching BUILD_A) and Build A's chunk — never BUILD_B.
@@ -240,10 +240,10 @@ describe('service worker update isolation (scripts/sw-template.js)', () => {
     const navRes = await swA.fetch('/manage-sessions', 'navigate');
     expect(await navRes.text()).toBe('<html>sessions-A</html>');
 
-    // 4. Even if cache iteration order puts verB before verA, swA still reads only ascended-pages-verA.
-    const verAData = stores.get('ascended-pages-verA')!;
-    stores.delete('ascended-pages-verA');
-    stores.set('ascended-pages-verA', verAData);
+    // 4. Even if cache iteration order puts verB before verA, swA still reads only tallymetrics-pages-verA.
+    const verAData = stores.get('tallymetrics-pages-verA')!;
+    stores.delete('tallymetrics-pages-verA');
+    stores.set('tallymetrics-pages-verA', verAData);
     const rscAfterReorder = await swA.fetch('/manage-sessions/index.txt?_rsc=999', 'cors');
     expect(await rscAfterReorder.text()).toContain('"BUILD_A"');
 
@@ -252,11 +252,46 @@ describe('service worker update isolation (scripts/sw-template.js)', () => {
     expect(swB.skipWaitingCalls).toBe(1);
     await swB.activate();
     expect(swB.claimCalls).toBe(1);
-    expect(stores.has('ascended-pages-verA')).toBe(false);
-    expect(stores.has('ascended-pages-verB')).toBe(true);
-    expect(stores.get('ascended-static')!.has(`${ORIGIN}/_next/static/chunks/sessions-A.js`)).toBe(false);
-    expect(stores.get('ascended-static')!.has(`${ORIGIN}/_next/static/chunks/sessions-B.js`)).toBe(true);
-    expect(stores.get('ascended-static')!.has(`${ORIGIN}/_next/static/chunks/shared.js`)).toBe(true);
+    expect(stores.has('tallymetrics-pages-verA')).toBe(false);
+    expect(stores.has('tallymetrics-pages-verB')).toBe(true);
+    expect(stores.get('tallymetrics-static')!.has(`${ORIGIN}/_next/static/chunks/sessions-A.js`)).toBe(false);
+    expect(stores.get('tallymetrics-static')!.has(`${ORIGIN}/_next/static/chunks/sessions-B.js`)).toBe(true);
+    expect(stores.get('tallymetrics-static')!.has(`${ORIGIN}/_next/static/chunks/shared.js`)).toBe(true);
+  });
+
+  it('moves an install from the caches named before 5.9.3: copies hashed chunks over, then deletes the old caches', async () => {
+    const fetched: string[] = [];
+    const networkFetch = async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, ORIGIN);
+      fetched.push(url.pathname);
+      return new Response(`network:${url.pathname}`, { status: 200 });
+    };
+    const { caches, stores } = createMockCacheStorage(networkFetch);
+    // What a 5.9.2 service worker left behind.
+    await (await caches.open('ascended-static')).put(`${ORIGIN}/_next/static/chunks/shared.js`, new Response('cached-shared'));
+    await (await caches.open('ascended-pages-old')).put(`${ORIGIN}/`, new Response('<html>old</html>'));
+
+    const sw = loadServiceWorker({
+      version: 'verNew',
+      precacheUrls: ['/', '/_next/static/chunks/shared.js', '/_next/static/chunks/new.js'],
+      caches,
+      fetchImpl: networkFetch,
+    });
+    await sw.install();
+    // The chunk already cached under the old name is copied, not downloaded again; the new one is downloaded.
+    expect(fetched).not.toContain('/_next/static/chunks/shared.js');
+    expect(fetched).toContain('/_next/static/chunks/new.js');
+    expect(await stores.get('tallymetrics-static')!.get(`${ORIGIN}/_next/static/chunks/shared.js`)!.clone().text()).toBe('cached-shared');
+    // The old caches stay until the new worker activates, so a tab on the old version keeps working.
+    expect(stores.has('ascended-static')).toBe(true);
+    expect(stores.has('ascended-pages-old')).toBe(true);
+
+    await sw.activate();
+    expect(stores.has('ascended-static')).toBe(false);
+    expect(stores.has('ascended-pages-old')).toBe(false);
+    expect(stores.has('tallymetrics-pages-verNew')).toBe(true);
+    const served = await sw.fetch('/_next/static/chunks/shared.js', 'cors');
+    expect(await served.text()).toBe('cached-shared');
   });
 
   it('activates on SKIP_WAITING_IF_ALONE only when no other tab is open', async () => {

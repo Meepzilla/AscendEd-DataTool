@@ -17,7 +17,7 @@ export interface StudentGroup {
 
 const KEY_BASE = 'ascended_student_groups_v1_';
 export const studentGroupsKey = (userId: string | undefined) => KEY_BASE + (userId || 'guest');
-export const STUDENT_GROUPS_EVENT = 'ascended-student-groups';
+export const STUDENT_GROUPS_EVENT = 'tallymetrics-student-groups';
 const DAMAGED_MESSAGE = 'The saved student groups could not be read, so they were not changed. Restore a backup in Settings to replace them.';
 
 export function getStudentGroups(userId: string | undefined): StudentGroup[] {

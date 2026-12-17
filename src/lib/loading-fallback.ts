@@ -21,8 +21,8 @@ export const STUCK_AFTER_MS = 10_000;
 export const FALLBACK_RELOAD_KEY = 'tallymetrics_loading_reload_at';
 /** How long after a Reload from the notice a loading screen that is still stuck counts as Reload not helping. */
 export const RELOAD_HELP_WINDOW_MS = 5 * 60_000;
-/** The service worker's caches (scripts/sw-template.js). Only these are deleted. */
-export const APP_CACHE_PREFIX = 'ascended-';
+/** The service worker's caches (scripts/sw-template.js), under their current and pre-5.9.3 names. Only these are deleted. */
+export const APP_CACHE_PREFIXES = ['tallymetrics-', 'ascended-'];
 
 export function runLoadingFallback(config: {
   attr: string;
@@ -30,7 +30,7 @@ export function runLoadingFallback(config: {
   stuckAfter: number;
   reloadKey: string;
   reloadWindow: number;
-  cachePrefix: string;
+  cachePrefixes: string[];
 }) {
   const box = document.getElementById(config.id);
   if (!box || box.getAttribute('data-ready')) return;
@@ -100,7 +100,7 @@ export function runLoadingFallback(config: {
       if (window.caches && window.caches.keys) {
         work.push(window.caches.keys().then(function (keys) {
           return Promise.all(keys
-            .filter(function (key) { return key.indexOf(config.cachePrefix) === 0; })
+            .filter(function (key) { return config.cachePrefixes.some(function (prefix) { return key.indexOf(prefix) === 0; }); })
             .map(function (key) { return window.caches.delete(key); }));
         }));
       }
@@ -123,5 +123,5 @@ export const LOADING_FALLBACK_SCRIPT = `(${runLoadingFallback.toString()})(${JSO
   stuckAfter: STUCK_AFTER_MS,
   reloadKey: FALLBACK_RELOAD_KEY,
   reloadWindow: RELOAD_HELP_WINDOW_MS,
-  cachePrefix: APP_CACHE_PREFIX,
+  cachePrefixes: APP_CACHE_PREFIXES,
 })})`;

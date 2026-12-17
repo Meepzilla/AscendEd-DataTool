@@ -63,8 +63,8 @@ export default function PasscodeCard() {
     if (enableStep !== 'backup') return;
     const read = () => setBackupDone(hasBackupOnRecord());
     read();
-    window.addEventListener('ascended-backup-saved', read);
-    return () => window.removeEventListener('ascended-backup-saved', read);
+    window.addEventListener('tallymetrics-backup-saved', read); // BACKUP_SAVED_EVENT in use-backup.ts
+    return () => window.removeEventListener('tallymetrics-backup-saved', read);
   }, [enableStep]);
 
   const reset = () => {

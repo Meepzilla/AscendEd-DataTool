@@ -40,7 +40,7 @@ export function readSidebarEnabled(stored: string | null): boolean {
 
 export type MenuPosition = 'top' | 'bottom';
 export const MENU_POSITION_KEY = 'ascended_menu_position';
-export const MENU_POSITION_EVENT = 'ascended-menu-position';
+export const MENU_POSITION_EVENT = 'tallymetrics-menu-position';
 
 export function getMenuPosition(): MenuPosition {
   try {

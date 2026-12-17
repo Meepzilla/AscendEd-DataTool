@@ -63,7 +63,7 @@ export function parseAbcLists(raw: unknown): AbcLists | null {
 }
 
 export const ABC_LISTS_KEY = 'ascended_abc_lists';
-const CHANGE_EVENT = 'ascended-abc-lists-change';
+const CHANGE_EVENT = 'tallymetrics-abc-lists-change';
 const DAMAGED_MESSAGE = 'The saved ABC lists could not be read, so they were not changed. Restore a backup in Settings to replace them.';
 
 /** The lists saved on this device, or null if they've never been changed. */
