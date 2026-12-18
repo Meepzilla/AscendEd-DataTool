@@ -210,5 +210,29 @@
  {
   "name": "Use clear slow speech and pausing to gather their thoughts to improve their…",
   "fromType": "ARTICULATION"
+ },
+ {
+  "name": "Increase their Mean Length of Utterance (MLU) to ___ words during spontaneous…",
+  "fromType": "LANGUAGE_EXPRESSION"
+ },
+ {
+  "name": "Safely regulate their body by following the verbal command \"hands down\" (or \"hands to…",
+  "fromType": "LANGUAGE_COMPREHENSION"
+ },
+ {
+  "name": "Use symbolic multi-modal communication (spoken words, AAC, or signs) to reject at least 3…",
+  "fromType": "DISCRETE_TRIALS"
+ },
+ {
+  "name": "Use symbolic multi-modal communication (spoken words, AAC, or signs) to request at least…",
+  "fromType": "DISCRETE_TRIALS"
+ },
+ {
+  "name": "Use symbolic multi-modal communication (spoken words, AAC, or signs) to be social at…",
+  "fromType": "DISCRETE_TRIALS"
+ },
+ {
+  "name": "Use symbolic multi-modal communication (spoken words, AAC, or signs) to share information…",
+  "fromType": "DISCRETE_TRIALS"
  }
 ]

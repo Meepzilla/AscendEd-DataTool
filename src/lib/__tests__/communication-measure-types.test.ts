@@ -120,7 +120,7 @@ describe('goal bank goals moved to the communication measure types', () => {
   it('moves the replacement, timed and counted communication goals off the behavior types', () => {
     expect(count('COMMUNICATION_OPPORTUNITIES')).toBe(15);
     expect(count('COMMUNICATION_DURATION')).toBe(5);
-    expect(count('COMMUNICATION_COUNT')).toBe(4);
+    expect(count('COMMUNICATION_COUNT')).toBe(8); // 4, plus the four single-function aided language goals (5.12.2)
     expect(count('BEHAVIOR_ABC')).toBe(0);
     expect(count('BEHAVIOR_DURATION')).toBe(0);
     // The one count of a problem behavior to reduce stays a behavior goal.

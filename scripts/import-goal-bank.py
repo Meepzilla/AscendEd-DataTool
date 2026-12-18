@@ -50,6 +50,7 @@ TYPE_LABELS = {
     'BEHAVIOR_FREQUENCY': 'Behavior Frequency', 'BEHAVIOR_DURATION': 'Behavior Duration', 'BEHAVIOR_ABC': 'Behavior ABC',
     'COMMUNICATION_COUNT': 'Communication Count', 'COMMUNICATION_DURATION': 'Communication Duration',
     'COMMUNICATION_OPPORTUNITIES': 'Communication Opportunities', 'INTELLIGIBILITY': 'Intelligibility',
+    'LANGUAGE_SAMPLE': 'Language Sample', 'RESPONSE_TIME': 'Response Time',
 }
 
 RECEPTIVE_AREAS = {'Receptive Language', 'Auditory Discrimination', 'Reading Comprehension & Symbols', 'Nonverbal, Figurative & Inference', 'Figurative Language'}
@@ -133,6 +134,12 @@ def classify_behavior(area, text):
         return 'COMMUNICATION_COUNT', 'decrease', 'Counts redirections to reduce; target is the most allowed per session'
     if has(t, r'request (\[x\]|x|___|\d+) preferred items or actions per session', r'make (\d+) appropriate communicative utterances'):
         return 'COMMUNICATION_COUNT', 'increase', 'Counts times per session; target is the number per session'
+    # One function used a number of times per period (several functions are Communication Functions).
+    if has(t, r'at least (\d+|___) times per') and sum(w in t for w in FUNCTION_WORDS) < 2:
+        return 'COMMUNICATION_COUNT', 'increase', 'Counts times per instructional period; target is the number per period'
+    # Seconds to respond to a cue, with no trials or accuracy criterion.
+    if has(t, r'within (\d+|___) seconds') and not has(t, r'out of', r'opportunities', r'trials', r'accuracy', r'%'):
+        return 'RESPONSE_TIME', 'decrease', 'Measured as seconds from the cue to the response; target is the most seconds'
     return None
 
 
@@ -147,6 +154,8 @@ def classify(area, text):
         return 'COMMUNICATION_FUNCTIONS', 'Counts use of several communicative functions per instructional period'
     if has(t, r'tell (their|a) story', r'retell the event or story') and has(t, r'details|sequenc|order'):
         return 'STORY_ELEMENTS', 'Story told with its parts in order; scored by story part'
+    if has(t, r'\bmlu\b', r'mean length of utterance'):
+        return 'LANGUAGE_SAMPLE', 'Mean length of utterance from a language sample; target is words per utterance'
     if area == 'Partner Strategies' or 'fidelity checklist' in t:
         return 'QUALITATIVE_OBSERVATION', 'Partner fidelity is rated, not counted'
 
@@ -207,10 +216,16 @@ def target_for(goal_type, text):
         m = re.search(r'for (\d+) (?:consecutive )?minutes', t)
         return int(m.group(1)) if m else 5
     if goal_type in ('BEHAVIOR_FREQUENCY', 'COMMUNICATION_COUNT'):
-        m = re.search(r'(?:make|request|to|no more than) (\d+) ', t)
+        m = re.search(r'(?:make|request|to|no more than|at least) (\d+) ', t)
         if m:
             return int(m.group(1))
         return 3 if 'redirection' in t else 2 if 'occurrences' in t else 5
+    if goal_type in ('BEHAVIOR_LATENCY', 'RESPONSE_TIME'):
+        m = re.search(r'within (\d+) seconds', t)
+        return int(m.group(1)) if m else 5
+    if goal_type == 'LANGUAGE_SAMPLE':
+        m = re.search(r'(?:to|of)(?: at least)? (\d+(?:\.\d+)?) (?:words|morphemes)', t)
+        return float(m.group(1)) if m and '.' in m.group(1) else int(m.group(1)) if m else 3
     if goal_type == 'COMMUNICATION_FUNCTIONS':
         m = re.search(r'at least (\d+) times', t)
         return int(m.group(1)) if m else 3
@@ -225,18 +240,27 @@ def target_for(goal_type, text):
     return 80
 
 
-def target_label(goal_type, target, direction):
+def comm_by_uses(goal_type, text):
+    """A Communication Functions goal worded "at least 3 times" is measured by total uses, not by different functions."""
+    return goal_type == 'COMMUNICATION_FUNCTIONS' and bool(re.search(r'at least (\d+|___) times', text.lower()))
+
+
+def target_label(goal_type, target, direction, by_uses=False):
     sign = '≤' if direction == 'decrease' else '≥'
     if goal_type in ('BEHAVIOR_FREQUENCY', 'COMMUNICATION_COUNT'):
         return f'{sign} {target} per session'
     if goal_type in ('BEHAVIOR_DURATION', 'COMMUNICATION_DURATION'):
         return f'{sign} {target} min'
+    if goal_type in ('BEHAVIOR_LATENCY', 'RESPONSE_TIME'):
+        return f'{sign} {target} s'
+    if goal_type == 'LANGUAGE_SAMPLE':
+        return f'MLU ≥ {target} words'
     if goal_type == 'COMMUNICATION_OPPORTUNITIES':
         return f'{target}% of opportunities'
     if goal_type == 'BEHAVIOR_ABC':
         return f'≥ {target}% replacement skill' if direction == 'increase' else f'≤ {target} incidents'
     if goal_type == 'COMMUNICATION_FUNCTIONS':
-        return f'{target} functions'
+        return f'{target} uses (all functions)' if by_uses else f'{target} functions'
     if goal_type in ('QUALITATIVE_OBSERVATION', 'COGNITIVE'):
         return f'{target} (1-5 rating)'
     return f'{target}%'
@@ -505,13 +529,14 @@ def main():
         templates.append({
             'name': name, 'type': goal_type, 'isDefault': True, 'sessionTargetValue': target,
             **({'targetDirection': direction} if direction else {}),
+            **({'commMeasure': 'uses'} if comm_by_uses(goal_type, text) else {}),
             'smartGoalPrompt': first_sentence(r['Purpose']) if r['Purpose'].strip() else text,
             'generatedSmartGoal': text, 'category': r['Skill area'], 'source': r['Set'], 'bankId': bank_id,
         })
         tags = {k: r[k] for k in ['Communication function', 'Modality', 'Context', 'Partner', 'Independence', 'Supports', 'Complexity'] if r[k].strip()}
         details[bank_id] = {'purpose': r['Purpose'].strip(), 'activityIdeas': [a.strip() for a in (r['Activity idea 1'], r['Activity idea 2']) if a.strip()], 'tags': tags}
         review.append({'Set': r['Set'], 'Skill area': r['Skill area'], 'Template name': name, 'Data type': TYPE_LABELS[goal_type],
-                       'Target': target_label(goal_type, target, direction),
+                       'Target': target_label(goal_type, target, direction, comm_by_uses(goal_type, text)),
                        'Why': reason, 'Goal text': text})
     for old_name, new_name in suspected:
         review.append({'Set': '', 'Skill area': '', 'Template name': f'SUSPECTED RENAME: {old_name} -> {new_name} (reconcile in {BANK_IDS_OUT})',

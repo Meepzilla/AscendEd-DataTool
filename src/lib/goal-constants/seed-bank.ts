@@ -87,9 +87,21 @@ export const DEFAULT_TEMPLATE_UPDATES: { name: string; fromType: GoalType }[] = 
   ...(goalBankTypeUpdates as { name: string; fromType: GoalType }[]),
 ];
 
+// Goal bank templates measured by total uses ("at least 3 times per instructional period"). They were measured by
+// the number of different functions before 5.12.2; stored copies still on that default are updated below.
+const BANK_TEMPLATES_MEASURED_BY_USES = new Map(
+  DEFAULT_GOAL_TEMPLATES.filter(t => t.bankId && t.commMeasure === 'uses').map(t => [t.bankId!, t]),
+);
+
 export function applyDefaultTemplateUpdates<T extends GoalTemplate>(templates: T[]): { templates: T[]; changed: boolean } {
   let changed = false;
   const updated = templates.map(template => {
+    const byUses = template.isDefault && template.bankId ? BANK_TEMPLATES_MEASURED_BY_USES.get(template.bankId) : undefined;
+    // Only a copy still on the earlier default (no measure chosen) and still measuring communication functions.
+    if (byUses && !template.commMeasure && (template.dataCaptureType || template.type) === 'COMMUNICATION_FUNCTIONS') {
+      changed = true;
+      return { ...template, commMeasure: 'uses' as const, sessionTargetValue: byUses.sessionTargetValue };
+    }
     const update = DEFAULT_TEMPLATE_UPDATES.find(u => u.name === defaultTemplateKey(template) && u.fromType === template.type);
     if (!template.isDefault || !update) return template;
     const current = DEFAULT_GOAL_TEMPLATES.find(t => t.name === update.name);
