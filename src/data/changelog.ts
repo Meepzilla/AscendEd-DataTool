@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.1",
+    date: "2026-12-18",
+    title: "Goal Bank Intelligibility Goals",
+    summary: "Goal bank goals about being understood now use the Intelligibility goal type.",
+    changes: [
+      { category: "improved", summary: "Intelligibility Goals Switched", detail: "Three goal bank goals about how well the student is understood now use the Intelligibility type with an 80% target: maintaining clear intelligibility while increasing speech rate, using pacing strategies to keep an intelligible speaking rate, and using clear slow speech and pausing so the listener understands. Producing final consonants in CVC words, measured by its accuracy, now uses Articulation instead of a 1–5 rating. Your saved copies of these templates update by themselves unless you changed their type; goals already assigned to students keep their type and their data." },
+    ],
+  },
+  {
     version: "5.12.0",
     date: "2026-12-18",
     title: "Intelligibility Goal Type",

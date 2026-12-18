@@ -30,7 +30,7 @@ HEADER = ['Set', 'Skill area', 'Goal text', 'Purpose', 'Activity idea 1', 'Activ
           'Complexity']
 
 TS_FILES = ['articulation', 'fluency', 'language', 'observation', 'phonological', 'trials',
-            'feeding', 'aac', 'cognitive', 'communication', 'story-elements']
+            'feeding', 'aac', 'cognitive', 'communication', 'story-elements', 'intelligibility']
 
 GOALS = {
     'A': ('Expressive Language', 'The student will name common objects with 80% accuracy.'),
@@ -93,5 +93,26 @@ def main():
     print('PASS: bankIds are stable across deletion, insertion and reordering; deleted IDs are not reused.')
 
 
+def check_intelligibility_types():
+    """Goals about being understood get the Intelligibility type; a sound's accuracy stays Articulation."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('import_goal_bank', SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    cases = [
+        ('Intelligibility', 'the student will use clear slow speech so that the listener can understand with 80% accuracy', 'INTELLIGIBILITY'),
+        ('Speech & Voice', 'the student will maintain clear intelligibility during peer presentations', 'INTELLIGIBILITY'),
+        ('Fluency', 'the student will use pacing strategies to maintain an intelligible speaking rate in conversation', 'INTELLIGIBILITY'),
+        ('Speech & Voice', 'the student will produce final consonants with 80% accuracy to improve intelligibility', 'ARTICULATION'),
+        ('Articulation', 'the student will produce /s/ with 80% accuracy', 'ARTICULATION'),
+    ]
+    for area, text, expected in cases:
+        got = mod.classify(area, text)[0]
+        assert got == expected, f'{area}: {text!r} -> {got}, expected {expected}'
+    assert mod.target_for('INTELLIGIBILITY', 'maintain clear intelligibility') == 80
+    print('PASS: intelligibility goals are classified by what they measure.')
+
+
 if __name__ == '__main__':
     main()
+    check_intelligibility_types()
