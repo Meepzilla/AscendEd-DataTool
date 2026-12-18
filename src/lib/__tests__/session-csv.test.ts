@@ -4,6 +4,7 @@ import { buildSessionsCsv, deidentifiedSessionRows, parseAccessBarriers, parseSe
 import { parseSessionCsvRows } from '../session-import';
 import { isPlaintextBackupAcknowledged, PLAINTEXT_BACKUP_ACKNOWLEDGEMENT } from '../backup';
 import { session } from './helpers';
+import type { SessionGoalData } from '../types';
 
 const deidentified = () => buildSessionsCsv(
   [session({
@@ -90,7 +91,7 @@ describe('de-identified session CSV', () => {
         data: { understood: 6, partly: 2, notUnderstood: 2, unit: 'words', listener: 'unfamiliar', task: 'sentences' },
       },
       { goalId: 'x1', goalName: 'Typed', goalType: 'INTELLIGIBILITY', data: { listener: 'Ava\'s mom', task: 'at lunch' } },
-    ];
+    ] as SessionGoalData[];
     const { csv } = buildSessionsCsv([session({ sessionId: 's9', studentId: 'st1', studentName: 'Ava Example', goals })], 'Ava Example', { deidentified: true });
     expect(csv).not.toContain('Ava');
     expect(csv).not.toContain('lunch');
