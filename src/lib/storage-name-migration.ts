@@ -7,8 +7,14 @@
 // with a passcode moves too) and read back. Only once everything is copied is the move recorded; then the old copies
 // are removed and the page reloads. If anything fails, everything copied so far is removed again and the data stays
 // under the old names, untouched, to try again. The app doesn't start on the current names until the move is done.
+//
+// Copying every value before removing any doubles what localStorage holds for a moment, which a device near its quota
+// can't fit. When that copy runs out of room it is undone and the values move one at a time instead (each copied, read
+// back, then its old copy removed), so the device never needs more than one extra value's room. If that fails too,
+// every value moved is put back under its old name.
 
 import * as idb from './indexed-db-store';
+import { isQuotaError } from './storage-failure';
 import {
   CURRENT_DB_NAME, LEGACY_DB_NAME, LEGACY_KEY_PREFIX, NAMES_FLAG_KEY, currentStorageName, deviceUsesCurrentNames,
 } from './storage-names';
@@ -68,14 +74,18 @@ async function legacyDatabaseExists(): Promise<boolean> {
  */
 export async function moveToCurrentNames(isAlone: () => Promise<boolean>): Promise<StorageNamesOutcome> {
   const keys = legacyStorageKeys();
-  const hasDatabase = await legacyDatabaseExists();
 
   if (deviceUsesCurrentNames()) {
+    // Already moved: the old database can only be a leftover, so failing to check for it (IndexedDB briefly
+    // unavailable) must never stop the app; it is looked for again next launch.
+    const hasDatabase = await legacyDatabaseExists().catch(() => false);
     if (!keys.length && !hasDatabase) return 'current';
     // The data is already under the current names: leftovers wait for a launch with no other tab open.
     if (!(await isAlone())) return 'current';
     return moveLeftovers(keys, hasDatabase);
   }
+
+  const hasDatabase = await legacyDatabaseExists();
 
   // Nothing under the old names: a new device, or one cleared. Recorded, so later launches skip the database check.
   if (!keys.length && !hasDatabase) {
@@ -84,27 +94,24 @@ export async function moveToCurrentNames(isAlone: () => Promise<boolean>): Promi
   }
 
   if (!(await isAlone())) return 'not-alone';
-  const written: string[] = [];
-  let databaseCopied = false;
-  try {
-    if (hasDatabase) {
+  if (hasDatabase) {
+    try {
       await idb.copyDatabase(LEGACY_DB_NAME, CURRENT_DB_NAME);
-      databaseCopied = true;
+    } catch {
+      await idb.deleteDatabase(CURRENT_DB_NAME);
+      return 'failed';
     }
-    for (const key of keys) {
-      const value = localStorage.getItem(key);
-      if (value === null) continue;
-      const target = currentStorageName(key);
-      writeVerified(target, valueForCurrentName(key, value));
-      written.push(target);
-    }
-    writeVerified(NAMES_FLAG_KEY, '1');
-  } catch {
-    for (const key of written) {
-      try { localStorage.removeItem(key); } catch { /* best effort */ }
-    }
-    try { localStorage.removeItem(NAMES_FLAG_KEY); } catch { /* best effort */ }
-    if (databaseCopied || hasDatabase) await idb.deleteDatabase(CURRENT_DB_NAME);
+  }
+
+  let moved: boolean;
+  try {
+    copyAllKeys(keys);
+    moved = true;
+  } catch (error) {
+    moved = isQuotaError(error) && moveKeysOneByOne(keys);
+  }
+  if (!moved) {
+    if (hasDatabase) await idb.deleteDatabase(CURRENT_DB_NAME);
     return 'failed';
   }
 
@@ -114,6 +121,62 @@ export async function moveToCurrentNames(isAlone: () => Promise<boolean>): Promi
   }
   if (hasDatabase) await idb.deleteDatabase(LEGACY_DB_NAME);
   return 'moved';
+}
+
+/**
+ * Copies every value to its current name and records the move, keeping the old copies. Throws if any copy fails,
+ * after removing every copy it made (the old names are left exactly as they were).
+ */
+function copyAllKeys(keys: string[]) {
+  const written: string[] = [];
+  try {
+    for (const key of keys) {
+      const value = localStorage.getItem(key);
+      if (value === null) continue;
+      const target = currentStorageName(key);
+      writeVerified(target, valueForCurrentName(key, value));
+      written.push(target);
+    }
+    writeVerified(NAMES_FLAG_KEY, '1');
+  } catch (error) {
+    for (const key of written) {
+      try { localStorage.removeItem(key); } catch { /* best effort */ }
+    }
+    try { localStorage.removeItem(NAMES_FLAG_KEY); } catch { /* best effort */ }
+    throw error;
+  }
+}
+
+/**
+ * For a device too full to hold two copies: moves each value in turn (copied, read back, then the old copy removed),
+ * then records the move. Returns false, with every value moved put back under its old name, if any step fails. A
+ * launch interrupted partway leaves each value under one name or the other, never neither: without the move recorded
+ * the app doesn't start, and the next launch moves the rest.
+ */
+function moveKeysOneByOne(keys: string[]): boolean {
+  const moved: { key: string; value: string; target: string }[] = [];
+  try {
+    for (const key of keys) {
+      const value = localStorage.getItem(key);
+      if (value === null) continue;
+      const target = currentStorageName(key);
+      writeVerified(target, valueForCurrentName(key, value));
+      moved.push({ key, value, target });
+      localStorage.removeItem(key);
+    }
+    writeVerified(NAMES_FLAG_KEY, '1');
+    return true;
+  } catch {
+    try { localStorage.removeItem(NAMES_FLAG_KEY); } catch { /* best effort */ }
+    // Back in reverse order, each old copy restored before its new one is removed.
+    for (const { key, value, target } of moved.reverse()) {
+      try {
+        writeVerified(key, value);
+        localStorage.removeItem(target);
+      } catch { /* left under its current name (never neither); the next launch keeps it there */ }
+    }
+    return false;
+  }
 }
 
 /**

@@ -16,14 +16,22 @@ const COUNT_TIMEOUT_MS = 2000;
  * Whether this is the only Tallymetrics tab or window open. The Android app has only one. In a browser the service
  * worker counts the open windows, whatever version they run; without a reply (no worker in control yet, or one from
  * before 5.9.4 that doesn't answer) it counts as not alone, until the new worker is in use. A browser without
- * service workers can't count: there it counts as alone.
+ * service workers can't count: there it counts as alone, as does a build that never registers a worker, and a
+ * browser where no worker is registered at all (blocked, or cleared), since nothing would ever take control to count.
  */
 export async function isOnlyAppWindow(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return true;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return true;
+  if (process.env.NEXT_PUBLIC_STATIC_EXPORT !== 'true') return true;
   const controller = navigator.serviceWorker.controller;
-  if (!controller) return false;
+  if (!controller) {
+    try {
+      return !(await navigator.serviceWorker.getRegistration());
+    } catch {
+      return true;
+    }
+  }
   return new Promise<boolean>(resolve => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => resolve(false), COUNT_TIMEOUT_MS);
