@@ -20,9 +20,10 @@ export const MAX_XLSX_DATE_SERIAL = 2_958_465;
 
 export type CellValue = string | number | boolean | null;
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+// Looked up by own name only: "&toString;" must stay as written, not read the object's toString.
+const ENTITIES: Record<string, string> = Object.assign(Object.create(null), { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" });
 const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {
-  if (e[0] !== '#') return ENTITIES[e] ?? m;
+  if (e[0] !== '#') return Object.hasOwn(ENTITIES, e) ? ENTITIES[e] : m;
   const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   // A code point above 0x10FFFF (or otherwise invalid) becomes the replacement character instead of
   // throwing and aborting the whole import.
@@ -196,7 +197,8 @@ export function readXlsx(data: Uint8Array): CellValue[][] {
     uncompressedBytes += entry.length;
     if (uncompressedBytes > MAX_XLSX_UNCOMPRESSED_BYTES) throw tooLarge;
   }
-  const read = (name: string) => (files[name] ? strFromU8(files[name]) : undefined);
+  // Only the zip's own entries: a relationship Target of "/constructor" must not read Object.
+  const read = (name: string) => (Object.hasOwn(files, name) && files[name] instanceof Uint8Array ? strFromU8(files[name]) : undefined);
   const workbook = read('xl/workbook.xml');
   if (!workbook) throw new Error('This file isn\'t an Excel workbook (.xlsx).');
 

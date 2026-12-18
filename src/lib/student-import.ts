@@ -221,15 +221,18 @@ const FUNCTION_WORDS = /\b(request|reject|protest|comment|greet|socializ|share i
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /**
- * Lower case, with numbers written as words as digits ("at least two functions" → "at least 2 functions"), and at
- * most MAX_TEXT_READ characters long: every wording heuristic for goals reads this.
+ * Lower case, with each run of whitespace as one space and numbers written as words as digits ("at least two
+ * functions" → "at least 2 functions"), and at most MAX_TEXT_READ characters long: every wording heuristic for goals
+ * reads this.
  */
-const forMatching = (text: string) => readable(text).toLowerCase()
+const forMatching = (text: string) => readable(text).toLowerCase().replace(/\s+/g, ' ')
   .replace(new RegExp(`\\b(${NUMBER_WORDS.join('|')})\\b(?=\\s+(?:different|new|times?|functions|instances|opportunities|trials)\\b)`, 'g'), w => String(NUMBER_WORDS.indexOf(w)));
 
 /** How many communicative functions a goal asks for ("at least 4 functions", "2 different functions", "3 purposes", "3 intents"). */
 const functionCount = (t: string) => {
-  const m = /(\d+)\s+(?:\(?[a-z\s]*\)?\s*)?(?:different\s+|new\s+|language\s+|communicative\s+|communication\s+)*(?:functions|purposes|intents)\b/.exec(t)
+  // Spaces are single (forMatching), and no two neighbouring parts can match the same characters, so this never
+  // backtracks more than once over the text.
+  const m = /(\d+) (?:\([a-z ]*\) ?(?:different |new |language |communicative |communication )*|[a-z ]*)(?:functions|purposes|intents)\b/.exec(t)
     ?? /at least (\d+) (?:different )?(?:language |communicative |communication )?(?:functions|purposes|intents)/.exec(t);
   return m ? Number(m[1]) : null;
 };

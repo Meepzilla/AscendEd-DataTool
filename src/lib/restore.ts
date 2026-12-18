@@ -12,11 +12,26 @@ import { byDateDesc, byName } from './data-store';
  * The lists after restoring: 'replace' uses the backup's, 'merge' adds the backup's records that aren't
  * already here. The summary counts the records loaded (replace) or added (merge).
  */
+/** The items with the first of each id kept: a backup holding one id twice would fail the restore's read-back. */
+function firstOfEachId<T>(items: T[], id: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter(item => {
+    const key = id(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function planRestore(current: BackupData, backup: AppBackup, mode: RestoreMode): { next: BackupData; summary: RestoreSummary } {
-  let next = backup.data;
+  let next: BackupData = {
+    students: firstOfEachId(backup.data.students, s => s.id),
+    goalTemplates: firstOfEachId(backup.data.goalTemplates, t => t.id),
+    sessions: firstOfEachId(backup.data.sessions, s => s.sessionId),
+  };
   let summary: RestoreSummary = { students: next.students.length, goalTemplates: next.goalTemplates.length, sessions: next.sessions.length, goals: 0 };
   if (mode === 'merge') {
-    const result = mergeBackupData(current, backup.data);
+    const result = mergeBackupData(current, next);
     next = result.merged;
     summary = result.added;
   }
@@ -67,7 +82,7 @@ export function restoreBackupSettings(backup: AppBackup, mode: RestoreMode, user
   });
   const groups = backup.settings?.studentGroups;
   attempt('studentGroups', () => {
-    if (mode === 'replace') saveStudentGroupsForRestore(userId, groups ?? []);
+    if (mode === 'replace') saveStudentGroupsForRestore(userId, firstOfEachId(groups ?? [], g => g.id));
     else if (groups?.length) {
       const existing = getStudentGroups(userId);
       saveStudentGroups(userId, [...existing, ...groups.filter(g => !existing.some(e => e.id === g.id))]);
@@ -76,7 +91,7 @@ export function restoreBackupSettings(backup: AppBackup, mode: RestoreMode, user
   const customTypes = backup.settings?.customGoalTypes;
   attempt('customGoalTypes', () => {
     if (mode === 'replace' && customTypes !== undefined) {
-      saveCustomGoalTypesForRestore(userId, customTypes);
+      saveCustomGoalTypesForRestore(userId, firstOfEachId(customTypes, t => t.id));
     } else if (customTypes?.length) {
       const existing = getCustomGoalTypes(userId);
       saveCustomGoalTypes(userId, [...existing, ...customTypes.filter(t => !existing.some(e => e.id === t.id))]);

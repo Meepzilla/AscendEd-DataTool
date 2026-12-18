@@ -495,6 +495,38 @@ export async function decryptBackupText(text: string, password: string): Promise
   }
 }
 
+/** How deeply a backup's JSON may nest. Real backups stay under 15 levels. */
+export const MAX_BACKUP_NESTING = 64;
+
+/** Whether parsed JSON nests deeper than `max` arrays and objects, found without recursion. */
+function nestingDepthOver(value: unknown, max: number): boolean {
+  const stack: [unknown, number][] = [[value, 0]];
+  while (stack.length) {
+    const [item, depth] = stack.pop()!;
+    if (item === null || typeof item !== 'object') continue;
+    if (depth >= max) return true;
+    for (const child of Array.isArray(item) ? item : Object.values(item)) {
+      if (child !== null && typeof child === 'object') stack.push([child, depth + 1]);
+    }
+  }
+  return false;
+}
+
+/** A record without the optional date fields named that aren't real dates (they would show "Invalid Date"). */
+function withoutInvalidDates<T extends object>(record: T, fields: readonly string[]): T {
+  const bad = fields.filter(field => {
+    const value = (record as Record<string, unknown>)[field];
+    return value !== undefined && value !== null && value !== '' && !validDateValue(value);
+  });
+  if (!bad.length) return record;
+  const copy = { ...record } as Record<string, unknown>;
+  for (const field of bad) delete copy[field];
+  return copy as T;
+}
+
+const IEP_DATE_FIELDS = ['iepDate', 'annualReviewDate', 'reevaluationDate'] as const;
+const GOAL_DATE_FIELDS = ['targetDate', 'baselineDate'] as const;
+
 /** Whether a value is a real date (a parseable date string with a real calendar day, or a valid timestamp). */
 function validDateValue(value: unknown): value is string | number {
   // A finite number can still be out of range (1e20): toISOString() on it throws and would abort the whole restore.
@@ -531,6 +563,15 @@ export function parseBackup(text: string): ParsedBackup {
     // Parse once without reviver so checksum verification can check the payload exactly as written
     // (before legacy goal type keys are rewritten), then parse with reviveGoalTypes for normalization.
     rawJson = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not a Tallymetrics backup (it is not valid JSON).');
+  }
+  // Real backups nest a few levels deep; checking the depth here keeps every reader after this one (the reviver, the
+  // checksum's canonicalJson, the schema) from overflowing the stack on a crafted file.
+  if (nestingDepthOver(rawJson, MAX_BACKUP_NESTING)) {
+    throw new Error('This backup file is damaged (it is nested too deeply to be a Tallymetrics backup). It cannot be restored.');
+  }
+  try {
     json = JSON.parse(text, reviveGoalTypes);
   } catch {
     throw new Error('This file is not a Tallymetrics backup (it is not valid JSON).');
@@ -593,8 +634,9 @@ export function parseBackup(text: string): ParsedBackup {
     }
     return true;
   }).map(s => ({
-    ...s,
-    goals: knownGoals(s.goals, `student ${s.id}`),
+    ...withoutInvalidDates(s, ['updatedAt']),
+    ...(s.iep && typeof s.iep === 'object' ? { iep: withoutInvalidDates(s.iep, IEP_DATE_FIELDS) } : {}),
+    goals: knownGoals(s.goals, `student ${s.id}`).map(g => withoutInvalidDates(g, GOAL_DATE_FIELDS)),
     // null (an invalid Date saved by an older app) is backfilled from the export date, like a template's.
     createdAt: s.createdAt === undefined ? s.createdAt : s.createdAt === null ? new Date(result.data.exportedAt).toISOString() : asIsoDate(s.createdAt),
   }));

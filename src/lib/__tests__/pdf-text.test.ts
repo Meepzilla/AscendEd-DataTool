@@ -52,4 +52,20 @@ describe('toLines', () => {
     ]);
     expect(lines).toEqual(['Name: Ava', 'Goal 1']);
   });
+
+  it('joins a piece to the first row within 2 points, as a search of every row would, across band edges', () => {
+    const piece = (str: string, x: number, y: number) => ({ str, transform: [1, 0, 0, 1, x, y], width: 10 });
+    // 99.5 and 101.2 are in different 2-point bands but under 2 points apart; 103 is 1.8 from 101.2 but not from 99.5.
+    expect(toLines([piece('a', 0, 99.5), piece('b', 20, 101.2), piece('c', 40, 103), piece('d', 60, 97.6)]))
+      .toEqual(['c', 'a b d']);
+  });
+
+  it('groups 20,000 pieces on distinct lines in well under a second', () => {
+    const items = Array.from({ length: 20_000 }, (_, i) => ({ str: `x${i}`, transform: [1, 0, 0, 1, 0, i * 3], width: 10 }));
+    const start = performance.now();
+    const lines = toLines(items);
+    expect(performance.now() - start).toBeLessThan(300);
+    expect(lines).toHaveLength(20_000);
+    expect(lines[0]).toBe('x19999');
+  });
 });

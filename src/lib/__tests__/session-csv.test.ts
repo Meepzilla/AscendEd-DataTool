@@ -76,6 +76,35 @@ describe('de-identified session CSV', () => {
     for (const typed of ['Rivera', 'lunch', 'ava-board', 'Ava', '"the"']) expect(text).not.toContain(typed);
   });
 
+  it('round-trips trial grids, converted counts and Intelligibility settings, with nothing typed', () => {
+    const goals = [
+      { goalId: 'd1', goalName: 'Ava sorts colors', goalType: 'DISCRETE_TRIALS', data: { trials: ['correct', 'incorrect', 'untouched'] } },
+      { goalId: 'q1', goalName: 'Steps', goalType: 'SEQUENCED_TRIALS', data: { trials: ['approximate', 'correct'] } },
+      {
+        goalId: 'o1', goalName: 'Opportunities', goalType: 'COMMUNICATION_OPPORTUNITIES',
+        data: { count: 2, trials: ['correct', 'correct'], countConverted: 'COMMUNICATION_OPPORTUNITIES' },
+      },
+      { goalId: 'c1', goalName: 'Cleared', goalType: 'COMMUNICATION_TRIALS', data: { count: 4, trials: [], countConverted: 'COMMUNICATION_TRIALS' } },
+      {
+        goalId: 'i1', goalName: 'Ava is understood', goalType: 'INTELLIGIBILITY',
+        data: { understood: 6, partly: 2, notUnderstood: 2, unit: 'words', listener: 'unfamiliar', task: 'sentences' },
+      },
+      { goalId: 'x1', goalName: 'Typed', goalType: 'INTELLIGIBILITY', data: { listener: 'Ava\'s mom', task: 'at lunch' } },
+    ];
+    const { csv } = buildSessionsCsv([session({ sessionId: 's9', studentId: 'st1', studentName: 'Ava Example', goals })], 'Ava Example', { deidentified: true });
+    expect(csv).not.toContain('Ava');
+    expect(csv).not.toContain('lunch');
+    const imported = parseSessionCsvRows(Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true }).data);
+    const byId = new Map(imported[0].goals.map(g => [g.goalId, g.data]));
+    expect(byId.get('d1')).toMatchObject({ trials: ['correct', 'incorrect', 'untouched'] });
+    expect(byId.get('q1')).toMatchObject({ trials: ['approximate', 'correct'] });
+    expect(byId.get('o1')).toMatchObject({ count: 2, trials: ['correct', 'correct'], countConverted: 'COMMUNICATION_OPPORTUNITIES' });
+    expect(byId.get('c1')).toMatchObject({ count: 4, trials: [], countConverted: 'COMMUNICATION_TRIALS' });
+    expect(byId.get('i1')).toMatchObject({ understood: 6, partly: 2, notUnderstood: 2, unit: 'words', listener: 'unfamiliar', task: 'sentences' });
+    expect(byId.get('x1')).not.toHaveProperty('listener');
+    expect(byId.get('x1')).not.toHaveProperty('task');
+  });
+
   it('names the file without the student name', () => {
     const { fileName } = deidentified();
     expect(fileName).toBe('sessions_deidentified_2026-11-06.csv');

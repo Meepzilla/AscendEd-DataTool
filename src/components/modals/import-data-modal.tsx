@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, UploadCloud, FileCheck2, AlertTriangle } from 'lucide-react';
 import Papa from 'papaparse';
-import { parseSessionCsvRows, type ImportedSession } from '@/lib/session-import';
+import { MAX_SESSION_IMPORT_ROWS, parseSessionCsvRows, type ImportedSession } from '@/lib/session-import';
 import { checkImportFileSize } from '@/lib/helpers';
 import { sanitizeErrorMessage, toSafeErrorMessage } from '@/lib/error-message';
 import { unescapeCsvFormula } from '@/lib/session-csv';
@@ -52,14 +52,21 @@ export default function ImportDataModal({ onClose, onImport }: ImportDataModalPr
       setIsParsing(true);
       setParsedSessions([]);
       setFile(selectedFile);
+      // Rows are collected one at a time and reading stops one row past the limit: that is enough for
+      // parseSessionCsvRows to refuse the file, without holding every row of a huge one in memory first.
+      const rows: any[] = [];
       Papa.parse<any>(selectedFile, {
         header: true,
         skipEmptyLines: true,
         // The export writes formula-like cells with a leading apostrophe (session-csv.ts); take it off again.
         transform: (value: string) => unescapeCsvFormula(value),
-        complete: (results) => {
+        step: (result, parser) => {
+          rows.push(result.data);
+          if (rows.length > MAX_SESSION_IMPORT_ROWS) parser.abort();
+        },
+        complete: () => {
           try {
-            const finalSessions = parseSessionCsvRows(results.data);
+            const finalSessions = parseSessionCsvRows(rows);
             setParsedSessions(finalSessions);
             toast({
               title: "File Parsed Successfully",
