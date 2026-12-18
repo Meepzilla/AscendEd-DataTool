@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.11.0",
+    date: "2026-12-18",
+    title: "Tallymetrics Name Only",
+    summary: "The app now always uses the Tallymetrics storage names; a device still holding data under the former name moves it before the app opens.",
+    changes: [
+      { category: "added", summary: "Finishing the Update Screen", detail: "A device that hasn't yet moved its data to the Tallymetrics name (one not opened since 5.9.4) shows Finishing the update instead of the app, until no other Tallymetrics tab or window is open. Close the others and the move finishes by itself, then the page reloads with everything there; if you're sure nothing else is open, choose No other tabs are open: continue. The app no longer opens on the former name, so it can never open empty while the data waits to move." },
+      { category: "improved", summary: "Former Name Retired", detail: "New devices and devices that already moved skip this entirely. Backups made under the AscendEd name still restore, and passcode-protected data still opens with the same passcode." },
+    ],
+  },
+  {
     version: "5.10.2",
     date: "2026-12-17",
     title: "Convert Prompt Clears After Converting",

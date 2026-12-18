@@ -32,7 +32,7 @@ describe('setTheme', () => {
 
   it('saves the theme and returns true', () => {
     expect(setTheme('light')).toBe(true);
-    expect(storage.getItem('ascended_theme')).toBe('light');
+    expect(storage.getItem('tallymetrics_theme')).toBe('light');
     expect(getStorageFailure('theme')).toBe(null);
   });
 

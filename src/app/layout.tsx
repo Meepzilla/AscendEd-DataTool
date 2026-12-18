@@ -5,7 +5,6 @@ import { Toaster } from "@/components/ui/toaster"; // Import Toaster component f
 import AppProviders from '@/providers/app-providers'; // Import AppProviders for wrapping the application with context providers
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import { DISPLAY_SCALE_SCRIPT } from '@/lib/display-scale';
-import { STORAGE_NAMES_SCRIPT } from '@/lib/storage-names';
 import LoadingFallback from '@/components/LoadingFallback';
 
 // Initialize the Inter font with Latin subset and define a CSS variable for it.
@@ -55,8 +54,6 @@ export default function RootLayout({
       </head>
       {/* Apply font-body CSS variable and antialiased class for smoother text rendering. */}
       <body className={`${inter.variable} font-body antialiased`}>
-        {/* A new device starts on the current storage names (storage-names.ts). First: the scripts after it read storage. */}
-        <script dangerouslySetInnerHTML={{ __html: STORAGE_NAMES_SCRIPT }} />
         {/* Applies the Display Size setting (see Settings) before the page first paints. */}
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SCALE_SCRIPT }} />
         {/* A way out of a loading screen that never finishes, even if the app's code doesn't start. */}

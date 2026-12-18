@@ -28,7 +28,7 @@ export interface IdRecord {
   o: number;
 }
 
-// 'tallymetrics', or 'ascended-datatool' on a device that hasn't moved to the current names yet (storage-names.ts).
+// 'tallymetrics' (storage-names.ts).
 export { DB_NAME };
 export const DB_VERSION = 1;
 

@@ -41,7 +41,7 @@ describe('saveDataEntryDraft', () => {
   it('returns false and records the failure when storage is full', () => {
     const original = storage.setItem;
     storage.setItem = (k: string, v: string) => {
-      if (k.startsWith('ascended_data_entry_draft_v1_')) throw new DOMException('Storage is full', 'QuotaExceededError');
+      if (k.startsWith('tallymetrics_data_entry_draft_v1_')) throw new DOMException('Storage is full', 'QuotaExceededError');
       return original(k, v);
     };
     expect(draft.saveDataEntryDraft('u', draftValue())).toBe(false);

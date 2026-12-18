@@ -5,7 +5,7 @@ import { memoryStorage } from './helpers';
 // Access PIN scheme, with an in-memory localStorage. Each test loads a fresh copy of the module.
 
 const UID = 'u';
-const KEY = 'ascended_access_pin_v1_u';
+const KEY = 'tallymetrics_access_pin_v1_u';
 const PIN = '1234';
 
 const legacySha256 = (uid: string, pin: string) =>
@@ -65,7 +65,7 @@ describe('access PIN', () => {
     expect(await pin.checkAccessPin(UID, PIN)).toBe(false);
     expect(storage.getItem(KEY)).toBeNull();
     // A rejected legacy value is not a wrong guess: it must not count toward the lockout.
-    expect(storage.getItem('ascended_attempt_lockout_v1_access-pin')).toBeNull();
+    expect(storage.getItem('tallymetrics_attempt_lockout_v1_access-pin')).toBeNull();
   });
 
   it.each([

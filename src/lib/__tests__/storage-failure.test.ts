@@ -58,9 +58,9 @@ describe('isQuotaError', () => {
 
 describe('sourceForStorageKey', () => {
   it('maps a background write failure back to the thing that failed to save', () => {
-    expect(failures.sourceForStorageKey('ascended_data_entry_draft_v1_local-guest-user')).toBe('draft');
-    expect(failures.sourceForStorageKey('ascended_student_groups_v1_local-guest-user')).toBe('student-groups');
-    expect(failures.sourceForStorageKey('ascended_abc_lists')).toBe('abc-lists');
-    expect(failures.sourceForStorageKey('ascended_students_v2_local-guest-user')).toBe('save');
+    expect(failures.sourceForStorageKey('tallymetrics_data_entry_draft_v1_local-guest-user')).toBe('draft');
+    expect(failures.sourceForStorageKey('tallymetrics_student_groups_v1_local-guest-user')).toBe('student-groups');
+    expect(failures.sourceForStorageKey('tallymetrics_abc_lists')).toBe('abc-lists');
+    expect(failures.sourceForStorageKey('tallymetrics_students_v2_local-guest-user')).toBe('save');
   });
 });

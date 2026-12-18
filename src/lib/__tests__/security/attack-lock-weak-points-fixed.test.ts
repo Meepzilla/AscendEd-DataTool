@@ -58,7 +58,7 @@ it('S5: a PIN hash written with fewer iterations than the app uses (for a PIN of
   const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
   for (const iterations of [1, 99_999]) {
     const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, material, 256));
-    storage.set('ascended_access_pin_v1_u', `pbkdf2:v1:${iterations}:${b64(salt)}:${b64(bits)}`);
+    storage.set('tallymetrics_access_pin_v1_u', `pbkdf2:v1:${iterations}:${b64(salt)}:${b64(bits)}`);
     expect(await pins.checkAccessPin('u', '0000'), String(iterations)).toBe(false);
   }
 }, 60000);

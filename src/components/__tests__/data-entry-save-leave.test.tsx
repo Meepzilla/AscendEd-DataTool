@@ -62,7 +62,7 @@ vi.mock('@/components/ui/scroll-area', () => ({ ScrollArea: ({ children }: { chi
 
 import DataEntryContent from '@/components/data-entry/DataEntryContent';
 
-const DRAFT_KEY = 'ascended_data_entry_draft_v1_u1';
+const DRAFT_KEY = 'tallymetrics_data_entry_draft_v1_u1';
 const storedDraft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
 
 let root: Root | null = null;

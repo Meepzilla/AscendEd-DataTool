@@ -7,8 +7,8 @@ import { D, PASSCODE, flipBit, protectedDevice, reload, reloadUnlocked, unb64 } 
 // Attacks on the Student Access Lock PIN (which keeps a student from changing or leaving unsaved Data Entry work): a
 // student at the device guessing the PIN, and someone reading the stored PIN to recover it.
 
-const PIN_KEY = 'ascended_access_pin_v1_';
-const LOCKOUT_KEY = 'ascended_attempt_lockout_v1_access-pin';
+const PIN_KEY = 'tallymetrics_access_pin_v1_';
+const LOCKOUT_KEY = 'tallymetrics_attempt_lockout_v1_access-pin';
 const PIN = '7391';
 
 let storage: ReturnType<typeof memoryStorage>;

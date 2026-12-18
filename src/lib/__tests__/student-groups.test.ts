@@ -26,7 +26,7 @@ describe('saveStudentGroups', () => {
   it('throws and records the failure when storage is full', () => {
     const original = storage.setItem;
     storage.setItem = (k: string, v: string) => {
-      if (k.startsWith('ascended_student_groups_v1_')) throw new DOMException('Storage is full', 'QuotaExceededError');
+      if (k.startsWith('tallymetrics_student_groups_v1_')) throw new DOMException('Storage is full', 'QuotaExceededError');
       return original(k, v);
     };
     expect(() => groups.saveStudentGroups('u', [{ id: 'g1', name: 'Room 12', studentIds: ['s1'] }]))

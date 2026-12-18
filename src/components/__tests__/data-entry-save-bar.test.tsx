@@ -53,15 +53,15 @@ describe('Data Entry save bar', () => {
     act(() => button(/Hide the student and save controls/)!.click());
     expect(controls().className.split(' ')).toContain('hidden');
     expect(button(/^Show Student/)).toBeDefined();
-    expect(localStorage.getItem('ascended_data_entry_bar_collapsed')).toBe('1');
+    expect(localStorage.getItem('tallymetrics_data_entry_bar_collapsed')).toBe('1');
 
     act(() => button(/^Show Student/)!.click());
     expect(controls().className.split(' ')).not.toContain('hidden');
-    expect(localStorage.getItem('ascended_data_entry_bar_collapsed')).toBe('0');
+    expect(localStorage.getItem('tallymetrics_data_entry_bar_collapsed')).toBe('0');
   });
 
   it('opens collapsed when it was left collapsed', () => {
-    localStorage.setItem('ascended_data_entry_bar_collapsed', '1');
+    localStorage.setItem('tallymetrics_data_entry_bar_collapsed', '1');
     render();
     expect(controls().className.split(' ')).toContain('hidden');
     expect(button(/^Show Student/)!.getAttribute('aria-expanded')).toBe('false');

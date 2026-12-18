@@ -27,9 +27,9 @@ export const TABLET_DEFAULT_SCALE = 0.8;
  */
 export function applyDisplayScale(scale?: number) {
   try {
-    // The start of the app's localStorage keys (storage-names.ts). Worked out here, not imported: this function is
+    // The start of the app's localStorage keys (storage-names.ts). Written out here, not imported: this function is
     // also serialized into an inline script.
-    const prefix = window.localStorage.getItem('tallymetrics_storage_names_v1') === '1' ? 'tallymetrics_' : 'ascended_';
+    const prefix = 'tallymetrics_';
     // The menu bar's position (menu-position.ts), set here too so the first paint already has it.
     if (scale === undefined) document.documentElement.classList.toggle('menu-bottom', window.localStorage.getItem(prefix + 'menu_position') === 'bottom');
     // The color theme (theme.ts): light and pastel take off "dark"; high contrast adds "theme-contrast" and pastel

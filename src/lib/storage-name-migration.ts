@@ -1,12 +1,12 @@
 // Moves a device's stored data from the names used before 5.9.4 ("ascended_…" keys, the "ascended-datatool"
 // database) to the current ones ("tallymetrics_…", "tallymetrics"). See storage-names.ts.
 //
-// It runs before the app starts reading storage (StorageNamesGate), and only while no other Tallymetrics tab or window
-// is open: a tab still on an earlier version keeps writing under the old names until it reloads, and its writes would
-// be lost if the data moved under it. Every value is copied as it is stored (encrypted values are never decrypted, so
-// a device locked with a passcode moves too) and read back. Only once everything is copied is the switch recorded;
-// then the old copies are removed and the page reloads onto the new names. If anything fails, everything copied so far
-// is removed again and the device stays on the old names, to try again next time the app opens.
+// It runs before the app starts (StorageNamesGate), and only while no other Tallymetrics tab or window is open: a tab
+// still on an earlier version keeps writing under the old names until it reloads, and its writes would be lost if the
+// data moved under it. Every value is copied as it is stored (encrypted values are never decrypted, so a device locked
+// with a passcode moves too) and read back. Only once everything is copied is the move recorded; then the old copies
+// are removed and the page reloads. If anything fails, everything copied so far is removed again and the data stays
+// under the old names, untouched, to try again. The app doesn't start on the current names until the move is done.
 
 import * as idb from './indexed-db-store';
 import {
@@ -17,13 +17,13 @@ import {
 const LIST_MIGRATION_FLAGS_KEY = `${LEGACY_KEY_PREFIX}idb_migrated_v1`;
 
 export type StorageNamesOutcome =
-  /** Already on the current names, with nothing left under the old ones. */
+  /** Already on the current names (or nothing was ever stored under the old ones), with nothing left to move. */
   | 'current'
   /** Moved to the current names (or moved leftovers): the page must reload to use them. */
   | 'moved'
   /** Not moved, because another Tallymetrics tab or window may be open. */
   | 'not-alone'
-  /** Not moved, because a copy failed; the old names are still in use and nothing was lost. */
+  /** Not moved, because a copy failed; the data is still under the old names and nothing was lost. */
   | 'failed';
 
 /** The localStorage keys stored under the old names. */
@@ -72,8 +72,15 @@ export async function moveToCurrentNames(isAlone: () => Promise<boolean>): Promi
 
   if (deviceUsesCurrentNames()) {
     if (!keys.length && !hasDatabase) return 'current';
-    if (!(await isAlone())) return 'not-alone';
+    // The data is already under the current names: leftovers wait for a launch with no other tab open.
+    if (!(await isAlone())) return 'current';
     return moveLeftovers(keys, hasDatabase);
+  }
+
+  // Nothing under the old names: a new device, or one cleared. Recorded, so later launches skip the database check.
+  if (!keys.length && !hasDatabase) {
+    try { localStorage.setItem(NAMES_FLAG_KEY, '1'); } catch { /* checked again next time */ }
+    return 'current';
   }
 
   if (!(await isAlone())) return 'not-alone';

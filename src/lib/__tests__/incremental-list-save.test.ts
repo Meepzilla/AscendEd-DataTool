@@ -4,9 +4,9 @@ import { memoryStorage } from './helpers';
 // A save rewrites only the records that changed (secure-store knownRows). Each test loads fresh modules with an
 // in-memory localStorage and IndexedDB. With protection on every write encrypts with a new random IV, so a row that
 // was rewritten always has a new stored value, and a row left alone keeps its old one.
-const S = 'ascended_students_v2_u';
-const T = 'ascended_goal_templates_v2_u';
-const X = 'ascended_sessions_v2_u';
+const S = 'tallymetrics_students_v2_u';
+const T = 'tallymetrics_goal_templates_v2_u';
+const X = 'tallymetrics_sessions_v2_u';
 const keys = { students: S, templates: T, sessions: X };
 
 let storage: ReturnType<typeof memoryStorage>;

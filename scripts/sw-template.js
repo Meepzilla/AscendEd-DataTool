@@ -21,10 +21,8 @@ const PRECACHE_URLS = __PRECACHE_URLS__;
 // reload. The passcode screens are not lazy, so unlocking is never blocked by this.
 const STATIC_CACHE = 'tallymetrics-static';
 const PAGES_CACHE = `tallymetrics-pages-${VERSION}`;
-// The caches' names before 5.9.3. Hashed chunks already in the old static cache are copied over on install
-// instead of downloaded again, and both old caches are deleted on activate.
-const LEGACY_STATIC_CACHE = 'ascended-static';
-const LEGACY_PAGES_PREFIX = 'ascended-pages-';
+// Caches under the app's name before 5.9.3 ("ascended-…") are deleted on activate.
+const LEGACY_CACHE_PREFIX = 'ascended-';
 const MATCH_OPTIONS = { ignoreSearch: true, ignoreVary: true };
 
 const isStaticAsset = (pathname) => pathname.startsWith('/_next/static/');
@@ -33,14 +31,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const staticCache = await caches.open(STATIC_CACHE);
     const pagesCache = await caches.open(PAGES_CACHE);
-    const legacyStatic = (await caches.keys()).includes(LEGACY_STATIC_CACHE) ? await caches.open(LEGACY_STATIC_CACHE) : null;
     const staticUrls = [];
     for (const url of PRECACHE_URLS.filter(isStaticAsset)) {
-      if (await staticCache.match(url)) continue;
-      // Static assets are content-hashed, so a copy under the old cache name is the same file.
-      const legacy = legacyStatic && await legacyStatic.match(url);
-      if (legacy) await staticCache.put(url, legacy);
-      else staticUrls.push(url);
+      if (!(await staticCache.match(url))) staticUrls.push(url);
     }
     await staticCache.addAll(staticUrls);
     // Bypass the browser HTTP cache for unhashed pages and RSC payloads so a new version's cache
@@ -87,7 +80,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
       if (key.startsWith('tallymetrics-pages-') && key !== PAGES_CACHE) await caches.delete(key);
-      if (key === LEGACY_STATIC_CACHE || key.startsWith(LEGACY_PAGES_PREFIX)) await caches.delete(key);
+      if (key.startsWith(LEGACY_CACHE_PREFIX)) await caches.delete(key);
     }
     // Chunks from earlier versions that this one doesn't use, so storage doesn't grow with every deploy.
     // This is the pruning the header comment describes: an old, not-yet-reloaded tab loses access

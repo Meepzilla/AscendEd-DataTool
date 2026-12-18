@@ -8,7 +8,7 @@ import { decryptBackupText, MAX_BACKUP_FILE_BYTES } from '../backup';
 // damaged or tampered value fails clearly instead of hanging, crashing or locking the user out of the app.
 // Runs under TZ=America/Los_Angeles (vitest.config.mts).
 
-const CONFIG_KEY = 'ascended_passcode_v1';
+const CONFIG_KEY = 'tallymetrics_passcode_v1';
 
 describe('passcode settings with an impossible iteration count (audit M3)', () => {
   let storage: ReturnType<typeof memoryStorage>;
@@ -56,7 +56,7 @@ describe('a stored PIN with an impossible iteration count or length (audit L1)',
     vi.resetModules();
     pin = await import('../access-pin');
   });
-  const KEY = 'ascended_access_pin_v1_u';
+  const KEY = 'tallymetrics_access_pin_v1_u';
 
   it('is rejected at once, not derived', async () => {
     expect(await pin.setAccessPin('u', '1234')).toBe(true);
@@ -153,7 +153,7 @@ describe('damaged passcode settings shape and base64, and locked removeItem', ()
     vi.resetModules();
     const locked = await import('../secure-store');
     expect(locked.isUnlocked()).toBe(false);
-    expect(() => locked.removeItem('ascended_students_v2_u')).toThrow('Locked');
+    expect(() => locked.removeItem('tallymetrics_students_v2_u')).toThrow('Locked');
   }, 20000);
 });
 

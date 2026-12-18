@@ -173,25 +173,25 @@ const sessionFor = (stu, prefix, n) => ({
 const students = [student(STUDENT_ID, 'a'), student(HOSTILE_ID, 'b')];
 const sessions = students.flatMap((s, i) => [0, 1, 2, 3].map(n => sessionFor(s, i ? 'b' : 'a', n)));
 const SEED = {
-  ascended_passcode_decision_v1: JSON.stringify({ v: 1, choice: 'opted-out', at: new Date().toISOString() }),
-  [`ascended_students_v2_${UID}`]: JSON.stringify(students),
-  [`ascended_sessions_v2_${UID}`]: JSON.stringify(sessions),
-  [`ascended_goal_templates_v2_${UID}`]: JSON.stringify([{
+  tallymetrics_passcode_decision_v1: JSON.stringify({ v: 1, choice: 'opted-out', at: new Date().toISOString() }),
+  [`tallymetrics_students_v2_${UID}`]: JSON.stringify(students),
+  [`tallymetrics_sessions_v2_${UID}`]: JSON.stringify(sessions),
+  [`tallymetrics_goal_templates_v2_${UID}`]: JSON.stringify([{
     id: `tpl-${MARK}`, name: long('tpl-name'), type: 'ARTICULATION', smartGoalPrompt: long('tpl-prompt'), generatedSmartGoal: long('tpl-goal'),
     createdAt: '2026-09-01T00:00:00.000Z', isDefault: false, userId: UID, category: short('tpl-cat'), source: short('tpl-src'), bankId: jsUrl('tpl-bank'),
   }, {
     id: `tpl-custom-${MARK}`, name: short('tpl-custom'), type: 'CUSTOM', smartGoalPrompt: long('tplc-prompt'), generatedSmartGoal: long('tplc-goal'),
     createdAt: '2026-09-01T00:00:00.000Z', isDefault: false, userId: UID, customType,
   }]),
-  [`ascended_custom_goal_types_v1_${UID}`]: JSON.stringify([customType]),
-  [`ascended_student_groups_v1_${UID}`]: JSON.stringify([{ id: `grp-${MARK}"><img src=x onerror=__pwned('grp-id')>`, name: long('group-name'), studentIds: [STUDENT_ID, HOSTILE_ID] }]),
-  ascended_abc_lists: JSON.stringify({
+  [`tallymetrics_custom_goal_types_v1_${UID}`]: JSON.stringify([customType]),
+  [`tallymetrics_student_groups_v1_${UID}`]: JSON.stringify([{ id: `grp-${MARK}"><img src=x onerror=__pwned('grp-id')>`, name: long('group-name'), studentIds: [STUDENT_ID, HOSTILE_ID] }]),
+  tallymetrics_abc_lists: JSON.stringify({
     antecedents: [short('abc-ante'), jsUrl('abc-ante-js')], behaviors: [short('abc-beh')], consequences: [{ label: short('abc-cons'), fn: 'Escape' }],
   }),
-  ascended_organization_name: long('org'),
-  ascended_report_preparer: long('preparer'),
-  ascended_report_student: JSON.stringify(STUDENT_ID),
-  ascended_open_student: JSON.stringify(STUDENT_ID),
+  tallymetrics_organization_name: long('org'),
+  tallymetrics_report_preparer: long('preparer'),
+  tallymetrics_report_student: JSON.stringify(STUDENT_ID),
+  tallymetrics_open_student: JSON.stringify(STUDENT_ID),
 };
 
 // ---------------------------------------------------------------------------------------------------------
@@ -422,7 +422,7 @@ async function crawl(label, bypassCSP) {
   }
   await visit(page, record, `/student-profile/view/?id=${q(HOSTILE_ID)}`, { expectData: true, wait: 1200 });
   await visit(page, record, `/data-entry/?studentId=${q(STUDENT_ID)}`, { expectData: true, wait: 1500 });
-  await visit(page, record, `/data-entry/?group=${q(JSON.parse(SEED[`ascended_student_groups_v1_${UID}`])[0].id)}`, { expectData: true, wait: 1500 });
+  await visit(page, record, `/data-entry/?group=${q(JSON.parse(SEED[`tallymetrics_student_groups_v1_${UID}`])[0].id)}`, { expectData: true, wait: 1500 });
   if (await visit(page, record, `/analysis-report/?studentId=${q(STUDENT_ID)}`, { expectData: true, wait: 1500 })) {
     record.tabs = await clickAllTabs(page, record, 'analysis-report');
   }

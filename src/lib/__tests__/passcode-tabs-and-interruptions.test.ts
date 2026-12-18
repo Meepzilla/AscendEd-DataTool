@@ -4,11 +4,11 @@ import { memoryStorage } from './helpers';
 // Review of 5.0.0's sealed storage: turning protection off when it is interrupted, another open tab after protection
 // was turned off and on again, and resetting the passcode with the recovery key. "Reloads" load the modules again over
 // the same stored rows; a second tab is a second copy of the modules over the same storage.
-const S = 'ascended_students_v2_u';
-const T = 'ascended_goal_templates_v2_u';
-const X = 'ascended_sessions_v2_u';
-const CONFIG_KEY = 'ascended_passcode_v1';
-const MIGRATION_FLAG_KEY = 'ascended_idb_migrated_v1';
+const S = 'tallymetrics_students_v2_u';
+const T = 'tallymetrics_goal_templates_v2_u';
+const X = 'tallymetrics_sessions_v2_u';
+const CONFIG_KEY = 'tallymetrics_passcode_v1';
+const MIGRATION_FLAG_KEY = 'tallymetrics_idb_migrated_v1';
 const keys = { students: S, templates: T, sessions: X };
 
 let storage: ReturnType<typeof memoryStorage>;
@@ -107,7 +107,7 @@ it('a tab still open with the old data key refuses to save once another tab turn
   expect(await tabB.store.keyStillCurrent()).toBe(false);
   await expect(tabB.store.setItemAsync(S, JSON.stringify([{ id: 's1', name: 'Ava' }, { id: 's2', name: 'Ben' }, { id: 's3', name: 'Cy' }])))
     .rejects.toThrow(/changed in another tab/);
-  tabB.store.setItem('ascended_student_groups_v1_u', '[]');
+  tabB.store.setItem('tallymetrics_student_groups_v1_u', '[]');
   await expect(tabB.store.flushWrites()).rejects.toThrow(/changed in another tab/);
 
   // The students are intact under the new passcode.
@@ -194,8 +194,8 @@ it("a save from another tab while protection is being turned off is neither lost
   expect(JSON.parse(store.getItem(S)!).map((s: { name: string }) => s.name)).toEqual(savedB ? ['Ava B', 'Ben', 'Cy'] : ['Ava', 'Ben']);
 }, 60000);
 
-const GROUPS = 'ascended_student_groups_v1_u';
-const ABC = 'ascended_abc_lists';
+const GROUPS = 'tallymetrics_student_groups_v1_u';
+const ABC = 'tallymetrics_abc_lists';
 const storedSensitive = () => [GROUPS, ABC, S, X].map(k => [k, storage.getItem(k)] as const).filter(([, v]) => v !== null);
 
 it("settings another tab saves while protection is being turned off are kept, as plain text", async () => {
