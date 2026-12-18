@@ -46,6 +46,7 @@ const ADDED_FIELDS: Record<string, string[]> = {
   'CUSTOM:counter': ['observationMinutes'],
   'GOAL_ATTAINMENT_SCALE': ['gasLevel'],
   'LANGUAGE_SAMPLE': ['unit'],
+  'INTELLIGIBILITY': ['unit', 'listener', 'task'],
   'CUSTOM:utterances': ['unit'],
 };
 const fieldsOfKind = (goal: Goal) => new Set([...Object.keys(freshGoalData(goal)), ...(ADDED_FIELDS[goalKindOf(goal)] ?? [])]);

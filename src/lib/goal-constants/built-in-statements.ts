@@ -43,6 +43,7 @@ function criterion(type: GoalType, target: number | undefined): string {
     case 'TASK_ANALYSIS':
     case 'LANGUAGE_SAMPLE':
     case 'VOCABULARY_GROWTH':
+    case 'INTELLIGIBILITY':
       return ''; // stated in the sentence itself
     default:
       return `with ${t}% accuracy`;

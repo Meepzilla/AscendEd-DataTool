@@ -126,6 +126,10 @@ describe('goal wording', () => {
     ['use easy onset to reduce stuttering in conversation with 90% fluent syllables', 'FLUENCY_SYLLABLE_STUTTER', 90],
     ['identify 10 literary elements in a novel', 'STORY_ELEMENTS', 80],
     ['engage in problem solving by naming one solution in 3 of 5 opportunities', 'DISCRETE_TRIALS', 60],
+    ['speak in conversation with utterances understood by an unfamiliar listener in 70% of utterances', 'INTELLIGIBILITY', 70],
+    ['increase speech intelligibility to 85% in structured sentences', 'INTELLIGIBILITY', 85],
+    // A sound target worked on to improve intelligibility is still articulation.
+    ['produce /k/ in words with 80% accuracy to improve intelligibility', 'ARTICULATION', 80],
   ])('"%s" is %s with target %d', (text, type, target) => {
     const classified = classifyGoal(text).type;
     expect(classified).toBe(type);

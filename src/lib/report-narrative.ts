@@ -1,3 +1,4 @@
+import { intelligibilitySentences } from './intelligibility';
 import type { Goal, SessionData, Student } from './types';
 import {
   BEHAVIOR_GOAL_TYPES, INTERVAL_METHODS, captureTypeOf, toolTypeOf, goalDirection, countsCommEmerging, isUnknownCommFunction, measuresCommUses, summarizeAbc, summarizeCommunicationFunctions,
@@ -477,8 +478,10 @@ function detailSentences(name: string, goal: Goal, data: Record<string, any>[], 
     if (line) lines.push(line);
   }
   if (type === 'COMMUNICATION_TRIALS') lines.push(...commTrialsSentences(name, goal, data, modes));
+  if (type === 'INTELLIGIBILITY') lines.push(...intelligibilitySentences(name, goal, data));
 
-  const responses = data.map(d => goalResponses(goal, d)).filter((r): r is NonNullable<typeof r> => !!r);
+  // Intelligibility counts words or utterances understood, said in its own sentences above, not responses.
+  const responses = type === 'INTELLIGIBILITY' ? [] : data.map(d => goalResponses(goal, d)).filter((r): r is NonNullable<typeof r> => !!r);
   if (responses.length) {
     const c = sum(responses.map(r => r.correct));
     const i = sum(responses.map(r => r.incorrect));

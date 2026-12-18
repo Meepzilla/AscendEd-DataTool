@@ -295,6 +295,12 @@ export function classifyGoal(text: string, area = ''): { type: GoalType; wordCat
   }
   // A breakdown strategy (restating, volume, rate, articulation) is used or not at each breakdown.
   if (has(t, /breakdown|repair strateg/)) return { type: 'DISCRETE_TRIALS' };
+  // Intelligibility measured as how much of the student's speech a listener understands ("understood by an
+  // unfamiliar listener", "80% intelligible", "intelligibility of 75%"), not a sound target worked on to improve it.
+  if (!has(t, /(?:^|[\s(])\/[a-z]{1,3}\/(?=[\s,.)]|$)|\baccuracy\b/)
+    && has(t, /\d{1,3}\s*%\s*(?:intelligib|of (?:words|utterances|speech) (?:understood|intelligible))|intelligib\w*\s+(?:level\s+)?(?:of|at|to)\s+(?:at least\s+)?\d{1,3}\s*%|understood by (?:a |an |his |her |their |the )?(?:un)?familiar|intelligible to (?:a |an |his |her |their |the )?(?:un)?familiar/)) {
+    return { type: 'INTELLIGIBILITY' };
+  }
   // A sound in slashes (/s/), but not "he/she/they".
   if (has(t, /articulat|speech sounds?\b|(?:^|[\s(])\/[a-z]{1,3}\/(?=[\s,.)]|$)|multisyllabic|syllables within|intelligib/) || a === 'speech' || a === 'articulation') {
     return { type: 'ARTICULATION' };

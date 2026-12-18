@@ -13,6 +13,7 @@ import type { GoalMeasureInfo } from '../goal-measures';
 import { isCustomGoal, type GoalTypeDefinition, type MeasuredGoal } from './definition';
 import { defaultCustomGoalType, makeCustomDef } from './custom';
 import { commTrialsResultText } from '../communication-trials';
+import { intelligibilityResultText } from '../intelligibility';
 import { criterionFormula, criterionMeasure, criterionMeasureInfo, criterionOf, criterionTargetText, trialRulesOf } from '../goal-plan';
 
 const round = (n: number, digits = 1) => Number(n.toFixed(digits));
@@ -51,6 +52,9 @@ function builtInResponses(type: string, data: Record<string, any> = {}): { corre
       };
     case 'FEEDING_SWALLOWING':
       return { correct: n(data.trialsAccepted), incorrect: n(data.trialsRefused), approximate: 0 };
+    case 'INTELLIGIBILITY':
+      // Partly understood counts as not understood, as approximate responses count as not correct.
+      return { correct: n(data.understood), incorrect: n(data.notUnderstood), approximate: n(data.partlyUnderstood) };
     case 'SEQUENCED_TRIALS':
     case 'DISCRETE_TRIALS': {
       const trials: TrialStatus[] = Array.isArray(data.trials) ? data.trials : [];
@@ -93,6 +97,7 @@ function builtInMeasureInfo(type: BuiltInGoalType, goal: MeasuredGoal): GoalMeas
     case 'TASK_ANALYSIS': return { label: '% of steps independent', unit: '%', max: 100 };
     case 'LANGUAGE_SAMPLE': return { label: `MLU (${sampleUnit(goal)})`, unit: '' };
     case 'ITEM_MASTERY': return { label: '% of items correct', unit: '%', max: 100 };
+    case 'INTELLIGIBILITY': return { label: '% intelligible', unit: '%', max: 100 };
     case 'VOCABULARY_GROWTH': {
       const cat = goalWordCategory(goal);
       return { label: `Total unique ${VOCAB_CATEGORY_META[cat].plural}`, unit: '' };
@@ -189,6 +194,7 @@ function builtInMeasure(rawType: BuiltInGoalType, goal: MeasuredGoal, data: Reco
 
 function builtInFormula(type: BuiltInGoalType, goal: MeasuredGoal): string {
   if (type === 'FEEDING_SWALLOWING') return 'Trials accepted ÷ (accepted + refused) × 100.';
+  if (type === 'INTELLIGIBILITY') return 'Words or utterances fully understood ÷ all those judged (understood + partly understood + not understood) × 100. Partly understood counts as not understood.';
   if (builtInResponses(type) !== null) return 'Correct ÷ (correct + approximate + incorrect) × 100. Approximate responses count as not correct.';
   switch (type) {
     case 'FLUENCY_SYLLABLE_STUTTER': return '(Total syllables − stuttered syllables, blocks, repetitions, prolongations and interjections) ÷ total syllables × 100.';
@@ -243,6 +249,7 @@ function builtInNarrativeNoun(type: BuiltInGoalType, goal: MeasuredGoal): string
     case 'TASK_ANALYSIS': return 'the percentage of steps done independently';
     case 'LANGUAGE_SAMPLE': return 'the mean length of utterance';
     case 'ITEM_MASTERY': return 'the percentage of items correct';
+    case 'INTELLIGIBILITY': return 'intelligibility';
     case 'VOCABULARY_GROWTH': {
       const cat = goalWordCategory(goal);
       return `the total number of unique ${VOCAB_CATEGORY_META[cat].plural}`;
@@ -292,6 +299,7 @@ function builtInFormatValue(type: BuiltInGoalType, goal: MeasuredGoal, value: nu
 function builtInFormatTarget(type: string, target: number, direction?: TargetDirection, usesTarget?: number, goal?: MeasuredGoal): string {
   if (type === 'LANGUAGE_SAMPLE') return `MLU ≥ ${formatSampleLength(target, sampleUnit(goal))}`;
   if (type === 'ITEM_MASTERY') return `${target}% of items correct`;
+  if (type === 'INTELLIGIBILITY') return `${target}% intelligible`;
   if (type === 'VOCABULARY_GROWTH') {
     const cat = goalWordCategory(goal);
     return `≥ ${target} new ${vocabUnitWord(cat, target)}`;
@@ -339,6 +347,7 @@ function makeBuiltInDef(type: BuiltInGoalType): GoalTypeDefinition {
     initialData: () => JSON.parse(JSON.stringify(GOAL_TYPE_FIELDS[type] || {})),
     finalizeData: (data: Record<string, any>, now = Date.now()) => finalizeBehaviorData(type, data, now),
     responses: (data: Record<string, any> = {}) => builtInResponses(type, data),
+    ...(type === 'INTELLIGIBILITY' ? { accuracyText: (data: Record<string, any>) => intelligibilityResultText(data) } : {}),
     ...(type === 'COMMUNICATION_TRIALS' ? { accuracyText: (data: Record<string, any>, goal?: MeasuredGoal) => commTrialsResultText(data, trialRulesOf(goal)) } : {}),
     measureInfo: (goal: MeasuredGoal) => builtInMeasureInfo(type, goal),
     measure: (goal: MeasuredGoal, data: Record<string, any> = {}) => builtInMeasure(type, goal, data),

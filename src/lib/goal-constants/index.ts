@@ -10,6 +10,7 @@ import {
   COGNITIVE_FIELDS,
   FLUENCY_FIELDS,
   GAS_FIELDS,
+  INTELLIGIBILITY_FIELDS,
   LANGUAGE_FIELDS,
   LANGUAGE_SAMPLE_FIELDS,
   OBSERVATION_FIELDS,
@@ -45,6 +46,7 @@ export const GOAL_TYPE_FIELDS: Record<GoalType, Record<string, any>> = {
   ...LANGUAGE_SAMPLE_FIELDS,
   ...VOCABULARY_GROWTH_FIELDS,
   ...COMMUNICATION_TRIALS_FIELDS,
+  ...INTELLIGIBILITY_FIELDS,
 } as Record<GoalType, Record<string, any>>;
 
 // Dynamically generate the GOAL_TYPES object from the keys of GOAL_TYPE_FIELDS.
@@ -64,4 +66,6 @@ export const defaultTemplateKey = (template: Pick<GoalTemplate, 'name' | 'defaul
 // Task analysis scores a prompt level per step instead of tallying prompts.
 export const GOAL_TYPES_WITHOUT_PROMPT_COUNTERS: GoalType[] = ['COMMUNICATION_FUNCTIONS', 'STORY_ELEMENTS', 'TASK_ANALYSIS', 'GOAL_ATTAINMENT_SCALE', ...BEHAVIOR_GOAL_TYPES, 'COMMUNICATION_COUNT', 'COMMUNICATION_DURATION', 'RESPONSE_TIME', 'LANGUAGE_SAMPLE', 'ITEM_MASTERY', 'VOCABULARY_GROWTH',
   // Each row records its own support code (I, V, G, M, P, R), so the prompt counters would count it twice.
-  'COMMUNICATION_TRIALS'];
+  'COMMUNICATION_TRIALS',
+  // A listener judges the speech; prompting isn't part of the measure.
+  'INTELLIGIBILITY'];
