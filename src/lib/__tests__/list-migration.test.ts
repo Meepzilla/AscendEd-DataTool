@@ -5,10 +5,10 @@ import { memoryStorage } from './helpers';
 // and the in-memory IndexedDB fallback (the vitest environment is node, which has
 // no indexedDB). Each test loads fresh copies of the modules (secure-store keeps
 // the key, cache and backend map in memory).
-const S = 'ascended_students_v2_u';
-const T = 'ascended_goal_templates_v2_u';
-const X = 'ascended_sessions_v2_u';
-const FLAG = 'ascended_idb_migrated_v1';
+const S = 'tallymetrics_students_v2_u';
+const T = 'tallymetrics_goal_templates_v2_u';
+const X = 'tallymetrics_sessions_v2_u';
+const FLAG = 'tallymetrics_idb_migrated_v1';
 
 let storage: ReturnType<typeof memoryStorage>;
 let store: typeof import('../secure-store');

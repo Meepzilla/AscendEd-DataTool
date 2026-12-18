@@ -259,7 +259,7 @@ describe('service worker update isolation (scripts/sw-template.js)', () => {
     expect(stores.get('tallymetrics-static')!.has(`${ORIGIN}/_next/static/chunks/shared.js`)).toBe(true);
   });
 
-  it('moves an install from the caches named before 5.9.3: copies hashed chunks over, then deletes the old caches', async () => {
+  it('deletes the caches named before 5.9.3 when it activates, and downloads what it needs', async () => {
     const fetched: string[] = [];
     const networkFetch = async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, ORIGIN);
@@ -273,25 +273,21 @@ describe('service worker update isolation (scripts/sw-template.js)', () => {
 
     const sw = loadServiceWorker({
       version: 'verNew',
-      precacheUrls: ['/', '/_next/static/chunks/shared.js', '/_next/static/chunks/new.js'],
+      precacheUrls: ['/', '/_next/static/chunks/shared.js'],
       caches,
       fetchImpl: networkFetch,
     });
     await sw.install();
-    // The chunk already cached under the old name is copied, not downloaded again; the new one is downloaded.
-    expect(fetched).not.toContain('/_next/static/chunks/shared.js');
-    expect(fetched).toContain('/_next/static/chunks/new.js');
-    expect(await stores.get('tallymetrics-static')!.get(`${ORIGIN}/_next/static/chunks/shared.js`)!.clone().text()).toBe('cached-shared');
+    expect(fetched).toContain('/_next/static/chunks/shared.js');
     // The old caches stay until the new worker activates, so a tab on the old version keeps working.
     expect(stores.has('ascended-static')).toBe(true);
-    expect(stores.has('ascended-pages-old')).toBe(true);
 
     await sw.activate();
     expect(stores.has('ascended-static')).toBe(false);
     expect(stores.has('ascended-pages-old')).toBe(false);
     expect(stores.has('tallymetrics-pages-verNew')).toBe(true);
     const served = await sw.fetch('/_next/static/chunks/shared.js', 'cors');
-    expect(await served.text()).toBe('cached-shared');
+    expect(await served.text()).toBe('network:/_next/static/chunks/shared.js');
   });
 
   it('activates on SKIP_WAITING_IF_ALONE only when no other tab is open', async () => {

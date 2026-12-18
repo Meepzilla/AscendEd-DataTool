@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // can't be read lives only in IndexedDB, so its rows themselves have to be copied before the transaction: putting
 // back its (empty) localStorage value lost them.
 
-const S = 'ascended_students_v2_u', T = 'ascended_goal_templates_v2_u', X = 'ascended_sessions_v2_u';
+const S = 'tallymetrics_students_v2_u', T = 'tallymetrics_goal_templates_v2_u', X = 'tallymetrics_sessions_v2_u';
 function memoryStorage() {
   const store = new Map<string, string>();
   return {
@@ -36,7 +36,7 @@ beforeEach(async () => {
 
 describe('rolling back a list with an unreadable row', () => {
   it('puts the rows back exactly as they were', async () => {
-    localStorage.setItem('ascended_idb_migrated_v1', JSON.stringify({ [S]: true, [T]: true, [X]: true }));
+    localStorage.setItem('tallymetrics_idb_migrated_v1', JSON.stringify({ [S]: true, [T]: true, [X]: true }));
     const original = [{ k: 'a', v: '{"id":"a","name":"Ava"}', o: 0 }, { k: 'b', v: '{not json', o: 1 }];
     await idb.putRecords('students', original);
     const hydrated = await dataStore.hydrateLists({ students: S, templates: T, sessions: X });

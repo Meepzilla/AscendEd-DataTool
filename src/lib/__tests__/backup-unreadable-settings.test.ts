@@ -3,9 +3,9 @@ import { memoryStorage } from './helpers';
 
 // Settings that couldn't be read (custom goal types, ABC lists, communication functions, student groups) read as
 // "none". A backup used to save them as none, and a Replace restore of it then cleared the unreadable data.
-const TYPES = 'ascended_custom_goal_types_v1_u';
-const GROUPS = 'ascended_student_groups_v1_u';
-const ABC = 'ascended_abc_lists';
+const TYPES = 'tallymetrics_custom_goal_types_v1_u';
+const GROUPS = 'tallymetrics_student_groups_v1_u';
+const ABC = 'tallymetrics_abc_lists';
 
 let storage: ReturnType<typeof memoryStorage>;
 let store: typeof import('../secure-store');

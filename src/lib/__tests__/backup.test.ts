@@ -79,8 +79,8 @@ describe('backup from storage (first-run setup screen)', () => {
   });
 
   it('builds a backup from the stored lists, without the data provider', async () => {
-    storage.setItem('ascended_students_v2_local-guest-user', JSON.stringify([student('ava', ['g1'])]));
-    storage.setItem('ascended_sessions_v2_local-guest-user', JSON.stringify([session({ sessionId: 'x1' })]));
+    storage.setItem('tallymetrics_students_v2_local-guest-user', JSON.stringify([student('ava', ['g1'])]));
+    storage.setItem('tallymetrics_sessions_v2_local-guest-user', JSON.stringify([session({ sessionId: 'x1' })]));
     const { backup, incomplete } = await buildBackupFromStorage('local-guest-user');
     expect(incomplete).toBe(false);
     expect(backup.data.students.map(s => s.id)).toEqual(['ava']);
@@ -88,8 +88,8 @@ describe('backup from storage (first-run setup screen)', () => {
   });
 
   it('reports incomplete when a stored list cannot be read', async () => {
-    storage.setItem('ascended_students_v2_local-guest-user', '{damaged');
-    storage.setItem('ascended_sessions_v2_local-guest-user', JSON.stringify([session({ sessionId: 'x1' })]));
+    storage.setItem('tallymetrics_students_v2_local-guest-user', '{damaged');
+    storage.setItem('tallymetrics_sessions_v2_local-guest-user', JSON.stringify([session({ sessionId: 'x1' })]));
     const { backup, incomplete } = await buildBackupFromStorage('local-guest-user');
     expect(incomplete).toBe(true);
     expect(backup.data.students).toEqual([]);

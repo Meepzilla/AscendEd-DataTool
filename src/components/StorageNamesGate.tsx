@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { moveToCurrentNames } from '@/lib/storage-name-migration';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { moveToCurrentNames, type StorageNamesOutcome } from '@/lib/storage-name-migration';
+import { Button } from '@/components/ui/button';
 
-// Holds the app back until the device's stored data is under the current names (storage-name-migration.ts). On a device
-// that is already, this is one quick check. When the data moves, the page reloads onto the new names; when it can't
-// move now (another tab is open, or a copy failed), the app opens on the old names as before.
+// Holds the app back until the device's stored data is under the current names (storage-name-migration.ts). On a
+// device that is already, this is one quick check. When the data moves, the page reloads. The app never starts while
+// data is still under the old names: it would open empty. Instead this asks for other Tallymetrics tabs to be closed
+// (or says the move couldn't finish) and tries again.
 
 export const SW_COUNT_WINDOWS_MESSAGE = 'COUNT_WINDOW_CLIENTS';
 const COUNT_TIMEOUT_MS = 2000;
@@ -13,12 +15,14 @@ const COUNT_TIMEOUT_MS = 2000;
 /**
  * Whether this is the only Tallymetrics tab or window open. The Android app has only one. In a browser the service
  * worker counts the open windows, whatever version they run; without a reply (no worker in control yet, or one from
- * before 5.9.4 that doesn't answer) it counts as not alone, which only means waiting for a later launch.
+ * before 5.9.4 that doesn't answer) it counts as not alone, until the new worker is in use. A browser without
+ * service workers can't count: there it counts as alone.
  */
 export async function isOnlyAppWindow(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return true;
-  const controller = typeof navigator !== 'undefined' ? navigator.serviceWorker?.controller : null;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return true;
+  const controller = navigator.serviceWorker.controller;
   if (!controller) return false;
   return new Promise<boolean>(resolve => {
     const channel = new MessageChannel();
@@ -37,20 +41,76 @@ export async function isOnlyAppWindow(): Promise<boolean> {
   });
 }
 
+type GateState = 'checking' | 'ready' | Extract<StorageNamesOutcome, 'not-alone' | 'failed'>;
+
 export default function StorageNamesGate({ children }: { children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    moveToCurrentNames(isOnlyAppWindow).then(
-      outcome => {
-        if (cancelled) return;
-        if (outcome === 'moved') window.location.reload();
-        else setReady(true);
-      },
-      () => { if (!cancelled) setReady(true); },
-    );
-    return () => { cancelled = true; };
+  const [state, setState] = useState<GateState>('checking');
+  const running = useRef(false);
+
+  // `alone`: how to tell whether other tabs are open; the person saying they closed them skips the count.
+  const attempt = useCallback(async (alone: () => Promise<boolean> = isOnlyAppWindow) => {
+    if (running.current) return;
+    running.current = true;
+    let outcome: StorageNamesOutcome;
+    try {
+      outcome = await moveToCurrentNames(alone);
+    } catch {
+      outcome = 'failed';
+    }
+    running.current = false;
+    if (outcome === 'moved') window.location.reload();
+    else setState(outcome === 'current' ? 'ready' : outcome);
   }, []);
-  if (!ready) return <div className="flex h-full min-h-screen flex-col bg-background" data-loading-screen />;
-  return <>{children}</>;
+
+  useEffect(() => { void attempt(); }, [attempt]);
+
+  // While waiting for other tabs to close, try again when this tab comes back into view, or when the new service
+  // worker takes control (it can count the windows; an older one can't).
+  useEffect(() => {
+    if (state !== 'not-alone') return;
+    const retry = () => { if (document.visibilityState === 'visible') void attempt(); };
+    document.addEventListener('visibilitychange', retry);
+    window.addEventListener('focus', retry);
+    navigator.serviceWorker?.addEventListener('controllerchange', retry);
+    const timer = window.setInterval(retry, 5000);
+    return () => {
+      document.removeEventListener('visibilitychange', retry);
+      window.removeEventListener('focus', retry);
+      navigator.serviceWorker?.removeEventListener('controllerchange', retry);
+      window.clearInterval(timer);
+    };
+  }, [state, attempt]);
+
+  if (state === 'ready') return <>{children}</>;
+  if (state === 'checking') return <div className="flex h-full min-h-screen flex-col bg-background" data-loading-screen />;
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div role="alert" className="max-w-md space-y-4 rounded-lg border bg-card p-6 text-card-foreground shadow-sm">
+        <h1 className="text-lg font-semibold">Finishing the update</h1>
+        {state === 'not-alone' ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Tallymetrics is moving your data to its new name. This happens once, and only while no other Tallymetrics
+              tab or window is open. Close any others and this continues by itself.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void attempt()}>Try again</Button>
+              <Button type="button" variant="outline" onClick={() => void attempt(async () => true)}>
+                No other tabs are open: continue
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Your data couldn&apos;t be moved to the new name, so nothing was changed and it is all still on this device.
+              This can happen when the device&apos;s storage is full: free some space, then try again.
+            </p>
+            <Button type="button" onClick={() => void attempt()}>Try again</Button>
+          </>
+        )}
+      </div>
+    </main>
+  );
 }

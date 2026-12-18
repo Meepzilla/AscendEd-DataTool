@@ -4,9 +4,9 @@ import { memoryStorage } from './helpers';
 // Preferences that name a student or goal by id stay out of plain storage while passcode protection is on.
 // Each test loads fresh copies of the modules (secure-store keeps the key in memory).
 
-const REPORT_STUDENT = 'ascended_report_student';
-const REPORT_GOALS = 'ascended_report_goals';
-const INTERVAL_SETUPS = 'ascended_interval_setups';
+const REPORT_STUDENT = 'tallymetrics_report_student';
+const REPORT_GOALS = 'tallymetrics_report_goals';
+const INTERVAL_SETUPS = 'tallymetrics_interval_setups';
 
 let storage: ReturnType<typeof memoryStorage>;
 let store: typeof import('../secure-store');
@@ -41,13 +41,13 @@ describe('student-linked preferences', () => {
     storage.setItem(REPORT_STUDENT, 'st1');
     storage.setItem(REPORT_GOALS, '{"st1":"g2"}');
     storage.setItem(INTERVAL_SETUPS, '{"g2":{"intervalSeconds":30}}');
-    storage.setItem('ascended_report_tab', '"goals"');
+    storage.setItem('tallymetrics_report_tab', '"goals"');
     await store.enablePasscode('passcode1');
     expect(storage.getItem(REPORT_STUDENT)).toBeNull();
     expect(storage.getItem(REPORT_GOALS)).toBeNull();
     expect(storage.getItem(INTERVAL_SETUPS)).toBeNull();
     // Preferences that name no student are left alone.
-    expect(storage.getItem('ascended_report_tab')).toBe('"goals"');
+    expect(storage.getItem('tallymetrics_report_tab')).toBe('"goals"');
   }, 30000);
 
   it('while protection is on, are remembered in memory only', async () => {

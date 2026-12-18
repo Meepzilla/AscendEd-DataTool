@@ -167,7 +167,7 @@ describe('session CSV import: a file cannot replace or re-point data already on 
   });
 
   it('keeps ids that look like storage keys or paths as plain values, without touching stored data', () => {
-    const odd = ['ascended_students_v1_guest', '../../../etc/passwd', 'ascended_passcode_v1', '%2e%2e%2f', 'C:\\Windows\\x'];
+    const odd = ['tallymetrics_students_v1_guest', '../../../etc/passwd', 'tallymetrics_passcode_v1', '%2e%2e%2f', 'C:\\Windows\\x'];
     const imported = readCsv(csvOf(odd.map((id, i) => ({
       'Session ID': id, 'Date': '2026-10-08', 'Student ID': 'st-ava', 'Start Time': `10:0${i}`, 'Goal ID': `../${id}`, 'Goal Name': `G${i}`, 'Goal Type': 'ARTICULATION', 'Goal Data: correct': '1',
     }))));

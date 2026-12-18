@@ -4,11 +4,11 @@ import { memoryStorage } from './helpers';
 // Fixes from the review of the storage and passcode changes (#121, #123). Each test loads fresh modules (secure-store
 // keeps the key and cache in memory) with an in-memory localStorage and the in-memory IndexedDB, and "reloads" by
 // loading the modules again over the same stored rows.
-const S = 'ascended_students_v2_u';
-const T = 'ascended_goal_templates_v2_u';
-const X = 'ascended_sessions_v2_u';
-const CONFIG_KEY = 'ascended_passcode_v1';
-const MIGRATION_FLAG_KEY = 'ascended_idb_migrated_v1';
+const S = 'tallymetrics_students_v2_u';
+const T = 'tallymetrics_goal_templates_v2_u';
+const X = 'tallymetrics_sessions_v2_u';
+const CONFIG_KEY = 'tallymetrics_passcode_v1';
+const MIGRATION_FLAG_KEY = 'tallymetrics_idb_migrated_v1';
 const keys = { students: S, templates: T, sessions: X };
 
 let storage: ReturnType<typeof memoryStorage>;
@@ -222,7 +222,7 @@ describe('a read that fails (not damaged data)', () => {
 });
 
 describe('a save warning is cleared only once the save is stored', () => {
-  const DRAFT = 'ascended_data_entry_draft_v1_u';
+  const DRAFT = 'tallymetrics_data_entry_draft_v1_u';
 
   it('runs straight away when nothing is pending, after a background write that succeeds, and not after one that fails', async () => {
     const ran: string[] = [];

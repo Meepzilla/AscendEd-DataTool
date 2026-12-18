@@ -10,8 +10,8 @@ import {
 // Attacks on the passcode and the recovery key: guessing them offline from a copy of storage, guessing them online
 // against the lock screen, and abusing the recovery and change paths.
 
-const LOCKOUT_PASSCODE = 'ascended_attempt_lockout_v1_passcode';
-const LOCKOUT_RECOVERY = 'ascended_attempt_lockout_v1_recovery-key';
+const LOCKOUT_PASSCODE = 'tallymetrics_attempt_lockout_v1_passcode';
+const LOCKOUT_RECOVERY = 'tallymetrics_attempt_lockout_v1_recovery-key';
 const source = readFileSync(path.resolve(import.meta.dirname, '../../secure-store.ts'), 'utf8');
 const cryptoSource = readFileSync(path.resolve(import.meta.dirname, '../../secure-crypto.ts'), 'utf8');
 

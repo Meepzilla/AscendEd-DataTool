@@ -6,9 +6,9 @@ import type { GoalTemplate, Student } from '../types';
 // Finding 11: student groups, ABC lists, and the goal templates list (built-ins included) are
 // encrypted when passcode protection is on, like students and sessions. Each test loads fresh
 // copies of the modules (secure-store keeps the key and decrypted data in memory).
-const GROUPS = 'ascended_student_groups_v1_u';
-const ABC = 'ascended_abc_lists';
-const T = 'ascended_goal_templates_v2_u';
+const GROUPS = 'tallymetrics_student_groups_v1_u';
+const ABC = 'tallymetrics_abc_lists';
+const T = 'tallymetrics_goal_templates_v2_u';
 
 let storage: ReturnType<typeof memoryStorage>;
 let store: typeof import('../secure-store');

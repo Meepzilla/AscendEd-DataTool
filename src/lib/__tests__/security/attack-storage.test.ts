@@ -48,8 +48,8 @@ describe('what is stored at rest with protection on', () => {
     for (const row of [...rows.students, ...rows.sessions, ...rows.goalTemplates]) expect(row.v.startsWith('enc2:'), row.k).toBe(true);
     // The old blobs were moved into IndexedDB and are gone from localStorage.
     for (const key of [S, T, X]) expect(device.storage.getItem(key)).toBeNull();
-    expect(device.storage.getItem('ascended_report_student')).toBeNull();
-    expect(device.storage.getItem('ascended_open_student')).toBeNull();
+    expect(device.storage.getItem('tallymetrics_report_student')).toBeNull();
+    expect(device.storage.getItem('tallymetrics_open_student')).toBeNull();
     // Every value is AES-GCM under the data key with its place as additional data (checked independently).
     const dek = await importDek(await rawDataKey(device));
     expect(await decryptBoundRaw(dek, rows.students[0].v, rowContext('students', rows.students[0].k))).toContain(SECRETS.studentName);
@@ -250,12 +250,12 @@ describe('tampering with the passcode settings', () => {
     for (const key of [G, D]) expect(device.store.getItem(key)).toBeNull();
     // Nothing written: not the data, not the settings (only the failed-attempt count may change).
     const after = await snapshot(device);
-    after.local.delete('ascended_attempt_lockout_v1_passcode');
-    before.local.delete('ascended_attempt_lockout_v1_passcode');
+    after.local.delete('tallymetrics_attempt_lockout_v1_passcode');
+    before.local.delete('tallymetrics_attempt_lockout_v1_passcode');
     expect(after).toEqual(before);
     // Put back as it was, the passcode opens everything again: nothing was lost.
     device.storage.setItem(CONFIG_KEY, original);
-    device.storage.removeItem('ascended_attempt_lockout_v1_passcode');
+    device.storage.removeItem('tallymetrics_attempt_lockout_v1_passcode');
     await reloadUnlocked(device);
     expect(device.store.getQuarantinedLists()).toEqual([]);
     expect(device.store.getItem(S)).toContain(SECRETS.studentName);
@@ -297,11 +297,11 @@ describe('tampering with the passcode settings', () => {
 describe('making the app think it is unlocked or unprotected', () => {
   it('flags and decisions in localStorage do not unlock anything', async () => {
     const { device } = await protectedDevice();
-    device.storage.setItem('ascended_passcode_decision_v1', JSON.stringify({ v: 1, choice: 'opted-out', at: new Date().toISOString() }));
-    device.storage.setItem('ascended_dek_idb_migrated_v1', '1');
+    device.storage.setItem('tallymetrics_passcode_decision_v1', JSON.stringify({ v: 1, choice: 'opted-out', at: new Date().toISOString() }));
+    device.storage.setItem('tallymetrics_dek_idb_migrated_v1', '1');
     device.storage.setItem(MIGRATION_FLAG_KEY, JSON.stringify({ [S]: true, [T]: true, [X]: true }));
-    device.storage.setItem('ascended_attempt_lockout_v1_passcode', JSON.stringify({ failures: 0, lastFailureAt: 0 }));
-    device.storage.setItem('ascended_unlocked', 'true');
+    device.storage.setItem('tallymetrics_attempt_lockout_v1_passcode', JSON.stringify({ failures: 0, lastFailureAt: 0 }));
+    device.storage.setItem('tallymetrics_unlocked', 'true');
     await reload(device);
     const { passcodeGateStatus, needsFirstRunPrompt, needsPasscodeOffer } = await import('../../passcode-onboarding');
     expect(device.store.isPasscodeEnabled()).toBe(true);

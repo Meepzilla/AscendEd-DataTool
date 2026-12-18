@@ -34,7 +34,7 @@ describe('saveAbcLists', () => {
   it('throws and records the failure when storage is full', () => {
     const original = storage.setItem;
     storage.setItem = (k: string, v: string) => {
-      if (k === 'ascended_abc_lists') throw new DOMException('Storage is full', 'QuotaExceededError');
+      if (k === 'tallymetrics_abc_lists') throw new DOMException('Storage is full', 'QuotaExceededError');
       return original(k, v);
     };
     expect(() => abc.saveAbcLists(lists))

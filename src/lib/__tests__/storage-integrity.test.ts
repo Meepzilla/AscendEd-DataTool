@@ -5,13 +5,13 @@ import { memoryStorage } from './helpers';
 // data), so a value moved or copied to another row or key doesn't open there. Once nothing is left in the earlier
 // forms the device is sealed, and plain text in student-data storage is refused instead of accepted as genuine.
 // "Reloads" load the modules again over the same stored rows, as in storage-review-fixes.test.ts.
-const S = 'ascended_students_v2_u';
-const T = 'ascended_goal_templates_v2_u';
-const X = 'ascended_sessions_v2_u';
-const G = 'ascended_student_groups_v1_u';
-const A = 'ascended_abc_lists';
-const CONFIG_KEY = 'ascended_passcode_v1';
-const MIGRATION_FLAG_KEY = 'ascended_idb_migrated_v1';
+const S = 'tallymetrics_students_v2_u';
+const T = 'tallymetrics_goal_templates_v2_u';
+const X = 'tallymetrics_sessions_v2_u';
+const G = 'tallymetrics_student_groups_v1_u';
+const A = 'tallymetrics_abc_lists';
+const CONFIG_KEY = 'tallymetrics_passcode_v1';
+const MIGRATION_FLAG_KEY = 'tallymetrics_idb_migrated_v1';
 const keys = { students: S, templates: T, sessions: X };
 const ITERATIONS = 600_000;
 

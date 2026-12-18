@@ -11,13 +11,13 @@ import {
 import { LAST_BACKUP_KEY } from '../backup';
 
 // First-run passcode onboarding decisions, with an in-memory localStorage. The passcode config key
-// (ascended_passcode_v1) stands in for protection being on: the onboarding module only reads it
+// (tallymetrics_passcode_v1) stands in for protection being on: the onboarding module only reads it
 // through secure-store's isPasscodeEnabled, which needs `window` to exist in this node environment.
-const STUDENTS = 'ascended_students_v2_local-guest-user';
-const SESSIONS = 'ascended_sessions_v2_local-guest-user';
-const DRAFT = 'ascended_data_entry_draft_v1_local-guest-user';
-const TEMPLATES = 'ascended_goal_templates_v2_local-guest-user';
-const PASSCODE_CONFIG = 'ascended_passcode_v1';
+const STUDENTS = 'tallymetrics_students_v2_local-guest-user';
+const SESSIONS = 'tallymetrics_sessions_v2_local-guest-user';
+const DRAFT = 'tallymetrics_data_entry_draft_v1_local-guest-user';
+const TEMPLATES = 'tallymetrics_goal_templates_v2_local-guest-user';
+const PASSCODE_CONFIG = 'tallymetrics_passcode_v1';
 
 let storage: ReturnType<typeof memoryStorage>;
 

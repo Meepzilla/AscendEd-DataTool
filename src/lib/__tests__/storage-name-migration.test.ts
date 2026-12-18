@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from './helpers';
 
 // Moving a device from the names stored before 5.9.4 (ascended_…, the ascended-datatool database) to the current ones
-// (storage-name-migration.ts). Each "launch" loads fresh copies of the modules, as a reload does: which names a page
-// uses is decided when storage-names.ts loads. The in-memory IndexedDB is carried across launches by snapshot.
+// (storage-name-migration.ts). Each "launch" loads fresh copies of the modules, as a reload does. The app only runs on
+// the current names now, so a 5.9.3 device is made by storing data and then renaming it all back to the old names. The
+// in-memory IndexedDB is carried across launches by snapshot.
 
 let storage: ReturnType<typeof memoryStorage>;
 let names: typeof import('../storage-names');
@@ -40,15 +41,35 @@ const groupList = [{ id: 'g1', name: 'Room 12', studentIds: ['s1', 's2'] }];
 /** Stores data the way a device on 5.9.3 has it: lists in the ascended-datatool database, the rest in localStorage. */
 async function legacyDevice(passcode?: string) {
   await launch();
-  expect(names.KEY_PREFIX).toBe('ascended_');
+  expect(names.KEY_PREFIX).toBe('tallymetrics_');
   const keys = dataStore.storageKeys('u');
   storage.setItem(keys.students!, JSON.stringify(students));
   storage.setItem(keys.sessions!, JSON.stringify(sessions));
   await dataStore.hydrateLists(keys);
   groups.saveStudentGroups('u', groupList);
-  storage.setItem('ascended_theme', 'light');
+  storage.setItem('tallymetrics_theme', 'light');
   if (passcode) await store.enablePasscode(passcode);
   await store.flushWrites();
+
+  // Back to the old names. Encrypted values are bound to the old names already, so they move as stored.
+  for (const key of allKeys()) {
+    if (!names.isAppStorageKey(key) && !key.startsWith('__tallymetrics_')) continue;
+    let value = storage.getItem(key)!;
+    storage.removeItem(key);
+    if (key === names.NAMES_FLAG_KEY) continue;
+    if (key === 'tallymetrics_idb_migrated_v1') {
+      value = JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(value)).map(([k, v]) => [names.legacyStorageName(k), v])));
+    }
+    storage.setItem(names.legacyStorageName(key), value);
+  }
+  const snapshot = idb.snapshotMemoryDatabases();
+  const rename = (key: string) => (key === 'tallymetrics' ? 'ascended-datatool' : key.replace(/^tallymetrics\//, 'ascended-datatool/'));
+  idb.restoreMemoryDatabases({
+    stores: new Map([...snapshot.stores].map(([key, rows]) => [rename(key), rows])),
+    metas: new Map([...snapshot.metas].map(([key, meta]) => [rename(key), meta])),
+  });
+  await launch();
+  expect(keysStartingWith('tallymetrics_')).toEqual([]);
   expect(idb.snapshotMemoryDatabases().stores.get('ascended-datatool/students')?.size).toBe(2);
 }
 
@@ -95,8 +116,7 @@ describe('moving to the current storage names', () => {
     await legacyDevice('passcode1');
     expect(storage.getItem('ascended_student_groups_v1_u')!.startsWith('enc2:')).toBe(true);
 
-    await launch(); // locked: nothing is decrypted during the move
-    expect(store.isUnlocked()).toBe(false);
+    // Nothing is decrypted during the move: the passcode is never asked for.
     expect(await migration.moveToCurrentNames(alone)).toBe('moved');
     // Moved as stored, not re-encrypted.
     expect(storage.getItem('tallymetrics_student_groups_v1_u')!.startsWith('enc2:')).toBe(true);
@@ -126,16 +146,15 @@ describe('moving to the current storage names', () => {
     expect(store.isUndecryptable('tallymetrics_student_groups_v1_other')).toBe(true);
   }, 60000);
 
-  it('does nothing while another tab may be open, and the device keeps working on the old names', async () => {
+  it('does nothing while another tab may be open, and leaves the old names exactly as they were', async () => {
     await legacyDevice();
     const before = new Map(allKeys().map(key => [key, storage.getItem(key)]));
     expect(await migration.moveToCurrentNames(notAlone)).toBe('not-alone');
     expect(new Map(allKeys().map(key => [key, storage.getItem(key)]))).toEqual(before);
+    expect(idb.snapshotMemoryDatabases().stores.get('ascended-datatool/students')?.size).toBe(2);
+    // Once alone, it moves.
     await launch();
-    expect(names.KEY_PREFIX).toBe('ascended_');
-    const keys = dataStore.storageKeys('u');
-    await dataStore.hydrateLists(keys);
-    expect(dataStore.readList(keys.students)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
+    expect(await migration.moveToCurrentNames(alone)).toBe('moved');
   }, 30000);
 
   it('undoes a move that fails partway (storage full) and leaves the old names exactly as they were', async () => {
@@ -181,7 +200,7 @@ describe('moving to the current storage names', () => {
     storage.setItem('ascended_theme', 'contrast'); // the current copy exists: it is kept
     storage.setItem('ascended_report_tab', 'goals'); // only under the old name: moved
     await launch();
-    expect(await migration.moveToCurrentNames(notAlone)).toBe('not-alone');
+    expect(await migration.moveToCurrentNames(notAlone)).toBe('current');
     expect(await migration.moveToCurrentNames(alone)).toBe('moved');
     expect(keysStartingWith('ascended_')).toEqual([]);
     expect(storage.getItem('tallymetrics_theme')).toBe('light');
@@ -189,17 +208,26 @@ describe('moving to the current storage names', () => {
     expect(await migration.moveToCurrentNames(alone)).toBe('current');
   }, 30000);
 
-  it('switches a new device (nothing stored under the old names) straight away, and leaves a used one alone', async () => {
-    vi.stubGlobal('window', { localStorage: storage });
+  it('starts a new device (nothing under the old names) on the current names without asking about other tabs', async () => {
     await launch();
-    names.switchNewDeviceToCurrentNames();
+    const isAlone = vi.fn(alone);
+    expect(await migration.moveToCurrentNames(isAlone)).toBe('current');
     expect(storage.getItem(names.NAMES_FLAG_KEY)).toBe('1');
-
-    storage.clear();
-    storage.setItem('ascended_theme', 'light');
-    names.switchNewDeviceToCurrentNames();
-    expect(storage.getItem(names.NAMES_FLAG_KEY)).toBeNull();
+    expect(isAlone).not.toHaveBeenCalled();
+    expect(await migration.moveToCurrentNames(isAlone)).toBe('current');
+    expect(isAlone).not.toHaveBeenCalled();
   });
+
+  it('lets a moved device start while other tabs are open; leftovers wait for a launch alone', async () => {
+    await legacyDevice();
+    await migration.moveToCurrentNames(alone);
+    storage.setItem('ascended_report_tab', 'goals');
+    await launch();
+    expect(await migration.moveToCurrentNames(notAlone)).toBe('current');
+    expect(storage.getItem('ascended_report_tab')).toBe('goals');
+    expect(await migration.moveToCurrentNames(alone)).toBe('moved');
+    expect(storage.getItem('tallymetrics_report_tab')).toBe('goals');
+  }, 30000);
 
   it('maps names both ways', async () => {
     await launch();

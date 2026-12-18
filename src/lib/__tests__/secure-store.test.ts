@@ -3,11 +3,11 @@ import { memoryStorage } from './helpers';
 
 // Passcode protection, with an in-memory localStorage. Each test loads a fresh copy of the module (it keeps
 // the key and decrypted data in memory).
-const S = 'ascended_students_v2_u';
-const D = 'ascended_data_entry_draft_v1_u';
-const T = 'ascended_goal_templates_v2_u';
-const G = 'ascended_student_groups_v1_u';
-const A = 'ascended_abc_lists';
+const S = 'tallymetrics_students_v2_u';
+const D = 'tallymetrics_data_entry_draft_v1_u';
+const T = 'tallymetrics_goal_templates_v2_u';
+const G = 'tallymetrics_student_groups_v1_u';
+const A = 'tallymetrics_abc_lists';
 let storage: ReturnType<typeof memoryStorage>;
 let store: typeof import('../secure-store');
 
@@ -24,13 +24,13 @@ const later = (ms: number, fn: () => void) => new Promise<void>(resolve => setTi
 describe('passcode protection', () => {
   it('encrypts student data, unlocks with the right passcode only, and leaves other settings alone', async () => {
     storage.setItem(S, '[{"name":"Ava"}]');
-    storage.setItem('ascended_display_scale', '1');
+    storage.setItem('tallymetrics_display_scale', '1');
     await store.enablePasscode('passcode1');
     expect(storage.getItem(S)!.startsWith('enc2:')).toBe(true);
     // Encrypted text is random base64, which can contain any short run of letters and digits, but never a quote
     // or a space, so plaintext is looked for with its JSON quotes.
     expect(storage.getItem(S)).not.toContain('"Ava"');
-    expect(storage.getItem('ascended_display_scale')).toBe('1');
+    expect(storage.getItem('tallymetrics_display_scale')).toBe('1');
 
     vi.resetModules();
     const fresh = await import('../secure-store');

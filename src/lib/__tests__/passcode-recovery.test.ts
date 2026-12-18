@@ -11,13 +11,13 @@ import { CHECK_TEXT } from '../secure-store';
 // here with raw WebCrypto, not with the module under test, so the migration test proves the
 // new code can read what the old code wrote.
 
-const S = 'ascended_students_v2_u';
-const SE = 'ascended_sessions_v2_u';
-const D = 'ascended_data_entry_draft_v1_u';
-const G = 'ascended_student_groups_v1_u';
-const A = 'ascended_abc_lists';
-const CONFIG_KEY = 'ascended_passcode_v1';
-const MIGRATION_FLAG_KEY = 'ascended_idb_migrated_v1';
+const S = 'tallymetrics_students_v2_u';
+const SE = 'tallymetrics_sessions_v2_u';
+const D = 'tallymetrics_data_entry_draft_v1_u';
+const G = 'tallymetrics_student_groups_v1_u';
+const A = 'tallymetrics_abc_lists';
+const CONFIG_KEY = 'tallymetrics_passcode_v1';
+const MIGRATION_FLAG_KEY = 'tallymetrics_idb_migrated_v1';
 const ITERATIONS = 600_000;
 
 let storage: ReturnType<typeof memoryStorage>;

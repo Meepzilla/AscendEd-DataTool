@@ -1,21 +1,22 @@
 import { vi } from 'vitest';
 import { memoryStorage } from '../helpers';
 import type { IdRecord, ListStoreName } from '../../indexed-db-store';
+import { legacyStorageName } from '../../storage-names';
 
 // Shared set-up for the security (attack) tests: an in-memory localStorage and IndexedDB, fresh copies of the modules
 // ("a reload"), a second tab over the same storage, and the scheme's crypto done independently with raw WebCrypto, so
 // a test can play an attacker who reads or writes storage directly (dev tools on the device, a copied browser profile).
 
-export const S = 'ascended_students_v2_u';
-export const T = 'ascended_goal_templates_v2_u';
-export const X = 'ascended_sessions_v2_u';
-export const D = 'ascended_data_entry_draft_v1_u';
-export const G = 'ascended_student_groups_v1_u';
-export const A = 'ascended_abc_lists';
-export const C = 'ascended_comm_functions';
-export const CT = 'ascended_custom_goal_types_v1_u';
-export const CONFIG_KEY = 'ascended_passcode_v1';
-export const MIGRATION_FLAG_KEY = 'ascended_idb_migrated_v1';
+export const S = 'tallymetrics_students_v2_u';
+export const T = 'tallymetrics_goal_templates_v2_u';
+export const X = 'tallymetrics_sessions_v2_u';
+export const D = 'tallymetrics_data_entry_draft_v1_u';
+export const G = 'tallymetrics_student_groups_v1_u';
+export const A = 'tallymetrics_abc_lists';
+export const C = 'tallymetrics_comm_functions';
+export const CT = 'tallymetrics_custom_goal_types_v1_u';
+export const CONFIG_KEY = 'tallymetrics_passcode_v1';
+export const MIGRATION_FLAG_KEY = 'tallymetrics_idb_migrated_v1';
 export const LIST_KEYS = { students: S, templates: T, sessions: X };
 export const STORES: ListStoreName[] = ['students', 'goalTemplates', 'sessions'];
 
@@ -183,7 +184,8 @@ export function flipBit(stored: string, byteFromEnd = 20): string {
 }
 
 export const rowContext = (store: string, id: string) => `ascended/row/${store}/${id}`;
-export const valueContext = (key: string) => `ascended/value/${key}`;
+/** The encryption binds a value to its key under the names used before 5.9.4 (storage-names.ts legacyStorageName). */
+export const valueContext = (key: string) => `ascended/value/${legacyStorageName(key)}`;
 
 /** Web Locks shared by every "tab" (the real ones are shared by every tab of the site): one holder at a time, in order. */
 export function sharedLocks() {
@@ -225,8 +227,8 @@ export async function protectedDevice(options: { recovery?: boolean } = {}): Pro
   storage.setItem(C, JSON.stringify([{ id: 'c1', label: SECRETS.commText }]));
   storage.setItem(CT, JSON.stringify([{ id: 'ct1', name: SECRETS.customType }]));
   storage.setItem(D, JSON.stringify({ students: { s1: { notes: SECRETS.draftNote } }, selectedStudentIds: ['s1'], isStudentAccessLocked: true }));
-  storage.setItem('ascended_report_student', 's1');
-  storage.setItem('ascended_open_student', 's1');
+  storage.setItem('tallymetrics_report_student', 's1');
+  storage.setItem('tallymetrics_open_student', 's1');
   await device.dataStore.hydrateLists(LIST_KEYS);
   await device.store.setItemAsync(S, JSON.stringify([
     { id: 's1', name: SECRETS.studentName, notes: SECRETS.studentNote, iepDate: SECRETS.iepDate },
