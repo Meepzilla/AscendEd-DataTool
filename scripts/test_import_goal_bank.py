@@ -134,6 +134,10 @@ def check_measure_types():
     assert mod.target_for('RESPONSE_TIME', 'within ___ seconds of the prompt') == 5
     # Seconds as a condition on scored trials stay trials.
     assert kind('Receptive Language', 'the student will follow directions within 10 seconds across 4 out of 5 trials')[0] == 'LANGUAGE_COMPREHENSION'
+    multi = aided + 'reject, request, be social, or share information at least 3 times per instructional period'
+    assert mod.comm_by_uses('COMMUNICATION_FUNCTIONS', multi)
+    assert not mod.comm_by_uses('COMMUNICATION_FUNCTIONS', 'the student will use at least 4 different communicative functions')
+    assert mod.target_label('COMMUNICATION_FUNCTIONS', 3, None, True) == '3 uses (all functions)'
     print('PASS: MLU, per-period count and response-time goals get their measure types.')
 
 

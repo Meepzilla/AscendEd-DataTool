@@ -31,4 +31,22 @@ describe('goal bank goals matched to their measure types', () => {
       ['AAC', 80, undefined],
     ]);
   });
+
+  it('measures the "at least 3 times" Communication Functions goals by total uses, and updates stored copies on the old default', () => {
+    for (const id of ['bank-0896', 'bank-0901', 'bank-0902', 'bank-0903']) expect(byBankId(id), id).toMatchObject({ commMeasure: 'uses', sessionTargetValue: 3 });
+    const stored = (id: string, extra: Record<string, unknown> = {}) =>
+      ({ id, name: byBankId(id).name, bankId: id, type: 'COMMUNICATION_FUNCTIONS', isDefault: true, sessionTargetValue: 3, smartGoalPrompt: '', generatedSmartGoal: '', createdAt: new Date(), userId: 'u', ...extra });
+    const { templates, changed } = applyDefaultTemplateUpdates([
+      stored('bank-0896'),
+      // Chosen by the user: left alone.
+      stored('bank-0901', { commMeasure: 'functions' }),
+      stored('bank-0902', { dataCaptureType: 'COMMUNICATION_COUNT' }),
+      // Not a default copy: left alone.
+      stored('bank-0903', { isDefault: false }),
+    ] as never[]);
+    expect(changed).toBe(true);
+    expect(templates.map((t: { commMeasure?: string }) => t.commMeasure)).toEqual(['uses', 'functions', undefined, undefined]);
+    // A second pass changes nothing.
+    expect(applyDefaultTemplateUpdates(templates).changed).toBe(false);
+  });
 });

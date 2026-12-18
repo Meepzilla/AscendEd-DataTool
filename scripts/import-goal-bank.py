@@ -240,7 +240,12 @@ def target_for(goal_type, text):
     return 80
 
 
-def target_label(goal_type, target, direction):
+def comm_by_uses(goal_type, text):
+    """A Communication Functions goal worded "at least 3 times" is measured by total uses, not by different functions."""
+    return goal_type == 'COMMUNICATION_FUNCTIONS' and bool(re.search(r'at least (\d+|___) times', text.lower()))
+
+
+def target_label(goal_type, target, direction, by_uses=False):
     sign = '≤' if direction == 'decrease' else '≥'
     if goal_type in ('BEHAVIOR_FREQUENCY', 'COMMUNICATION_COUNT'):
         return f'{sign} {target} per session'
@@ -255,7 +260,7 @@ def target_label(goal_type, target, direction):
     if goal_type == 'BEHAVIOR_ABC':
         return f'≥ {target}% replacement skill' if direction == 'increase' else f'≤ {target} incidents'
     if goal_type == 'COMMUNICATION_FUNCTIONS':
-        return f'{target} functions'
+        return f'{target} uses (all functions)' if by_uses else f'{target} functions'
     if goal_type in ('QUALITATIVE_OBSERVATION', 'COGNITIVE'):
         return f'{target} (1-5 rating)'
     return f'{target}%'
@@ -524,13 +529,14 @@ def main():
         templates.append({
             'name': name, 'type': goal_type, 'isDefault': True, 'sessionTargetValue': target,
             **({'targetDirection': direction} if direction else {}),
+            **({'commMeasure': 'uses'} if comm_by_uses(goal_type, text) else {}),
             'smartGoalPrompt': first_sentence(r['Purpose']) if r['Purpose'].strip() else text,
             'generatedSmartGoal': text, 'category': r['Skill area'], 'source': r['Set'], 'bankId': bank_id,
         })
         tags = {k: r[k] for k in ['Communication function', 'Modality', 'Context', 'Partner', 'Independence', 'Supports', 'Complexity'] if r[k].strip()}
         details[bank_id] = {'purpose': r['Purpose'].strip(), 'activityIdeas': [a.strip() for a in (r['Activity idea 1'], r['Activity idea 2']) if a.strip()], 'tags': tags}
         review.append({'Set': r['Set'], 'Skill area': r['Skill area'], 'Template name': name, 'Data type': TYPE_LABELS[goal_type],
-                       'Target': target_label(goal_type, target, direction),
+                       'Target': target_label(goal_type, target, direction, comm_by_uses(goal_type, text)),
                        'Why': reason, 'Goal text': text})
     for old_name, new_name in suspected:
         review.append({'Set': '', 'Skill area': '', 'Template name': f'SUSPECTED RENAME: {old_name} -> {new_name} (reconcile in {BANK_IDS_OUT})',

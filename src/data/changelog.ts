@@ -12,9 +12,9 @@ export const CHANGELOG: readonly ChangelogRelease[] = [
     version: "5.12.2",
     date: "2026-12-18",
     title: "Goal Bank Measures Matched",
-    summary: "Six goal bank goals now use the goal type that measures what they describe.",
+    summary: "Ten goal bank goals now measure what they describe: six with a better-fitting goal type, four by total uses.",
     changes: [
-      { category: "improved", summary: "Matching Goal Types", detail: "Increasing mean length of utterance (MLU) now uses Language Sample with a target of 3 words. Rejecting, requesting, being social or sharing information at least 3 times per instructional period with multi-modal communication now uses Communication Count with a target of 3, instead of a percentage of trials. Following the command “hands down” within a number of seconds now uses Response Time with a target of 5 seconds or less. Your saved copies of these templates update by themselves unless you changed their type; goals already assigned to students keep their type and their data." },
+      { category: "improved", summary: "Matching Goal Types", detail: "Increasing mean length of utterance (MLU) now uses Language Sample with a target of 3 words. Rejecting, requesting, being social or sharing information at least 3 times per instructional period with multi-modal communication now uses Communication Count with a target of 3, instead of a percentage of trials. Following the command “hands down” within a number of seconds now uses Response Time with a target of 5 seconds or less. Using AAC, spoken words, signs or multi-modal communication to reject, request, be social or share information at least 3 times per instructional period now counts total uses across all functions instead of the number of different functions. Your saved copies of these templates update by themselves unless you changed their type; goals already assigned to students keep their type and their data." },
     ],
   },
   {
