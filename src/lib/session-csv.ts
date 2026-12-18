@@ -74,9 +74,13 @@ export function parseAccessBarriers(value: string | undefined): AccessBarrier[] 
   return barriers.length ? barriers : undefined;
 }
 
-function goalCaptureTypeForRow(session: SessionData, goalId: string, fallbackType: string): string {
+function goalCaptureTypeForRow(session: SessionData, goalId: string, fallbackType: string, data?: Record<string, unknown>): string {
   const header = (session.originalGoalHeaders ?? []).find(h => h.id === goalId);
-  return header ? captureTypeOf(header) : fallbackType;
+  if (header) return captureTypeOf(header);
+  // A session without the goal list it was recorded with (an imported one) whose count was converted to trials
+  // holds trials: its type is the method it was converted to, not the count goal's type.
+  const converted = data?.countConverted;
+  return converted === 'COMMUNICATION_OPPORTUNITIES' || converted === 'COMMUNICATION_TRIALS' ? converted : fallbackType;
 }
 
 function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
@@ -113,7 +117,7 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
         'Goal ID': goalData.goalId,
         'Goal Name': goalData.goalName,
         'Goal Type': goalData.goalType,
-        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType),
+        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType, goalData.data),
         ...customTypeColumn(session, goalData.goalId),
         ...goalFields,
       };
@@ -199,7 +203,7 @@ export function deidentifiedSessionRows(sessions: SessionData[]): Record<string,
         ...base,
         'Goal ID': goalData.goalId,
         'Goal Type': goalData.goalType,
-        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType),
+        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType, goalData.data),
         ...goalFields,
       };
     });

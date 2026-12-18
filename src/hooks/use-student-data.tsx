@@ -842,14 +842,18 @@ export const StudentDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const nextStudents = withStudentGoals(studentsRef.current, studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString());
         const saved = nextStudents?.find(s => s.id === studentId)?.goals?.find(g => g.id === goalId);
         if (!nextStudents || !saved) return false;
+        const nextSessions = sessionsRef.current.map(s => (s.studentId === studentId ? rewriteSessions(s, saved) : s));
+        // Sessions are only written when one changed: rewriting (and checking) the whole list for nothing would
+        // also fail the save whenever the sessions list can't be read.
+        const sessionsChanged = nextSessions.some((s, i) => s !== sessionsRef.current[i]);
         const next = {
           students: nextStudents.sort(byName),
           goalTemplates: templatesRef.current,
-          sessions: sessionsRef.current.map(s => (s.studentId === studentId ? rewriteSessions(s, saved) : s)),
+          sessions: sessionsChanged ? nextSessions : sessionsRef.current,
         };
         // One transaction: the goal's new method and its converted sessions are stored together, or neither is.
         // Templates are left alone, so a damaged templates list doesn't block it.
-        if (!(await applyTransaction(next, ['students', 'sessions']))) return false;
+        if (!(await applyTransaction(next, sessionsChanged ? ['students', 'sessions'] : ['students']))) return false;
         applyLists(next);
       } else if (!(await commitStudentGoals(studentId, goals => goalsWithUpdated(goals, goalId, change), new Date().toISOString()))) {
         return false;

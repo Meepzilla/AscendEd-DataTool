@@ -31,6 +31,13 @@ describe('Communication Functions measured by total uses', () => {
     expect(goalAccuracyText(functionsGoal(), data)).toMatch(/^1 of \d+ used spontaneously/);
   });
 
+  it('accepts a Communication Trials target over 100 under a frequency or consistency criterion, and refuses it as a percentage', () => {
+    const base = { name: 'Request', smartGoal: 'Isac will request 120 times a day.', dataCaptureType: 'COMMUNICATION_TRIALS' as const, sessionTargetValue: 120 };
+    expect(AssignedGoalEditSchema.safeParse({ ...base, plan: { criterion: 'frequency' } }).success).toBe(true);
+    expect(AssignedGoalEditSchema.safeParse({ ...base, plan: { criterion: 'consistency' } }).success).toBe(true);
+    expect(AssignedGoalEditSchema.safeParse(base).success).toBe(false);
+  });
+
   it('accepts a uses target above the number of functions, which a functions target refuses', () => {
     const base = { name: 'Communicate', smartGoal: 'Isac will communicate at least 15 times.', dataCaptureType: 'COMMUNICATION_FUNCTIONS' as const };
     expect(AssignedGoalEditSchema.safeParse({ ...base, sessionTargetValue: 15, commMeasure: 'uses' }).success).toBe(true);
