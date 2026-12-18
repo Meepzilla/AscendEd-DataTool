@@ -133,6 +133,12 @@ export const LANGUAGE_SAMPLE_FIELDS: Record<string, Record<string, any>> = {
   ITEM_MASTERY: { items: [], notes: '' },
 };
 
+// Intelligibility goals: each word or utterance judged as understood, partly understood or not understood. The unit,
+// listener and speech task follow the goal statement unless chosen in Data Entry (intelligibility.ts).
+export const INTELLIGIBILITY_FIELDS: Record<string, Record<string, any>> = {
+  INTELLIGIBILITY: { understood: 0, partlyUnderstood: 0, notUnderstood: 0, notes: '' },
+};
+
 // Vocabulary growth goals log unique new words acquired across sessions, tagged by word type (vocabulary-growth.ts).
 export const VOCABULARY_GROWTH_FIELDS: Record<string, Record<string, any>> = {
   VOCABULARY_GROWTH: { words: [], notes: '' },

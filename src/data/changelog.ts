@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.0",
+    date: "2026-12-18",
+    title: "Intelligibility Goal Type",
+    summary: "A new Intelligibility goal type measures how much of a student's speech a listener understands, with matching goals in the template library.",
+    changes: [
+      { category: "added", summary: "Intelligibility Goal Type", detail: "In Data Entry, tap Understood, Partly or Not understood for each word or utterance (or use C, B and N). The measure is the percentage fully understood; partly understood counts as not understood. Each session records whether words or utterances were judged, whether the listener was familiar or unfamiliar, and the speech task (single words, sentences or conversation). These start from the goal statement and can be changed for a session. Reports compare intelligibility with familiar and unfamiliar listeners when both were used." },
+      { category: "added", summary: "Intelligibility Goals", detail: "Five built-in goals to match: conversation with familiar listeners, conversation with unfamiliar listeners, sentences, single words, and words understood in connected speech by an unfamiliar listener. Imported IEP goals worded as a percentage of intelligibility, or as speech understood by a familiar or unfamiliar listener, are given the Intelligibility type; goals that work on a sound to improve intelligibility stay Articulation." },
+    ],
+  },
+  {
     version: "5.11.0",
     date: "2026-12-18",
     title: "Tallymetrics Name Only",

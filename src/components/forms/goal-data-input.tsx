@@ -34,6 +34,7 @@ import { TrialInputs } from './goal-inputs/trials';
 import { FluencyInputs } from './goal-inputs/fluency';
 import { ObservationInputs, PromptingInputs } from './goal-inputs/observation';
 import { CommunicationFunctionsInputs, StoryElementsInputs } from './goal-inputs/communication';
+import { IntelligibilityInputs } from './goal-inputs/intelligibility';
 
 // Heavier, specialized goal-type inputs are loaded on demand so students without those goal types don't pay for them.
 const TaskAnalysisInput = retryableLazy(() => import('./goal-inputs/TaskAnalysisInput'));
@@ -176,6 +177,8 @@ export default function GoalDataInputComponent({
         return <TrialInputs ctx={ctx} />;
       case 'FEEDING_SWALLOWING':
         return <FeedingInputs ctx={ctx} />;
+      case 'INTELLIGIBILITY':
+        return <IntelligibilityInputs ctx={ctx} />;
       case 'FLUENCY_SYLLABLE_STUTTER':
         return <FluencyInputs ctx={ctx} />;
       case 'GOAL_ATTAINMENT_SCALE':

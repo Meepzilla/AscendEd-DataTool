@@ -19,10 +19,11 @@ export function measureFormula(goal: Pick<Goal, 'type' | 'dataCaptureType' | 'ta
 }
 
 /** One session's responses worked through: "8 correct ÷ 10 responses (8 + 1 + 1) × 100 = 80%". */
-export function responsesWorking(r: { correct: number; incorrect: number; approximate: number }, feeding = false): string | null {
+export function responsesWorking(r: { correct: number; incorrect: number; approximate: number }, feeding: boolean | 'intelligibility' = false): string | null {
   const total = r.correct + r.incorrect + r.approximate;
   if (total === 0) return null;
   const percent = round((r.correct / total) * 100);
+  if (feeding === 'intelligibility') return `${r.correct} understood ÷ ${total} judged (${r.correct} + ${r.approximate} partly + ${r.incorrect} not understood) × 100 = ${percent}%`;
   return feeding
     ? `${r.correct} accepted ÷ ${total} trials (${r.correct} + ${r.incorrect} refused) × 100 = ${percent}%`
     : `${r.correct} correct ÷ ${total} responses (${r.correct} + ${r.approximate} approximate + ${r.incorrect} incorrect) × 100 = ${percent}%`;
@@ -65,7 +66,7 @@ export function goalStatExplanations(
   const last = recorded[recorded.length - 1];
   const label = info.label.charAt(0).toLowerCase() + info.label.slice(1);
   const lastResponses = last ? goalResponses(goal, last.data) : null;
-  const working = lastResponses ? responsesWorking(lastResponses, type === 'FEEDING_SWALLOWING') : null;
+  const working = lastResponses ? responsesWorking(lastResponses, type === 'INTELLIGIBILITY' ? 'intelligibility' : type === 'FEEDING_SWALLOWING') : null;
   const average = averageWorking(values, info.unit);
   const isVocabGrowth = type === 'VOCABULARY_GROWTH';
   const met = target === undefined

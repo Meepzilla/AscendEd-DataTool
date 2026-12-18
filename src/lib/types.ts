@@ -183,6 +183,8 @@ export const BUILT_IN_GOAL_TYPE_VALUES = [
   'VOCABULARY_GROWTH',
   // One row per opportunity: mode, least support and outcome (communication-trials.ts).
   'COMMUNICATION_TRIALS',
+  // Words or utterances marked understood, partly understood or not understood by a listener (intelligibility.ts).
+  'INTELLIGIBILITY',
 ] as const;
 
 export const GOAL_TYPE_VALUES = [

@@ -19,6 +19,7 @@ describe('how report figures are worked out', () => {
     expect(responsesWorking({ correct: 8, approximate: 1, incorrect: 1 })).toBe('8 correct ÷ 10 responses (8 + 1 approximate + 1 incorrect) × 100 = 80%');
     expect(responsesWorking({ correct: 3, approximate: 0, incorrect: 1 }, true)).toBe('3 accepted ÷ 4 trials (3 + 1 refused) × 100 = 75%');
     expect(responsesWorking({ correct: 0, approximate: 0, incorrect: 0 })).toBeNull();
+    expect(responsesWorking({ correct: 14, approximate: 2, incorrect: 4 }, 'intelligibility')).toBe('14 understood ÷ 20 judged (14 + 2 partly + 4 not understood) × 100 = 70%');
     expect(averageWorking([80, 70, 90], '%')).toBe('(80 + 70 + 90) ÷ 3 = 80%');
     expect(averageWorking(Array(10).fill(5), ' min')).toBe('50 (the 10 sessions added up) ÷ 10 = 5 min');
     expect(averageWorking([], '%')).toBeNull();

@@ -4,6 +4,7 @@ import { getGoalTypeDef, isCustomGoal } from './goal-types';
 import { gasLevelLabel } from './gas';
 import { commCountedFunctions, commCountedUses, countsCommEmerging, measuresCommUses, scoreStory, summarizeCommunicationFunctions } from './goal-constants';
 import { goalWordCategory, vocabUnitWord, vocabularySessionSummary } from './vocabulary-growth';
+import { intelligibilityResultText } from './intelligibility';
 
 /** The most trials a trial grid can have (the Number of Trials input's maximum). */
 export const MAX_TRIALS = 100;
@@ -40,7 +41,7 @@ export function applyFieldChange(captureType: string, data: Record<string, any>,
  * goalResponses (the same counting as Reports), so the card and the reports agree.
  */
 export function goalAccuracyText(
-  captureTypeOrGoal: string | { type: string; dataCaptureType?: string; customType?: CustomGoalType; commMeasure?: 'functions' | 'uses'; commCountsEmerging?: boolean; wordCategory?: Goal['wordCategory'] },
+  captureTypeOrGoal: string | { type: string; dataCaptureType?: string; customType?: CustomGoalType; commMeasure?: 'functions' | 'uses'; commCountsEmerging?: boolean; wordCategory?: Goal['wordCategory']; name?: string; smartGoal?: string },
   data: Record<string, any>,
 ): string {
   if (typeof captureTypeOrGoal === 'object' && isCustomGoal(captureTypeOrGoal)) {
@@ -92,6 +93,8 @@ export function goalAccuracyText(
       const skipped = story.notAssessed ? `, ${story.notAssessed} not assessed` : '';
       return `${story.percent.toFixed(1)}% (${story.points}/${story.maxPoints} points${skipped})`;
     }
+    case 'INTELLIGIBILITY':
+      return intelligibilityResultText(data, typeof captureTypeOrGoal === 'object' ? captureTypeOrGoal : null);
     case 'VOCABULARY_GROWTH': {
       const goalObj = typeof captureTypeOrGoal === 'object' ? captureTypeOrGoal : null;
       const cat = goalWordCategory(goalObj);

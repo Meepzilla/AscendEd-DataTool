@@ -116,6 +116,7 @@ export function formatGoalTarget(
   if (type === 'COMMUNICATION_TRIALS') return criterionTargetText(typeof typeOrGoal === 'object' ? typeOrGoal : {}, target);
   if (type === 'LANGUAGE_SAMPLE') return `MLU ≥ ${formatSampleLength(target, sampleUnit(typeof typeOrGoal === 'object' ? typeOrGoal : null))}`;
   if (type === 'ITEM_MASTERY') return `${target}% of items correct`;
+  if (type === 'INTELLIGIBILITY') return `${target}% intelligible`;
   if (type === 'VOCABULARY_GROWTH') {
     const cat = goalWordCategory(typeof typeOrGoal === 'object' ? typeOrGoal : null);
     return `≥ ${target} new ${vocabUnitWord(cat, target)}`;

@@ -78,6 +78,7 @@ const COUNT_FIELDS: Partial<Record<GoalType, { correct: string; incorrect: strin
   LANGUAGE_EXPRESSION: { correct: 'successfulResponses', incorrect: 'unsuccessfulResponses', approximate: 'approximate' },
   PHONOLOGICAL_PROCESSES: { correct: 'correctProductions', incorrect: 'incorrectProductions', approximate: 'approximate' },
   FEEDING_SWALLOWING: { correct: 'trialsAccepted', incorrect: 'trialsRefused' },
+  INTELLIGIBILITY: { correct: 'understood', incorrect: 'notUnderstood', approximate: 'partlyUnderstood' },
 };
 
 const FLUENCY_KEYS: Record<string, string> = { B: 'blocks', R: 'repetitions', H: 'prolongations', J: 'interjections' };
