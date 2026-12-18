@@ -138,6 +138,19 @@ def check_measure_types():
     assert mod.comm_by_uses('COMMUNICATION_FUNCTIONS', multi)
     assert not mod.comm_by_uses('COMMUNICATION_FUNCTIONS', 'the student will use at least 4 different communicative functions')
     assert mod.target_label('COMMUNICATION_FUNCTIONS', 3, None, True) == '3 uses (all functions)'
+    # Wording: blanks are ___, differences not deficits, and a criterion from the target when none is stated.
+    assert mod.tidy_text('By [date], the student will attend for x number of minutes with no more than x number of redirections with x% accuracy') \
+        == 'By [date], the student will attend for ___ minutes with no more than ___ redirections with ___% accuracy.'
+    assert mod.tidy_text('By [date], the student will use __________ (AAC device) for X minutes') == 'By [date], the student will use ___ (AAC device) for ___ minutes.'
+    assert 'visual processing differences' in mod.tidy_text('the student will compensate for visual deficits')
+    ending = ', as measured by SLP or teacher observation and data collection.'
+    assert mod.with_criterion('DISCRETE_TRIALS', 80, 'The student will ask questions' + ending) == 'The student will ask questions in 4 out of 5 opportunities' + ending
+    assert mod.with_criterion('LANGUAGE_EXPRESSION', 90, 'The student will name items' + ending) == 'The student will name items in 9 out of 10 opportunities' + ending
+    assert mod.with_criterion('QUALITATIVE_OBSERVATION', 4, 'The student will vary pitch' + ending) == 'The student will vary pitch, with a rating of at least 4 out of 5' + ending
+    assert mod.with_criterion('INTELLIGIBILITY', 80, 'The student will speak clearly' + ending) == 'The student will speak clearly, with at least 80% of their utterances understood' + ending
+    for stated in ('with 80% accuracy', 'in 4 out of 5 trials', 'during ___ natural opportunities', 'at least 3 times'):
+        assert mod.with_criterion('DISCRETE_TRIALS', 80, f'The student will ask {stated}' + ending) == f'The student will ask {stated}' + ending
+    assert mod.with_criterion('COMMUNICATION_COUNT', 3, 'The student will comment' + ending) == 'The student will comment' + ending
     print('PASS: MLU, per-period count and response-time goals get their measure types.')
 
 

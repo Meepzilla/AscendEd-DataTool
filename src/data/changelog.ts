@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.3",
+    date: "2026-12-18",
+    title: "Measurable Goal Bank Wording",
+    summary: "Goal bank goals that didn't say how success is measured now state it, and leftover placeholders are blanks.",
+    changes: [
+      { category: "improved", summary: "Success Criteria Stated", detail: "164 goal bank goals now say how success is measured, from their target: “in 4 out of 5 opportunities” for opportunity and accuracy goals, “with a rating of at least 4 out of 5” for rated goals, and “with at least 80% of their utterances understood” for intelligibility goals. Like other goal text, the wording follows the target when you change it." },
+      { category: "improved", summary: "Blanks and Wording", detail: "Placeholders written as x (“no more than x number of redirections with x% accuracy”, “for X minutes”) or as a long line are now ___ blanks you can fill in Edit Goal, and two cognitive goals describe visual processing and executive function differences rather than deficits. Your saved copies of these templates update by themselves unless you edited their text; goals already assigned to students keep their text." },
+    ],
+  },
+  {
     version: "5.12.2",
     date: "2026-12-18",
     title: "Goal Bank Measures Matched",
