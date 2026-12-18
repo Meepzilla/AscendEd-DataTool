@@ -114,4 +114,26 @@ describe('goal bank wording', () => {
     const { templates } = applyDefaultTemplateTextUpdates([copy(earlier), copy(`${earlier} Edited.`)] as never[]);
     expect(templates.map((t: { generatedSmartGoal: string }) => t.generatedSmartGoal)).toEqual([current.generatedSmartGoal, `${earlier} Edited.`]);
   });
+
+  it('gives stored copies of bank-0344 and bank-0350 the target that matches their 10/10 wording', () => {
+    const current = byBankId('bank-0344');
+    expect(current.sessionTargetValue).toBe(100);
+    const earlier = 'By [date], the student will demonstrate a swallow delay of only 1-2 seconds following thermal gustatory stimulation on 10/10 therapeutic trials to reduce the risk of food residue falling into the airway in 4 out of 5 opportunities, as measured by SLP or teacher observation and data collection.';
+    const copy = (id: string, extra: object) => ({ ...current, id, createdAt: new Date(), userId: 'u', ...extra });
+    const { templates, changed } = applyDefaultTemplateTextUpdates([
+      // Still the earlier wording and target: both update.
+      copy('a', { generatedSmartGoal: earlier, sessionTargetValue: 80 }),
+      // Text already updated by 5.12.4, target left at 80: the target updates.
+      copy('b', { sessionTargetValue: 80 }),
+      // A target the user chose: kept.
+      copy('c', { sessionTargetValue: 90 }),
+      // Text the user edited: kept, and so is its target.
+      copy('d', { generatedSmartGoal: `${earlier} Edited.`, sessionTargetValue: 80 }),
+    ] as never[]);
+    expect(changed).toBe(true);
+    expect(templates.map((t: { sessionTargetValue?: number }) => t.sessionTargetValue)).toEqual([100, 100, 90, 80]);
+    expect((templates[0] as { generatedSmartGoal: string }).generatedSmartGoal).toBe(current.generatedSmartGoal);
+    // A second pass changes nothing.
+    expect(applyDefaultTemplateTextUpdates(templates).changed).toBe(false);
+  });
 });

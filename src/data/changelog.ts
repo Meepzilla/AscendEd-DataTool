@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.5",
+    date: "2026-12-18",
+    title: "Swallow Delay Goal Targets",
+    summary: "The two swallow delay goals in the goal bank now have a target that matches their 10/10 trials wording on every device.",
+    changes: [
+      { category: "fixed", summary: "Swallow Delay Targets", detail: "Saved copies of the two swallow delay goals (after thermal gustatory or thermal tactile stimulation) still had a target of 80% after their wording changed to 10/10 therapeutic trials. They now have a target of 100%, unless you changed the target or the goal text yourself; goals already assigned to students keep their target." },
+    ],
+  },
+  {
     version: "5.12.4",
     date: "2026-12-18",
     title: "Reliability and Accuracy Fixes",
