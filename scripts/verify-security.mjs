@@ -106,9 +106,9 @@ function checkHeaders(label, headers) {
 }
 
 // 3. The HTTPS redirect Worker runs before the static files on Cloudflare.
-// Both deployments: the main site (wrangler.jsonc) and the pilot (wrangler.pilot.jsonc).
+// Every Worker config in the repository (wrangler*.jsonc), so one added later is checked too.
 {
-  for (const file of ['wrangler.jsonc', 'wrangler.pilot.jsonc']) {
+  for (const file of readdirSync('.').filter(name => /^wrangler.*\.jsonc$/.test(name)).sort()) {
     const config = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
     const wrangler = JSON.parse(config);
     if (wrangler.main !== 'worker/index.js') problems.push(`${file}: the HTTPS redirect Worker (worker/index.js) is not the main script`);

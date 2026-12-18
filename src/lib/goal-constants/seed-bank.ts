@@ -149,6 +149,17 @@ const BUILT_IN_TEXT_UPDATES: Record<string, string[]> = {
 };
 
 /**
+ * Goal bank templates whose target changed with their wording: the earlier built-in target. bank-0344 and bank-0350
+ * said "10/10 therapeutic trials" and had "in 4 out of 5 opportunities" (target 80) added on top; the added criterion
+ * was dropped in 5.12.4 and the target became 100 to match the text. A stored copy at the earlier target with the
+ * current (or earlier built-in) text gets the new target; one whose target or text the user changed is left alone.
+ */
+const BANK_TARGET_UPDATES: Record<string, { from: number }> = {
+  'bank-0344': { from: 80 },
+  'bank-0350': { from: 80 },
+};
+
+/**
  * Brings stored copies of built-in templates up to the current goal statement, where the stored one is still
  * the earlier built-in wording: a goal bank template whose text was tidied (see tidy_text in the importer), or an
  * original built-in template that had no goal statement. Text the user has edited is left alone, as are goals
@@ -171,12 +182,17 @@ export function applyDefaultTemplateTextUpdates<T extends GoalTemplate>(template
     };
     const statement = outdated('generatedSmartGoal');
     const description = outdated('smartGoalPrompt');
-    if (!statement && !description) return template;
+    const targetUpdate = template.bankId ? BANK_TARGET_UPDATES[template.bankId] : undefined;
+    const target = !!targetUpdate && template.sessionTargetValue === targetUpdate.from
+      && current.sessionTargetValue !== undefined && current.sessionTargetValue !== targetUpdate.from
+      && (statement || template.generatedSmartGoal === current.generatedSmartGoal);
+    if (!statement && !description && !target) return template;
     changed = true;
     return {
       ...template,
       ...(statement ? { generatedSmartGoal: current.generatedSmartGoal } : {}),
       ...(description ? { smartGoalPrompt: current.smartGoalPrompt } : {}),
+      ...(target ? { sessionTargetValue: current.sessionTargetValue } : {}),
     };
   });
   return { templates: updated, changed };

@@ -67,5 +67,5 @@ The teacher enters every item below, and all of it stays on the device. The app 
 - [ ] Send them the IT Overview, this page, the Accessibility Conformance Report and the link to the in-app Privacy page (Settings → Privacy).
 - [ ] If they use the SDPC NDPA: paste Exhibit A and fill Exhibit B from the tables above.
 - [ ] Ask whether they want hosting moved to a district Cloudflare or GitHub account before signing.
-- [ ] If IT approves a specific version, deploy it to the pinned pilot address (docs/pilot-build.md in the repository) so the pilot iPad stays on that version.
+- [ ] Install the app on the pilot iPad from the main address (tallymetrics.devinllewis-git.workers.dev); there is no separate pilot address any more.
 - [ ] Turn on passcode protection on every iPad that holds real student data.

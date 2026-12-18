@@ -239,8 +239,8 @@ describe('Cloudflare Worker and asset configuration', () => {
     expect(source).toMatch(/env\.ASSETS\.fetch\(request\)/);
   });
 
-  it('both Workers (main and pilot) publish only out/, behind the redirect Worker, with no secrets in vars', () => {
-    for (const file of ['wrangler.jsonc', 'wrangler.pilot.jsonc']) {
+  it('the Worker publishes only out/, behind the redirect Worker, with no secrets in vars', () => {
+    for (const file of ['wrangler.jsonc']) {
       const config = JSON.parse(read(file).replace(/^\s*\/\/.*$/gm, '')) as {
         main?: string; assets?: { directory?: string; run_worker_first?: boolean }; vars?: Record<string, string>;
       };
