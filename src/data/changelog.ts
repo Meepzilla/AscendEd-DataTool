@@ -9,6 +9,21 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.4",
+    date: "2026-12-18",
+    title: "Reliability and Accuracy Fixes",
+    summary: "Fixes from a code review: the storage name update, deleting data, imports and exports, count and trial conversions, Intelligibility reports and the student profile.",
+    changes: [
+      { category: "fixed", summary: "Storage Name Update", detail: "The one-time update to the new storage names no longer stops an already-updated or new device from opening when its storage briefly can't be checked, moves a nearly full device one value at a time instead of failing, and works in a browser without the offline service worker. If it still can't finish, Save a copy of my data keeps the data as stored before you free space." },
+      { category: "fixed", summary: "Delete All Data", detail: "Delete All Data and erasing data after forgotten passcodes also delete a database left under the old storage names, so its records can't come back on a later launch. If another tab holds it open, nothing is deleted and you're told to close other tabs. Error messages now show on every screen." },
+      { category: "fixed", summary: "Imports, Exports and Backups", detail: "De-identified session exports keep listener, task, unit and converted-count codes; service minutes import exactly; very long pasted goal text, deeply nested backups, odd spreadsheet names and huge PDFs can't slow the app down or lock it up; backups with damaged dates or repeated records restore cleanly; and session imports stop reading past the row limit." },
+      { category: "fixed", summary: "Counts and Trials", detail: "Switching a goal between compatible types or from counts to trials keeps what's being entered in Data Entry and drafts; converted sessions merge, edit and show their details correctly; sessions with a count of 0 or missed sessions convert sensibly; Communication Opportunities and Communication Trials convert both ways; and the repair criterion is scored as repaired." },
+      { category: "fixed", summary: "Intelligibility", detail: "Each session keeps the listener, task and unit it was measured with, so editing the goal text later doesn't change past sessions. Intelligibility is no longer pooled with correct/incorrect trials in the All Trial Goals charts, its own charts say Understood, Partly understood and Not understood, and a new panel compares familiar and unfamiliar listeners. Fractional or invalid counts are ignored the same way everywhere, and report sentences name the speech task." },
+      { category: "fixed", summary: "Goal Bank Updates", detail: "Template updates keep a capture type or target you changed, goal bank names are tidied like their goal text, and two swallowing goals no longer state two different criteria." },
+      { category: "fixed", summary: "Student Profile", detail: "Goal cards match Reports: a latency session with no response breaks the streak and is shown as No response, same-day sessions keep their order, and missed sessions are left out. Values show as Reports writes them (such as +1 for an attainment level). View in Reports opens that goal, and archived students and goals don't link to pages that hide them. Recent sessions count only goals with data and show service minutes from a service split. Service lines show last period and any shortfall, a deadline due today says Today, and unreadable IEP dates are left out instead of showing NaN." },
+    ],
+  },
+  {
     version: "5.12.3",
     date: "2026-12-18",
     title: "Measurable Goal Bank Wording",

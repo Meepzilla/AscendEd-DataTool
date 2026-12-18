@@ -171,6 +171,12 @@ export function daysUntil(date: string, now = new Date()): number {
   return Math.round((dateValue(date) - today) / 86_400_000);
 }
 
+/** The IEP details with any date that can't be read (a bad import) left out, so nothing shows "NaN days" or "Invalid Date". */
+export function readableIepDates(iep: StudentIep | undefined): StudentIep {
+  const readable = (date?: string) => (date && Number.isFinite(daysUntil(date)) ? date : undefined);
+  return { ...iep, iepDate: readable(iep?.iepDate), annualReviewDate: readable(iep?.annualReviewDate), reevaluationDate: readable(iep?.reevaluationDate) };
+}
+
 /** e.g. "2 h 15 min", "45 min". The total is rounded first, so 119.6 shows "2 h", never "1 h 60 min". */
 export function formatMinutes(minutes: number): string {
   const total = Math.round(minutes);

@@ -285,6 +285,37 @@ describe('moving to the current storage names', () => {
     expect([...idb.snapshotMemoryDatabases().stores.keys()].some(key => key.startsWith('tallymetrics/'))).toBe(false);
   }, 30000);
 
+  it('moves the smallest values first when moving one at a time', async () => {
+    await legacyDevice();
+    storage.setItem('ascended_drafts_u', 'x'.repeat(3000));
+    const order: string[] = [];
+    const setItem = storage.setItem.bind(storage);
+    let first = true;
+    storage.setItem = (key: string, value: string) => {
+      // Full on the first pass's first copy, so the move goes one value at a time.
+      if (first && key.startsWith('tallymetrics_')) { first = false; throw new DOMException('full', 'QuotaExceededError'); }
+      if (key.startsWith('tallymetrics_') && key !== names.NAMES_FLAG_KEY) order.push(key);
+      setItem(key, value);
+    };
+    expect(await migration.moveToCurrentNames(alone)).toBe('moved');
+    storage.setItem = setItem;
+    const sizes = order.map(key => storage.getItem(key)!.length);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    expect(order[order.length - 1]).toBe('tallymetrics_drafts_u');
+  }, 30000);
+
+  it('saves a copy of the old-name values exactly as stored when the move fails', async () => {
+    await legacyDevice('correct horse');
+    const before = Object.fromEntries(keysStartingWith('ascended_').map(key => [key, storage.getItem(key)]));
+    const copy = migration.legacyDataCopy(new Date(2026, 11, 18));
+    expect(copy.fileName).toBe('Tallymetrics-device-copy_2026-12-18.json');
+    const parsed = JSON.parse(copy.text);
+    expect(parsed.format).toBe('tallymetrics-device-copy');
+    expect(parsed.localStorage).toEqual(before);
+    // Nothing on the device changed.
+    expect(Object.fromEntries(keysStartingWith('ascended_').map(key => [key, storage.getItem(key)]))).toEqual(before);
+  }, 30000);
+
   it('Delete All Data removes a leftover old database too, so the next launch never moves its records back', async () => {
     await legacyDevice();
     await migration.moveToCurrentNames(alone);

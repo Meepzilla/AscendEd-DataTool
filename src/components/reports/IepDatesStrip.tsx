@@ -6,6 +6,7 @@ import { CalendarClock } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { formatDateOnly } from '@/lib/helpers';
 import { studentProfileLink } from '@/lib/student-nav';
+import { readableIepDates } from '@/lib/student-overview';
 import { DueBadge } from '@/components/student-profile/IepDetails';
 
 // The report student's IEP dates (student profile → Overview → Edit IEP Details), so an approaching annual
@@ -13,7 +14,7 @@ import { DueBadge } from '@/components/student-profile/IepDetails';
 // dashboard's Due Soon: red when overdue, amber within 30 days.
 
 export default function IepDatesStrip({ student }: { student: Pick<Student, 'id' | 'iep'> }) {
-  const iep = student.iep;
+  const iep = readableIepDates(student.iep);
   const hasDates = !!(iep?.iepDate || iep?.annualReviewDate || iep?.reevaluationDate);
 
   return (

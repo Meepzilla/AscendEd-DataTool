@@ -102,7 +102,7 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
         .join('; ') : '',
       'Activity': session.activity,
       'Session Notes': session.notes,
-      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',
+      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason] ?? MISSED_REASON_SHORT.other}` : 'Held',
       'Access Barriers': formatAccessBarriers(session.accessBarriers),
     };
     if (!session.goals || session.goals.length === 0) return [{ ...base, 'Goal Name': session.missed ? 'N/A (Missed session)' : 'N/A (No goals recorded)' }];
@@ -142,9 +142,9 @@ export interface SessionCsvOptions {
 // Numbers, booleans, and arrays of those survive a de-identified export, plus the lists of fixed codes below
 // (deidentifiedCodeList): every other string or object in goal data is free text (or could hold it), so it is
 // dropped rather than guessed at.
-function deidentifiedGoalValue(key: string, value: unknown): unknown {
+function deidentifiedGoalValue(key: string, value: unknown, captureType: string): unknown {
   if (typeof value === 'number' || typeof value === 'boolean') return value;
-  if (typeof value === 'string' && DEIDENTIFIED_CODES[key]?.includes(value)) return value;
+  if (typeof value === 'string' && deidentifiedCodes(key, captureType)?.includes(value)) return value;
   if (Array.isArray(value) && value.every(v => v === null || typeof v === 'number' || typeof v === 'boolean')) {
     return JSON.stringify(value);
   }
@@ -153,11 +153,20 @@ function deidentifiedGoalValue(key: string, value: unknown): unknown {
 
 // Goal data strings that are always one of a fixed set of codes (never typed), kept in a de-identified export.
 const DEIDENTIFIED_CODES: Record<string, readonly string[]> = {
-  unit: ['words', 'morphemes', 'utterances'],
   listener: ['familiar', 'unfamiliar'],
   task: ['words', 'sentences', 'conversation'],
   countConverted: ['COMMUNICATION_OPPORTUNITIES', 'COMMUNICATION_TRIALS'],
 };
+
+// `unit` means a different thing per goal type: Intelligibility judges words or utterances; a language sample
+// (built in, or a custom utterances goal) counts words or morphemes.
+const INTELLIGIBILITY_UNITS: readonly string[] = ['words', 'utterances'];
+const SAMPLE_UNITS: readonly string[] = ['words', 'morphemes'];
+
+function deidentifiedCodes(key: string, captureType: string): readonly string[] | undefined {
+  if (key === 'unit') return captureType === 'INTELLIGIBILITY' ? INTELLIGIBILITY_UNITS : SAMPLE_UNITS;
+  return DEIDENTIFIED_CODES[key];
+}
 
 const TRIAL_STATUS_CODES: readonly unknown[] = ['correct', 'incorrect', 'approximate', 'untouched'] satisfies TrialStatus[];
 
@@ -189,14 +198,15 @@ export function deidentifiedSessionRows(sessions: SessionData[]): Record<string,
       'Start Time': session.time,
       'End Time': session.endTime || 'N/A',
       'Minutes': sessionMinutes(session),
-      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',
+      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason] ?? MISSED_REASON_SHORT.other}` : 'Held',
       'Access Barriers': formatAccessBarriers(session.accessBarriers),
     };
     if (!session.goals || session.goals.length === 0) return [{ ...base, 'Goal ID': '' }];
     return session.goals.map(goalData => {
       const goalFields: Record<string, unknown> = {};
+      const captureType = goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType, goalData.data);
       Object.entries(goalData.data || {}).forEach(([key, value]) => {
-        const kept = deidentifiedGoalValue(key, value) ?? deidentifiedCodeList(key, value);
+        const kept = deidentifiedGoalValue(key, value, captureType) ?? deidentifiedCodeList(key, value);
         if (kept !== undefined) goalFields[`Goal Data: ${key.replace(/([A-Z])/g, ' $1').trim()}`] = kept;
       });
       return {

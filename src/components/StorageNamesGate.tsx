@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { moveToCurrentNames, type StorageNamesOutcome } from '@/lib/storage-name-migration';
+import { legacyDataCopy, moveToCurrentNames, type StorageNamesOutcome } from '@/lib/storage-name-migration';
 import { Button } from '@/components/ui/button';
+import { saveTextFile } from '@/lib/save-file';
 
 // Holds the app back until the device's stored data is under the current names (storage-name-migration.ts). On a
 // device that is already, this is one quick check. When the data moves, the page reloads. The app never starts while
@@ -47,6 +48,11 @@ export async function isOnlyAppWindow(): Promise<boolean> {
       resolve(false);
     }
   });
+}
+
+function downloadDeviceCopy() {
+  const { fileName, text } = legacyDataCopy();
+  void saveTextFile(fileName, text).catch(() => false);
 }
 
 type GateState = 'checking' | 'ready' | Extract<StorageNamesOutcome, 'not-alone' | 'failed'>;
@@ -115,7 +121,15 @@ export default function StorageNamesGate({ children }: { children: React.ReactNo
               Your data couldn&apos;t be moved to the new name, so nothing was changed and it is all still on this device.
               This can happen when the device&apos;s storage is full: free some space, then try again.
             </p>
-            <Button type="button" onClick={() => void attempt()}>Try again</Button>
+            <p className="text-sm text-muted-foreground">
+              Before freeing space, you can save a copy of the data as it is stored on this device (anything protected
+              by your passcode stays encrypted in it). Keep it somewhere safe: it is for getting help if something goes
+              wrong, not a backup you can restore in Settings.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void attempt()}>Try again</Button>
+              <Button type="button" variant="outline" onClick={downloadDeviceCopy}>Save a copy of my data</Button>
+            </div>
           </>
         )}
       </div>

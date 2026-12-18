@@ -155,8 +155,12 @@ function copyAllKeys(keys: string[]) {
  */
 function moveKeysOneByOne(keys: string[]): boolean {
   const moved: { key: string; value: string; target: string }[] = [];
+  // Smallest values first: the settings and flags move before the large list values, so a value too large to fit
+  // is reached last (and everything is put back).
+  const size = (key: string) => localStorage.getItem(key)?.length ?? 0;
+  const bySize = [...keys].sort((a, b) => size(a) - size(b));
   try {
-    for (const key of keys) {
+    for (const key of bySize) {
       const value = localStorage.getItem(key);
       if (value === null) continue;
       const target = currentStorageName(key);
@@ -201,4 +205,23 @@ function moveLeftovers(keys: string[], hasDatabase: boolean): Promise<StorageNam
   // The database was copied before the switch was recorded, so the old one is only a leftover.
   const deleted = hasDatabase ? idb.deleteDatabase(LEGACY_DB_NAME) : Promise.resolve(true);
   return deleted.then(() => (moved ? 'moved' : 'current'));
+}
+
+/**
+ * The values under the old names, exactly as stored (encrypted ones stay encrypted), as a file the person can keep
+ * when the move can't finish (storage full): a copy of their data off the device before they free space. Nothing is
+ * read through the app or written back.
+ */
+export function legacyDataCopy(now = new Date()): { fileName: string; text: string } {
+  const values: Record<string, string> = {};
+  for (const key of legacyStorageKeys()) {
+    const value = localStorage.getItem(key);
+    if (value !== null) values[key] = value;
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return {
+    fileName: `Tallymetrics-device-copy_${stamp}.json`,
+    text: JSON.stringify({ format: 'tallymetrics-device-copy', version: 1, savedAt: now.toISOString(), localStorage: values }),
+  };
 }

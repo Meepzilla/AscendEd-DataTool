@@ -51,6 +51,18 @@ describe('de-identified session CSV', () => {
     expect(row['Attendance']).toBe('Held');
   });
 
+  it('keeps a unit only from the codes of the goal\'s own type', () => {
+    const rows = deidentifiedSessionRows([session({
+      goals: [
+        { goalId: 'i1', goalName: 'Intelligibility', goalType: 'INTELLIGIBILITY', data: { understood: 3, unit: 'morphemes' } },
+        { goalId: 'i2', goalName: 'Intelligibility', goalType: 'INTELLIGIBILITY', data: { understood: 3, unit: 'utterances' } },
+        { goalId: 'm1', goalName: 'MLU', goalType: 'LANGUAGE_SAMPLE', data: { unit: 'morphemes' } },
+        { goalId: 'm2', goalName: 'MLU', goalType: 'LANGUAGE_SAMPLE', data: { unit: 'utterances' } },
+      ],
+    })]);
+    expect(rows.map(r => r['Goal Data: unit'])).toEqual([undefined, 'utterances', 'morphemes', undefined]);
+  });
+
   it('keeps Communication Trials codes and item results, never typed mode names, item names or notes', () => {
     const rows = deidentifiedSessionRows([session({
       sessionId: 's4', studentId: 'st1', studentName: 'Ava Example',
