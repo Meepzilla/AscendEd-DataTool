@@ -113,6 +113,31 @@ def check_intelligibility_types():
     print('PASS: intelligibility goals are classified by what they measure.')
 
 
+def check_measure_types():
+    """MLU goals are Language Samples, one function used N times per period is a count, seconds to respond is Response Time."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('import_goal_bank', SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    aided = 'given aided language input and 10 seconds of wait time, the student will use spoken words, AAC, or signs to '
+    def kind(area, text):
+        b = mod.classify_behavior(area, text)
+        return (b[0], b[1]) if b else (mod.classify(area, text)[0], None)
+    assert kind('Expressive Language', 'the student will increase their Mean Length of Utterance (MLU) to ___ words') == ('LANGUAGE_SAMPLE', None)
+    assert mod.target_for('LANGUAGE_SAMPLE', 'increase their MLU to ___ words') == 3
+    assert mod.target_for('LANGUAGE_SAMPLE', 'an MLU of at least 4 morphemes') == 4
+    assert kind('Aided Language', aided + 'reject at least 3 times per instructional period') == ('COMMUNICATION_COUNT', 'increase')
+    assert mod.target_for('COMMUNICATION_COUNT', aided + 'reject at least 3 times per instructional period') == 3
+    # Several functions together stay Communication Functions.
+    assert kind('Aided Language', aided + 'reject, request, be social, or share information at least 3 times per instructional period')[0] == 'COMMUNICATION_FUNCTIONS'
+    assert kind('Receptive Language', 'the student will follow the command "hands down" within ___ seconds of the prompt') == ('RESPONSE_TIME', 'decrease')
+    assert mod.target_for('RESPONSE_TIME', 'within ___ seconds of the prompt') == 5
+    # Seconds as a condition on scored trials stay trials.
+    assert kind('Receptive Language', 'the student will follow directions within 10 seconds across 4 out of 5 trials')[0] == 'LANGUAGE_COMPREHENSION'
+    print('PASS: MLU, per-period count and response-time goals get their measure types.')
+
+
 if __name__ == '__main__':
     main()
     check_intelligibility_types()
+    check_measure_types()
