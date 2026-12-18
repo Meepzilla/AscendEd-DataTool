@@ -3,7 +3,7 @@ import {
   goalIntelligibilitySettings, intelligibilityResultText, intelligibilitySentences, intelligibilitySummary, sessionIntelligibilitySettings,
 } from '../intelligibility';
 import { INTELLIGIBILITY_TEMPLATES } from '../goal-constants/intelligibility';
-import { DEFAULT_GOAL_TEMPLATES } from '../goal-constants/seed-bank';
+import { DEFAULT_GOAL_TEMPLATES, applyDefaultTemplateUpdates } from '../goal-constants/seed-bank';
 import { GOAL_TYPES, GOAL_TYPES_WITHOUT_PROMPT_COUNTERS } from '../goal-constants';
 import { getGoalTypeDef } from '../goal-types';
 import { goalAccuracyText } from '../goal-input-logic';
@@ -97,5 +97,29 @@ describe('intelligibility goal type', () => {
     ]);
     expect(intelligibilitySentences('Ava', g, [{ understood: 3, notUnderstood: 1 }, { understood: 4, notUnderstood: 0 }])[1])
       .toBe('Speech was judged by a familiar listener in every session.');
+  });
+
+  it('switches the goal bank goals about being understood, and updates stored copies of them', () => {
+    const typeOf = (name: string) => DEFAULT_GOAL_TEMPLATES.find(t => t.name === name);
+    const switched = [
+      'Maintain clear intelligibility while increasing their speech rate and sentence complexity…',
+      'Use pacing strategies (e.g., pacing board, tapping) to maintain an intelligible speaking…',
+      'Use clear slow speech and pausing to gather their thoughts to improve their…',
+    ];
+    for (const name of switched) expect(typeOf(name), name).toMatchObject({ type: 'INTELLIGIBILITY', sessionTargetValue: 80 });
+    // Scored by a sound's accuracy, so articulation (it was a 1-5 rating).
+    expect(typeOf('Successfully produce final consonants in CVC words')).toMatchObject({ type: 'ARTICULATION', sessionTargetValue: 80 });
+
+    const stored = [
+      { id: 't1', name: switched[0], type: 'QUALITATIVE_OBSERVATION', isDefault: true, sessionTargetValue: 4, smartGoalPrompt: '', generatedSmartGoal: '', createdAt: new Date(), userId: 'u' },
+      { id: 't2', name: switched[2], type: 'ARTICULATION', isDefault: true, sessionTargetValue: 80, smartGoalPrompt: '', generatedSmartGoal: '', createdAt: new Date(), userId: 'u' },
+      // Changed to another type by the user: left alone.
+      { id: 't3', name: switched[1], type: 'COGNITIVE', isDefault: true, sessionTargetValue: 4, smartGoalPrompt: '', generatedSmartGoal: '', createdAt: new Date(), userId: 'u' },
+    ] as never[];
+    const { templates, changed } = applyDefaultTemplateUpdates(stored);
+    expect(changed).toBe(true);
+    expect(templates.map((t: { type: string; sessionTargetValue?: number }) => [t.type, t.sessionTargetValue])).toEqual([
+      ['INTELLIGIBILITY', 80], ['INTELLIGIBILITY', 80], ['COGNITIVE', 4],
+    ]);
   });
 });

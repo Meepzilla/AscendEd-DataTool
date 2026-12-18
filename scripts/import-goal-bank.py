@@ -49,7 +49,7 @@ TYPE_LABELS = {
     'COGNITIVE': 'Cognitive', 'COMMUNICATION_FUNCTIONS': 'Communication Functions', 'STORY_ELEMENTS': 'Story Elements',
     'BEHAVIOR_FREQUENCY': 'Behavior Frequency', 'BEHAVIOR_DURATION': 'Behavior Duration', 'BEHAVIOR_ABC': 'Behavior ABC',
     'COMMUNICATION_COUNT': 'Communication Count', 'COMMUNICATION_DURATION': 'Communication Duration',
-    'COMMUNICATION_OPPORTUNITIES': 'Communication Opportunities',
+    'COMMUNICATION_OPPORTUNITIES': 'Communication Opportunities', 'INTELLIGIBILITY': 'Intelligibility',
 }
 
 RECEPTIVE_AREAS = {'Receptive Language', 'Auditory Discrimination', 'Reading Comprehension & Symbols', 'Nonverbal, Figurative & Inference', 'Figurative Language'}
@@ -152,8 +152,15 @@ def classify(area, text):
 
     if area == 'Dysphagia & Swallowing':
         return 'FEEDING_SWALLOWING', 'Feeding/swallowing goal: trials accepted vs refused'
-    if area in ('Articulation', 'Intelligibility'):
+    if area == 'Intelligibility':
+        return 'INTELLIGIBILITY', 'How much of the speech a listener understands: words or utterances understood'
+    if area == 'Articulation':
         return 'ARTICULATION', 'Speech sound accuracy: correct, approximate and incorrect productions'
+    # Speech worked on to be understood: a sound's accuracy is articulation; otherwise it is how much is understood.
+    if area in ('Speech & Voice', 'Fluency') and 'intelligib' in t:
+        if accuracy:
+            return 'ARTICULATION', 'Speech sound accuracy toward intelligibility: correct, approximate and incorrect productions'
+        return 'INTELLIGIBILITY', 'How much of the speech a listener understands: words or utterances understood'
     if area == 'Phonology':
         return 'PHONOLOGICAL_PROCESSES', 'Target phonological process: correct vs incorrect productions'
     if area == 'Phonological Awareness':
@@ -454,7 +461,7 @@ def main():
         type_updates = []
     existing = set(re.findall(r"name: '((?:[^'\\]|\\.)*)'", ''.join(
         open(f'src/lib/goal-constants/{f}.ts').read() for f in
-        ['articulation', 'fluency', 'language', 'observation', 'phonological', 'trials', 'feeding', 'aac', 'cognitive', 'communication', 'story-elements'])))
+        ['articulation', 'fluency', 'language', 'observation', 'phonological', 'trials', 'feeding', 'aac', 'cognitive', 'communication', 'story-elements', 'intelligibility'])))
     groups = {}
     for r in rows:
         r['Goal text'] = tidy_text(r['Goal text'])

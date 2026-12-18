@@ -194,5 +194,21 @@
  {
   "name": "Sustain engagement for ___ minutes with regulation supports in place",
   "fromType": "BEHAVIOR_DURATION"
+ },
+ {
+  "name": "Successfully produce final consonants in CVC words",
+  "fromType": "QUALITATIVE_OBSERVATION"
+ },
+ {
+  "name": "Maintain clear intelligibility while increasing their speech rate and sentence complexity…",
+  "fromType": "QUALITATIVE_OBSERVATION"
+ },
+ {
+  "name": "Use pacing strategies (e.g., pacing board, tapping) to maintain an intelligible speaking…",
+  "fromType": "QUALITATIVE_OBSERVATION"
+ },
+ {
+  "name": "Use clear slow speech and pausing to gather their thoughts to improve their…",
+  "fromType": "ARTICULATION"
  }
 ]
