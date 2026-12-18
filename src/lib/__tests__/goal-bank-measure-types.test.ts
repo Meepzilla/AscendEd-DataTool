@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GOAL_TEMPLATES, applyDefaultTemplateUpdates } from '../goal-constants/seed-bank';
+import { DEFAULT_GOAL_TEMPLATES, applyDefaultTemplateTextUpdates, applyDefaultTemplateUpdates } from '../goal-constants/seed-bank';
 
 const byBankId = (id: string) => DEFAULT_GOAL_TEMPLATES.find(t => t.bankId === id)!;
 
@@ -48,5 +48,36 @@ describe('goal bank goals matched to their measure types', () => {
     expect(templates.map((t: { commMeasure?: string }) => t.commMeasure)).toEqual(['uses', 'functions', undefined, undefined]);
     // A second pass changes nothing.
     expect(applyDefaultTemplateUpdates(templates).changed).toBe(false);
+  });
+});
+
+describe('goal bank wording', () => {
+  const bank = DEFAULT_GOAL_TEMPLATES.filter(t => t.bankId);
+  const trialOrRating = new Set(['DISCRETE_TRIALS', 'COMMUNICATION_OPPORTUNITIES', 'LANGUAGE_COMPREHENSION', 'LANGUAGE_EXPRESSION', 'AAC',
+    'ARTICULATION', 'PHONOLOGICAL_PROCESSES', 'FEEDING_SWALLOWING', 'QUALITATIVE_OBSERVATION', 'COGNITIVE', 'INTELLIGIBILITY']);
+  const stated = /\d+\s*%|___\s*%|\b(\d+|___) (out )?of (\d+|___)\b|at least|no more than|rating|within (\d+|___)|\bMLU\b|(\d+|___) times|accuracy|\d+ (trials|turns|exchanges)|\b(\d+|___) (\w+ )?opportunities/i;
+
+  it('states how success is measured in every opportunity, accuracy and rating goal', () => {
+    const missing = bank.filter(t => trialOrRating.has(t.type) && !stated.test(t.generatedSmartGoal)).map(t => t.bankId);
+    expect(missing).toEqual([]);
+    expect(byBankId('bank-0156').generatedSmartGoal).toContain('preference questions in 4 out of 5 opportunities, as measured by');
+    expect(byBankId('bank-0296').generatedSmartGoal).toContain('unfamiliar listeners, with a rating of at least 4 out of 5, as measured by');
+    expect(byBankId('bank-0295').generatedSmartGoal).toContain('with at least 80% of their utterances understood, as measured by');
+  });
+
+  it('writes every blank as ___ and uses no deficit wording', () => {
+    for (const t of bank) {
+      expect(t.generatedSmartGoal, t.bankId).not.toMatch(/\b[xX] number\b|\b[xX]%|\bfor X minutes|_{4,}|deficit/);
+    }
+    expect(byBankId('bank-0359').generatedSmartGoal).toContain('for ___ minutes when given no more than ___ redirections with ___% accuracy');
+    expect(byBankId('bank-0374').generatedSmartGoal).toContain('compensate for visual processing differences');
+  });
+
+  it('updates stored copies still in the earlier wording, and keeps text the user edited', () => {
+    const current = byBankId('bank-0156');
+    const earlier = 'By [date], using multimodal communication, the student will accurately answer “yes/no” questions regarding objective facts (e.g., “Is this a dog?”) rather than just preference questions, as measured by SLP or teacher observation and data collection.';
+    const copy = (text: string) => ({ ...current, id: text.length.toString(), createdAt: new Date(), userId: 'u', generatedSmartGoal: text });
+    const { templates } = applyDefaultTemplateTextUpdates([copy(earlier), copy(`${earlier} Edited.`)] as never[]);
+    expect(templates.map((t: { generatedSmartGoal: string }) => t.generatedSmartGoal)).toEqual([current.generatedSmartGoal, `${earlier} Edited.`]);
   });
 });

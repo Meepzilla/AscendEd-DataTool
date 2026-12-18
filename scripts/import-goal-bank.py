@@ -99,6 +99,16 @@ def tidy_text(text, name=False):
     s = s.replace('/ /', '/___/')
     if name:
         return s
+    # Blanks left as "x" or a long line ("no more than x number of redirections with x% accuracy", "for X minutes",
+    # "__________ (AAC device)") are "___" like every other blank, so Edit Goal can fill them in.
+    s = re.sub(r'(?:\b[xX]|___) number of\b', '___', s)
+    s = re.sub(r'\b[xX]%', '___%', s)
+    s = re.sub(r'\bfor X minutes\b', 'for ___ minutes', s)
+    s = re.sub(r'_{4,}\s*(?=\()', '___ ', s)
+    s = re.sub(r'_{4,}', '___', s)
+    # Differences rather than deficits.
+    s = s.replace('compensate for visual deficits', 'compensate for visual processing differences')
+    s = s.replace('executive function deficits', 'executive function differences')
     s = re.sub(r'(?<=[.!?] )STUDENT\b|^STUDENT\b', 'The student', s)
     s = re.sub(r'\bSTUDENT\b', 'the student', s)
     s = re.sub(r'(?<![Tt]he )(?<!’s )(?<!\'s )\bstudent will\b', 'the student will', s)
@@ -238,6 +248,43 @@ def target_for(goal_type, text):
     if m and int(m.group(2)) > 0:
         return round(int(m.group(1)) / int(m.group(2)) * 100)
     return 80
+
+
+# Goal types measured from scored opportunities or a 1-5 rating: a goal of these types that states no criterion gets
+# one from its target, so the goal text says how success is measured.
+TRIAL_CRITERION_TYPES = {'DISCRETE_TRIALS', 'COMMUNICATION_OPPORTUNITIES', 'LANGUAGE_COMPREHENSION', 'LANGUAGE_EXPRESSION',
+                         'AAC', 'ARTICULATION', 'PHONOLOGICAL_PROCESSES', 'FEEDING_SWALLOWING'}
+RATING_CRITERION_TYPES = {'QUALITATIVE_OBSERVATION', 'COGNITIVE'}
+STATED_CRITERION = (r'\d+\s*%', r'___\s*%', r'\b(\d+|___) (out )?of (\d+|___)\b', r'at least', r'no more than', r'rating',
+                    r'within (\d+|___)', r'\bmlu\b', r'(\d+|___) times', r'accuracy', r'\d+ (trials|turns|exchanges)', r'\b(\d+|___) (\w+ )?opportunities')
+
+
+def fraction_of(percent):
+    """80 -> (4, 5): the same as percentAsFraction in goal-blanks.ts, for whole percentages."""
+    from math import gcd
+    for den in (5, 10, 4, 3, 20):
+        num = percent * den / 100
+        if num == int(num) and num > 0:
+            return int(num), den
+    g = gcd(percent, 100)
+    return percent // g, 100 // g
+
+
+def with_criterion(goal_type, target, text):
+    """The goal text with a success criterion from the target, when it states none."""
+    if has(text.lower(), *STATED_CRITERION):
+        return text
+    if goal_type in TRIAL_CRITERION_TYPES:
+        num, den = fraction_of(target)
+        phrase = f' in {num} out of {den} opportunities'
+    elif goal_type in RATING_CRITERION_TYPES:
+        phrase = f', with a rating of at least {target} out of 5'
+    elif goal_type == 'INTELLIGIBILITY':
+        phrase = f', with at least {target}% of their utterances understood'
+    else:
+        return text
+    return re.sub(r',? as measured by', phrase + ', as measured by', text, count=1) if ' as measured by' in text \
+        else text.rstrip('.') + phrase + '.'
 
 
 def comm_by_uses(goal_type, text):
@@ -523,6 +570,8 @@ def main():
     for r, name, goal_type, direction, reason, text in pending:
         bank_id = assigned[name]
         target = target_for(goal_type, text)
+        purpose_text = text
+        text = with_criterion(goal_type, target, text)
         old_type = previous_types.get(name)
         if old_type and old_type != goal_type and {'name': name, 'fromType': old_type} not in type_updates:
             type_updates.append({'name': name, 'fromType': old_type})
@@ -530,7 +579,7 @@ def main():
             'name': name, 'type': goal_type, 'isDefault': True, 'sessionTargetValue': target,
             **({'targetDirection': direction} if direction else {}),
             **({'commMeasure': 'uses'} if comm_by_uses(goal_type, text) else {}),
-            'smartGoalPrompt': first_sentence(r['Purpose']) if r['Purpose'].strip() else text,
+            'smartGoalPrompt': first_sentence(r['Purpose']) if r['Purpose'].strip() else purpose_text,
             'generatedSmartGoal': text, 'category': r['Skill area'], 'source': r['Set'], 'bankId': bank_id,
         })
         tags = {k: r[k] for k in ['Communication function', 'Modality', 'Context', 'Partner', 'Independence', 'Supports', 'Complexity'] if r[k].strip()}
