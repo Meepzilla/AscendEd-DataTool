@@ -47,8 +47,15 @@ export function convertedRowDefaults(goal: Pick<Goal, 'plan'>): Pick<CommTrial, 
 export function isUnconvertedCount(goal: Pick<Goal, 'type' | 'dataCaptureType'>, data: Record<string, any> | undefined): boolean {
   if (!TRIAL_TYPES.has(captureTypeOf(goal)) || data?.countConverted === captureTypeOf(goal)) return false;
   if ((recordedCount(data) ?? 0) === 0) return false;
-  return captureTypeOf(goal) === 'COMMUNICATION_TRIALS' ? commTrials(data).length === 0 : !Array.isArray(data?.trials);
+  return captureTypeOf(goal) === 'COMMUNICATION_TRIALS' ? commTrials(data).length === 0 : !isGrid(data?.trials);
 }
+
+/** Trials the Opportunities grid can read: a list of trial statuses (Communication Trials rows are objects). */
+const isGrid = (trials: unknown): trials is string[] => Array.isArray(trials) && trials.every(t => typeof t === 'string');
+
+// An Opportunities grid trial as a Communication Trials outcome, scored as the grid scores it (an approximation
+// isn't a success there); an unscored trial becomes no row.
+const GRID_OUTCOME: Record<string, CommTrial['outcome'] | undefined> = { correct: 'correct', approximate: 'incorrect', incorrect: 'incorrect' };
 
 /**
  * One session's count data as the goal's trials, marked with the method it was converted to (countConverted). Communication Opportunities: `count`
@@ -60,12 +67,26 @@ export function countDataAsTrials(data: Record<string, any> = {}, goal: Pick<Goa
   if (!isUnconvertedCount(goal, data)) return data;
   const count = recordedCount(data) ?? 0;
   if (captureTypeOf(goal) === 'COMMUNICATION_TRIALS') {
-    const row: CommTrial = { ...convertedRowDefaults(goal), outcome: 'correct', at: null };
+    const defaults = convertedRowDefaults(goal);
     const previous = Array.isArray(data.trials) && data.trials.length ? { previousTrials: data.trials } : {};
+    // Converted to the Opportunities grid first: the grid as it is now (it may have been edited since), not the
+    // count it started from.
+    if (data.countConverted === 'COMMUNICATION_OPPORTUNITIES' && isGrid(data.trials)) {
+      const rows = data.trials.flatMap(status => {
+        const outcome = GRID_OUTCOME[status];
+        return outcome ? [{ ...defaults, outcome, at: null } satisfies CommTrial] : [];
+      });
+      return { ...data, ...previous, trials: rows, countConverted: 'COMMUNICATION_TRIALS' };
+    }
+    // Under a repair criterion only repaired and not-yet rows are scored: each counted time is a repair.
+    const row: CommTrial = { ...defaults, outcome: criterionOf(goal) === 'repair' ? 'repaired' : 'correct', at: null };
     return { ...data, ...previous, trials: Array.from({ length: count }, () => ({ ...row })), countConverted: 'COMMUNICATION_TRIALS' };
   }
+  // Rows recorded as Communication Trials are kept aside, as the grid's trials replace them.
+  const previous = Array.isArray(data.trials) && data.trials.length && !isGrid(data.trials) ? { previousTrials: data.trials } : {};
   return {
     ...data,
+    ...previous,
     numberOfTrials: Math.max(1, count),
     trials: count > 0 ? Array(count).fill('correct') : ['untouched'],
     ...Object.fromEntries(PROMPT_TYPES.map(p => [p, 0])),
@@ -78,14 +99,35 @@ export function countDataAsTrials(data: Record<string, any> = {}, goal: Pick<Goa
  * the goal, so Edit Session shows the trials; the session itself when it has no count to convert for the goal.
  */
 export function sessionWithCountsAsTrials(session: SessionData, goal: Goal): SessionData {
-  if (!session.goals?.some(g => g.goalId === goal.id && isUnconvertedCount(goal, g.data))) return session;
+  // A missed session's data isn't read anywhere, so it is left as it is (unconvertedCountSessions skips it too).
+  if (session.missed || !session.goals?.some(g => g.goalId === goal.id && (isUnconvertedCount(goal, g.data) || isZeroCount(goal, g.data)))) return session;
   return {
     ...session,
-    goals: session.goals.map(g => (g.goalId === goal.id ? { ...g, data: countDataAsTrials(g.data, goal) } : g)),
+    goals: session.goals.map(g => (g.goalId !== goal.id ? g : {
+      ...g,
+      data: isZeroCount(goal, g.data) ? zeroCountAsTrials(g.data, goal) : countDataAsTrials(g.data, goal),
+    })),
     ...(session.originalGoalHeaders
       ? { originalGoalHeaders: session.originalGoalHeaders.map(h => (h.id === goal.id ? goal : h)) }
       : {}),
   };
+}
+
+/**
+ * A recorded count of 0 on a trial goal, not marked as converted: there is nothing to convert (and it isn't offered),
+ * but converting the goal's sessions still marks it, with no scored trials, so the session reads as the trial
+ * method it is now shown with, and switching back to the count reads its 0 again.
+ */
+function isZeroCount(goal: Pick<Goal, 'type' | 'dataCaptureType'>, data: Record<string, any> | undefined): boolean {
+  if (!TRIAL_TYPES.has(captureTypeOf(goal)) || data?.countConverted === captureTypeOf(goal) || recordedCount(data) !== 0) return false;
+  return captureTypeOf(goal) === 'COMMUNICATION_TRIALS' ? commTrials(data).length === 0 : !isGrid(data?.trials);
+}
+
+function zeroCountAsTrials(data: Record<string, any>, goal: Pick<Goal, 'type' | 'dataCaptureType'>): Record<string, any> {
+  const previous = Array.isArray(data.trials) && data.trials.length ? { previousTrials: data.trials } : {};
+  return captureTypeOf(goal) === 'COMMUNICATION_TRIALS'
+    ? { ...data, ...previous, trials: [], countConverted: 'COMMUNICATION_TRIALS' }
+    : { ...data, ...previous, numberOfTrials: 1, trials: ['untouched'], ...Object.fromEntries(PROMPT_TYPES.map(p => [p, 0])), countConverted: 'COMMUNICATION_OPPORTUNITIES' };
 }
 
 /** How many of these sessions hold a count for the goal that the goal (as given) would convert. */
@@ -93,7 +135,10 @@ export function unconvertedCountSessions(sessions: SessionData[], goal: Pick<Goa
   return sessions.filter(s => !s.missed && s.goals?.some(g => g.goalId === goal.id && isUnconvertedCount(goal, g.data))).length;
 }
 
-/** How many of these sessions record a count above MAX_TRIALS for the goal (converted as MAX_TRIALS trials). */
-export function countsOverTrialLimit(sessions: SessionData[], goalId: string): number {
-  return sessions.filter(s => s.goals?.some(g => g.goalId === goalId && Number(g.data?.count) > MAX_TRIALS)).length;
+/**
+ * How many of these sessions the goal (as given) would convert from a count above MAX_TRIALS (converted as
+ * MAX_TRIALS trials).
+ */
+export function countsOverTrialLimit(sessions: SessionData[], goal: Pick<Goal, 'id' | 'type' | 'dataCaptureType'>): number {
+  return sessions.filter(s => !s.missed && s.goals?.some(g => g.goalId === goal.id && isUnconvertedCount(goal, g.data) && Number(g.data?.count) > MAX_TRIALS)).length;
 }

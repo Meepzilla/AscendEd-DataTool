@@ -61,10 +61,11 @@ export default function RootLayout({
         {/* AppProviders wrap the entire application to provide global contexts (e.g., auth, data). */}
         <AppProviders>
           {children} {/* Renders the current page component or nested layouts */}
-          <Toaster /> {/* Renders toast notifications across the application */}
         </AppProviders>
         {/* Outside the passcode lock, so updates are fetched and applied while the lock screen is showing. */}
         <ServiceWorkerRegistration />
+        {/* Outside the gates too, so the update notices it shows are seen on the lock screen. */}
+        <Toaster />
       </body>
     </html>
   );

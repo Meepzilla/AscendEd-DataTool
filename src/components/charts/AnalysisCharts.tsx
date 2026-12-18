@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState, Suspense } from 'react';
 import { AlertTriangle, CalendarDays, CheckSquare, HandHelping, StickyNote, Target } from 'lucide-react';
 import type { Student, SessionData, Goal } from '@/lib/types';
 import { captureTypeOf } from '@/lib/goal-constants';
-import { goalMeasure, goalResponses, withoutRunningTimers } from '@/lib/goal-measures';
+import { goalMeasure, pooledTrialResponses, withoutRunningTimers } from '@/lib/goal-measures';
 import { GAS_LEVELS } from '@/lib/gas';
 import { buildCombinedChartSeries } from '@/lib/report-chart-views';
 import type { NotesFilter } from '@/lib/report-notes';
@@ -176,7 +176,7 @@ const AnalysisCharts: React.FC<AnalysisChartsProps> = ({
   );
 
   const hasTrialGoals = useMemo(
-    () => goalsInView.some(g => goalResponses(g) !== null),
+    () => goalsInView.some(g => pooledTrialResponses(g) !== null),
     [goalsInView],
   );
 

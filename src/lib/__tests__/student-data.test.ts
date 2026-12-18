@@ -90,6 +90,17 @@ describe('planRestore (backups)', () => {
     expect(summary).toEqual({ students: 2, goalTemplates: 0, sessions: 1, goals: 0 });
   });
 
+  it('replace keeps the first of each id a backup holds twice, so the restore can read back what it saved', () => {
+    const doubled = createBackup({
+      students: [student('b', 'Ben'), student('b', 'Ben again'), student('a', 'Ava')], goalTemplates: [],
+      sessions: [session({ sessionId: 'x2' }), session({ sessionId: 'x2', notes: 'copy' })],
+    });
+    const { next, summary } = planRestore(current, doubled, 'replace');
+    expect(next.students.map(s => s.name)).toEqual(['Ava', 'Ben']);
+    expect(next.sessions).toHaveLength(1);
+    expect(summary).toMatchObject({ students: 2, sessions: 1 });
+  });
+
   it('merge keeps this device\'s records and adds the new ones', () => {
     const { next, summary } = planRestore(current, backup, 'merge');
     expect(next.students.map(s => s.id)).toEqual(['a', 'b']);

@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import type { ServiceType, SessionData } from './types';
+import type { ServiceType, SessionData, TrialStatus } from './types';
 import { SERVICE_TYPE_LABELS, SERVICE_TYPES } from './types';
 import { formatDateOnly } from './helpers';
 import { MISSED_REASON_SHORT } from './attendance';
@@ -41,10 +41,14 @@ export function parseServiceMinutesByType(value: string | undefined): Partial<Re
   const typeByLabel = new Map(SERVICE_TYPES.map(type => [SERVICE_TYPE_LABELS[type].toLowerCase(), type]));
   const allocation: Partial<Record<ServiceType, number>> = {};
   for (const entry of value.split(';')) {
-    const match = /^\s*(.+?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(entry);
-    if (!match) continue;
-    const type = typeByLabel.get(match[1].toLowerCase());
-    const minutes = Number(match[2]);
+    // Split on the colon rather than matching around it: a pattern there backtracks over long runs of spaces.
+    const parts = entry.split(':');
+    if (parts.length !== 2) continue;
+    const label = parts[0].trim();
+    const amount = parts[1].trim();
+    if (!label || !/^\d+(?:\.\d+)?$/.test(amount)) continue;
+    const type = typeByLabel.get(label.toLowerCase());
+    const minutes = Number(amount);
     if (type && Number.isFinite(minutes) && minutes > 0) allocation[type] = minutes;
   }
   return Object.keys(allocation).length > 0 ? allocation : undefined;
@@ -70,9 +74,13 @@ export function parseAccessBarriers(value: string | undefined): AccessBarrier[] 
   return barriers.length ? barriers : undefined;
 }
 
-function goalCaptureTypeForRow(session: SessionData, goalId: string, fallbackType: string): string {
+function goalCaptureTypeForRow(session: SessionData, goalId: string, fallbackType: string, data?: Record<string, unknown>): string {
   const header = (session.originalGoalHeaders ?? []).find(h => h.id === goalId);
-  return header ? captureTypeOf(header) : fallbackType;
+  if (header) return captureTypeOf(header);
+  // A session without the goal list it was recorded with (an imported one) whose count was converted to trials
+  // holds trials: its type is the method it was converted to, not the count goal's type.
+  const converted = data?.countConverted;
+  return converted === 'COMMUNICATION_OPPORTUNITIES' || converted === 'COMMUNICATION_TRIALS' ? converted : fallbackType;
 }
 
 function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
@@ -94,7 +102,7 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
         .join('; ') : '',
       'Activity': session.activity,
       'Session Notes': session.notes,
-      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',
+      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason] ?? MISSED_REASON_SHORT.other}` : 'Held',
       'Access Barriers': formatAccessBarriers(session.accessBarriers),
     };
     if (!session.goals || session.goals.length === 0) return [{ ...base, 'Goal Name': session.missed ? 'N/A (Missed session)' : 'N/A (No goals recorded)' }];
@@ -109,7 +117,7 @@ function sessionRows(sessions: SessionData[]): Record<string, unknown>[] {
         'Goal ID': goalData.goalId,
         'Goal Name': goalData.goalName,
         'Goal Type': goalData.goalType,
-        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType),
+        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType, goalData.data),
         ...customTypeColumn(session, goalData.goalId),
         ...goalFields,
       };
@@ -134,19 +142,42 @@ export interface SessionCsvOptions {
 // Numbers, booleans, and arrays of those survive a de-identified export, plus the lists of fixed codes below
 // (deidentifiedCodeList): every other string or object in goal data is free text (or could hold it), so it is
 // dropped rather than guessed at.
-function deidentifiedGoalValue(value: unknown): unknown {
+function deidentifiedGoalValue(key: string, value: unknown, captureType: string): unknown {
   if (typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value === 'string' && deidentifiedCodes(key, captureType)?.includes(value)) return value;
   if (Array.isArray(value) && value.every(v => v === null || typeof v === 'number' || typeof v === 'boolean')) {
     return JSON.stringify(value);
   }
   return undefined;
 }
 
+// Goal data strings that are always one of a fixed set of codes (never typed), kept in a de-identified export.
+const DEIDENTIFIED_CODES: Record<string, readonly string[]> = {
+  listener: ['familiar', 'unfamiliar'],
+  task: ['words', 'sentences', 'conversation'],
+  countConverted: ['COMMUNICATION_OPPORTUNITIES', 'COMMUNICATION_TRIALS'],
+};
+
+// `unit` means a different thing per goal type: Intelligibility judges words or utterances; a language sample
+// (built in, or a custom utterances goal) counts words or morphemes.
+const INTELLIGIBILITY_UNITS: readonly string[] = ['words', 'utterances'];
+const SAMPLE_UNITS: readonly string[] = ['words', 'morphemes'];
+
+function deidentifiedCodes(key: string, captureType: string): readonly string[] | undefined {
+  if (key === 'unit') return captureType === 'INTELLIGIBILITY' ? INTELLIGIBILITY_UNITS : SAMPLE_UNITS;
+  return DEIDENTIFIED_CODES[key];
+}
+
+const TRIAL_STATUS_CODES: readonly unknown[] = ['correct', 'incorrect', 'approximate', 'untouched'] satisfies TrialStatus[];
+
 // Lists of fixed codes kept in a de-identified export, with anything typed left out. Communication Trials rows keep
 // their mode (a core mode id; a mode added for the student has a typed name, so it reads 'other'), support code and
 // outcome. Item scores keep each item's result in list order, without the typed item names.
 function deidentifiedCodeList(key: string, value: unknown): string | undefined {
   if (!Array.isArray(value)) return undefined;
+  // A trial grid (Discrete Trials, Sequenced Trials, Communication Opportunities, a custom type's trials): each
+  // trial's outcome code, in order.
+  if (value.length > 0 && value.every(v => TRIAL_STATUS_CODES.includes(v))) return JSON.stringify(value);
   if (key === 'trials') {
     const core = new Set<string>(CORE_COMM_MODES.map(m => m.id));
     return JSON.stringify(commTrials({ trials: value }).map(t => ({ mode: core.has(t.mode) ? t.mode : 'other', support: t.support, outcome: t.outcome })));
@@ -167,21 +198,22 @@ export function deidentifiedSessionRows(sessions: SessionData[]): Record<string,
       'Start Time': session.time,
       'End Time': session.endTime || 'N/A',
       'Minutes': sessionMinutes(session),
-      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason]}` : 'Held',
+      'Attendance': session.missed ? `Missed: ${MISSED_REASON_SHORT[session.missed.reason] ?? MISSED_REASON_SHORT.other}` : 'Held',
       'Access Barriers': formatAccessBarriers(session.accessBarriers),
     };
     if (!session.goals || session.goals.length === 0) return [{ ...base, 'Goal ID': '' }];
     return session.goals.map(goalData => {
       const goalFields: Record<string, unknown> = {};
+      const captureType = goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType, goalData.data);
       Object.entries(goalData.data || {}).forEach(([key, value]) => {
-        const kept = deidentifiedGoalValue(value) ?? deidentifiedCodeList(key, value);
+        const kept = deidentifiedGoalValue(key, value, captureType) ?? deidentifiedCodeList(key, value);
         if (kept !== undefined) goalFields[`Goal Data: ${key.replace(/([A-Z])/g, ' $1').trim()}`] = kept;
       });
       return {
         ...base,
         'Goal ID': goalData.goalId,
         'Goal Type': goalData.goalType,
-        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType),
+        'Data Capture Type': goalCaptureTypeForRow(session, goalData.goalId, goalData.goalType, goalData.data),
         ...goalFields,
       };
     });

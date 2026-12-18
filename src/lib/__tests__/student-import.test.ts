@@ -120,6 +120,9 @@ describe('goal wording', () => {
     ['use an AAC device to communicate for a variety of functions (request, protest, comment) 5 times per session', 'COMMUNICATION_FUNCTIONS', 3],
     ['communicate for 3 different purposes (requesting, commenting, protesting) during structured activities', 'COMMUNICATION_FUNCTIONS', 3],
     ['demonstrate 3 communicative intents (request, reject, comment) during play', 'COMMUNICATION_FUNCTIONS', 3],
+    ['use 3 social functions during snack', 'COMMUNICATION_FUNCTIONS', 3],
+    ['use 4  social\n functions during play (spacing as pasted)', 'COMMUNICATION_FUNCTIONS', 4],
+    ['use 2 (spoken or signed) different functions at circle time', 'COMMUNICATION_FUNCTIONS', 2],
     ['clarify communicative intent with an introductory prompt across 3 out of 4 trials', 'DISCRETE_TRIALS', 75],
     ['ask a "who, what, where" question at least once in a 20-minute period', 'BEHAVIOR_FREQUENCY', 1],
     ['accept 5 bites of a new texture without gagging', 'FEEDING_SWALLOWING', 80],
@@ -130,6 +133,10 @@ describe('goal wording', () => {
     ['increase speech intelligibility to 85% in structured sentences', 'INTELLIGIBILITY', 85],
     // A sound target worked on to improve intelligibility is still articulation.
     ['produce /k/ in words with 80% accuracy to improve intelligibility', 'ARTICULATION', 80],
+    // Goal bank wording (bank-0295, bank-0310, bank-0817): how much of the speech is understood.
+    ['maintain clear intelligibility while increasing their speech rate during peer presentations, with at least 80% of their utterances understood', 'INTELLIGIBILITY', 80],
+    ['use pacing strategies to maintain an intelligible speaking rate during conversational speech, with at least 80% of their utterances understood', 'INTELLIGIBILITY', 80],
+    ['given a communication breakdown, use clear slow speech to improve their intelligibility level so that the listener can understand their request with 80% accuracy', 'INTELLIGIBILITY', 80],
   ])('"%s" is %s with target %d', (text, type, target) => {
     const classified = classifyGoal(text).type;
     expect(classified).toBe(type);

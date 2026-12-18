@@ -77,3 +77,41 @@ describe('profile student switching', () => {
     expect(neighbourStudents(sorted, 'missing')).toEqual({ previous: null, next: null });
   });
 });
+
+describe('profileGoalSummary matches Reports', () => {
+  const latency = goal({ id: 'gl', name: 'Respond', type: 'BEHAVIOR_LATENCY', sessionTargetValue: 5, masterySessions: 3 });
+  const lat = (date: string, latencies: (number | null)[]) =>
+    session({ date, goals: [{ goalId: 'gl', goalName: 'Respond', goalType: 'BEHAVIOR_LATENCY', data: { latencies } }] });
+
+  it('breaks the streak at a latency session with no response', () => {
+    // Newest first, as kept.
+    const s = profileGoalSummary(latency, [lat('2026-10-04', [3]), lat('2026-10-03', [null]), lat('2026-10-02', [4]), lat('2026-10-01', [3])]);
+    expect(s.mastered).toBe(false);
+    expect(s.trend).toEqual([3, 4, 3]);
+    expect(s.sessions).toBe(4);
+  });
+
+  it('shows no latest value and no "At target" when the latest latency session had no response', () => {
+    const s = profileGoalSummary(latency, [lat('2026-10-04', [null]), lat('2026-10-03', [3]), lat('2026-10-02', [4]), lat('2026-10-01', [3])]);
+    expect(s.latest).toBeNull();
+    expect(s.latestUnscored).toBe(true);
+    expect(s.latestMet).toBe(false);
+    expect(s.mastered).toBe(false);
+  });
+
+  it('keeps same-day untimed sessions in saved order (the last saved is the latest)', () => {
+    const first = { ...scored('2026-10-05', 5), time: '', endTime: '' };
+    const second = { ...scored('2026-10-05', 9), time: '', endTime: '' };
+    // Newest first: the second saved comes first.
+    const s = profileGoalSummary(lang(), [second, first]);
+    expect(s.trend).toEqual([50, 90]);
+    expect(s.latest).toBe(90);
+  });
+
+  it('leaves out missed sessions', () => {
+    const missed = { ...scored('2026-10-20', 0), missed: { reason: 'student-absent' as const } };
+    const s = profileGoalSummary(lang(), [missed, scored('2026-10-10', 9)]);
+    expect(s.sessions).toBe(1);
+    expect(s.latest).toBe(90);
+  });
+});

@@ -35,6 +35,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Info } from 'lucide-react';
 import { goalDirection, hasTargetDirection, keepsSessionData } from '@/lib/goal-constants/behavior';
 import { convertedRowDefaults, convertsCountsToTrials, countsOverTrialLimit, sessionWithCountsAsTrials, unconvertedCountSessions } from '@/lib/count-to-trials';
+import { criterionOf } from '@/lib/goal-plan';
 import { modeLabel, supportLabel } from '@/lib/communication-trials';
 import { MAX_TRIALS } from '@/lib/goal-input-logic';
 import GoalPlanFields from './GoalPlanFields';
@@ -157,12 +158,28 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
   };
   // What a converted Communication Trials row is recorded as, for the notes below.
   const trialGoalNow = { plan: form.watch('plan') ?? goalToEdit?.plan };
+  // Converting now uses the saved goal plan: with the plan edited and not saved, the rows would follow the old one
+  // (and could score as nothing under the new one), so converting waits for Save Changes.
+  const planUnsaved = JSON.stringify(form.watch('plan') ?? null) !== JSON.stringify(goalToEdit?.plan ?? null);
+  // Under a frequency or consistency criterion a Communication Trials session scores its count, not a percentage.
+  const convertedScoresCount = captureNow === 'COMMUNICATION_TRIALS' && ['frequency', 'consistency'].includes(criterionOf(trialGoalNow));
   const rowDefaults = convertedRowDefaults(trialGoalNow);
   const rowDefaultsText = `${modeLabel(studentModes(students.find(s => s.id === studentId)), rowDefaults.mode)}, ${supportLabel(rowDefaults.support)}`;
-  const overTrialLimit = useMemo(
-    () => (convertsCounts && goalToEdit ? countsOverTrialLimit(sessions.filter(s => s.studentId === studentId), goalToEdit.id) : 0),
-    [convertsCounts, sessions, studentId, goalToEdit],
+  // The goal with the method chosen now: what saving converts its sessions with.
+  const goalNow = useMemo(
+    () => (goalToEdit ? { id: goalToEdit.id, type: goalToEdit.type, dataCaptureType: captureNow as Goal['dataCaptureType'] } : null),
+    [goalToEdit, captureNow],
   );
+  // The sessions saving would convert (a missed session or a count of 0 has nothing to convert).
+  const convertingCount = useMemo(
+    () => (convertsCounts && goalNow ? unconvertedCountSessions(studentSessions, goalNow) : 0),
+    [convertsCounts, goalNow, studentSessions],
+  );
+  // Counts over the trial limit, among the sessions converted on saving, or by the Convert button.
+  const overTrialLimit = useMemo(() => {
+    const converting = convertsCounts ? goalNow : pendingCounts > 0 ? goalToEdit : null;
+    return converting ? countsOverTrialLimit(studentSessions, converting) : 0;
+  }, [convertsCounts, goalNow, pendingCounts, goalToEdit, studentSessions]);
   const directionWas = goalToEdit ? goalDirection(goalToEdit) : 'increase';
   const directionNow = goalToEdit
     ? goalDirection({ type: goalToEdit.type, dataCaptureType: captureNow, targetDirection: form.watch('targetDirection') })
@@ -571,22 +588,32 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
                   {captureBefore === 'COMMUNICATION_TRIALS' ? ` Each trial is recorded as ${rowDefaultsText}; edit a session to change it.` : ''} Each
                   session keeps its count.
                 </p>
-                <Button type="button" size="sm" variant="outline" disabled={convertingNow || dataLoading} onClick={convertPendingCounts}>
+                {overTrialLimit > 0 && (
+                  <p>
+                    {overTrialLimit} session{overTrialLimit === 1 ? ' has' : 's have'} a count over {MAX_TRIALS}, the most trials a
+                    session can hold, so {overTrialLimit === 1 ? 'it gets' : 'they get'} {MAX_TRIALS} trials.
+                  </p>
+                )}
+                {planUnsaved && (
+                  <p>Save Changes first: the goal plan has edits that aren&apos;t saved, and converted trials follow the saved plan.</p>
+                )}
+                <Button type="button" size="sm" variant="outline" disabled={convertingNow || dataLoading || planUnsaved} onClick={convertPendingCounts}>
                   {convertingNow ? 'Converting…' : `Convert ${pendingCounts} session${pendingCounts === 1 ? '' : 's'} to correct trials`}
                 </Button>
               </AlertDescription>
             </Alert>
           )}
 
-          {convertsCounts && recordedSessionCount > 0 && (
+          {convertsCounts && convertingCount > 0 && (
             <Alert>
               <Info className="h-4 w-4" />
               <AlertTitle>Past sessions become trials</AlertTitle>
               <AlertDescription className="space-y-2">
                 <p>
-                  This goal&apos;s {recordedSessionCount} recorded session{recordedSessionCount === 1 ? '' : 's'} are converted when you
+                  {convertingCount} of this goal&apos;s recorded sessions {convertingCount === 1 ? 'is' : 'are'} converted when you
                   save: each counted time becomes a correct trial (4 times becomes 4 of 4 correct). The counts didn&apos;t record
-                  misses, so these sessions show 100% in charts and reports; a session with a count of 0 has no trials. Each
+                  misses, so {convertedScoresCount ? 'these sessions show their counts as successes' : 'these sessions show 100%'} in
+                  charts and reports; a session with a count of 0 has no trials. Each
                   session keeps its count, so switching back to {goalTypeLabel({ type: captureBefore ?? '' })} reads it as before.
                 </p>
                 {captureNow === 'COMMUNICATION_TRIALS' && (

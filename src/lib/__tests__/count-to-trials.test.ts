@@ -72,6 +72,13 @@ describe('Communication Trials', () => {
     expect(goalMeasure(planned, data)).toBe(100);
   });
 
+  it('records each counted time as a repair under a repair criterion, so the session scores 100% instead of nothing', () => {
+    const repair = { ...commGoal, plan: { criterion: 'repair' } } as unknown as Goal;
+    const data = countDataAsTrials({ count: 3 }, repair);
+    expect(data.trials.every((t: { outcome: string }) => t.outcome === 'repaired')).toBe(true);
+    expect(goalMeasure(repair, data)).toBe(100);
+  });
+
   it('converts a session first converted to the Opportunities grid, keeping that grid', () => {
     const grid = countDataAsTrials({ count: 2 }, gridGoal);
     const data = countDataAsTrials(grid, commGoal);
@@ -123,6 +130,39 @@ describe('sessions', () => {
     const missed = { ...session, sessionId: 'm', missed: { reason: 'student-absent' } } as SessionData;
     expect(unconvertedCountSessions([session, converted, missed], commGoal)).toBe(1);
     expect(unconvertedCountSessions([session], countGoal)).toBe(0);
-    expect(countsOverTrialLimit([{ ...session, goals: [{ goalId: 'g1', data: { count: 101 } }] } as never], 'g1')).toBe(1);
+    expect(countsOverTrialLimit([{ ...session, goals: [{ goalId: 'g1', data: { count: 101 } }] } as never], commGoal)).toBe(1);
+    // Only the sessions converting would change: not missed ones, nor ones already converted.
+    const big = { ...session, goals: [{ goalId: 'g1', data: { count: 101 } }] } as unknown as SessionData;
+    const bigMissed = { ...big, missed: { reason: 'student-absent' } } as SessionData;
+    expect(countsOverTrialLimit([bigMissed, sessionWithCountsAsTrials(big, commGoal)], commGoal)).toBe(0);
+    expect(sessionWithCountsAsTrials(bigMissed, commGoal)).toBe(bigMissed);
+  });
+});
+
+describe('switching between Communication Opportunities and Communication Trials', () => {
+  it('converts an edited Opportunities grid as it is now, not from the count it started from', () => {
+    const grid = { ...countDataAsTrials({ count: 4 }, gridGoal), trials: ['correct', 'incorrect', 'approximate', 'correct'] };
+    const data = countDataAsTrials(grid, commGoal);
+    expect(data.trials.map((t: { outcome: string }) => t.outcome)).toEqual(['correct', 'incorrect', 'incorrect', 'correct']);
+    expect(goalMeasure(commGoal, data)).toBe(50);
+  });
+
+  it('converts Communication Trials rows back onto the grid instead of leaving rows the grid can\'t read', () => {
+    const rows = countDataAsTrials({ count: 3 }, commGoal);
+    expect(isUnconvertedCount(gridGoal, rows)).toBe(true);
+    const grid = countDataAsTrials(rows, gridGoal);
+    expect(grid.trials).toEqual(['correct', 'correct', 'correct']);
+    expect(grid.previousTrials).toHaveLength(3);
+    expect(goalMeasure(gridGoal, grid)).toBe(100);
+  });
+
+  it('marks a count of 0 as converted with no scored trials, so its session reads as the trial method', () => {
+    const zero = { sessionId: 'z', studentId: 'a', originalGoalHeaders: [countGoal], goals: [{ goalId: 'g1', data: { count: 0, recorded: true } }] } as unknown as SessionData;
+    const comm = sessionWithCountsAsTrials(zero, commGoal);
+    expect(comm.goals[0].data).toMatchObject({ count: 0, trials: [], countConverted: 'COMMUNICATION_TRIALS' });
+    expect(comm.originalGoalHeaders?.[0]).toBe(commGoal);
+    expect(goalMeasure(commGoal, comm.goals[0].data)).toBeNull();
+    expect(sessionWithCountsAsTrials(comm, commGoal)).toBe(comm);
+    expect(sessionWithCountsAsTrials(zero, gridGoal).goals[0].data).toMatchObject({ trials: ['untouched'], countConverted: 'COMMUNICATION_OPPORTUNITIES' });
   });
 });

@@ -6,6 +6,8 @@ import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import { checkImportFileSize } from './helpers';
 
 export const MAX_PDF_PAGES = 200;
+/** Text pieces read from one PDF, across all its pages: far more than any IEP at a Glance export holds. */
+export const MAX_PDF_TEXT_ITEMS = 500_000;
 
 type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 
@@ -56,9 +58,14 @@ export async function readPdfLines(data: Uint8Array): Promise<string[][]> {
       throw new Error(`This PDF has ${doc.numPages} pages (at most ${MAX_PDF_PAGES} pages can be imported at once).`);
     }
     const pages: string[][] = [];
+    let itemCount = 0;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const content = await page.getTextContent();
+      itemCount += content.items.length;
+      if (itemCount > MAX_PDF_TEXT_ITEMS) {
+        throw new Error('This PDF holds too much text to import. Export just the students\' pages, or a smaller group at a time.');
+      }
       pages.push(toLines(content.items.filter((item): item is TextItem => 'str' in item)));
       page.cleanup();
     }
@@ -72,13 +79,29 @@ export async function readPdfLines(data: Uint8Array): Promise<string[][]> {
 
 /** Groups text pieces into lines by their baseline (top to bottom), each read left to right. */
 export function toLines(items: Pick<TextItem, 'str' | 'transform' | 'width'>[]): string[] {
-  const rows: { y: number; parts: { x: number; end: number; str: string }[] }[] = [];
+  type Row = { order: number; y: number; parts: { x: number; end: number; str: string }[] };
+  const rows: Row[] = [];
+  // Rows by 2-point band of their baseline: a piece within 2 points of a row's baseline is in that row's band or one
+  // next to it, so only those are checked, not every row (which took time growing with the square of the rows).
+  const bands = new Map<number, Row[]>();
   for (const item of items) {
     if (!item.str) continue;
     const x = item.transform[4];
     const y = item.transform[5];
-    let row = rows.find(r => Math.abs(r.y - y) < 2);
-    if (!row) { row = { y, parts: [] }; rows.push(row); }
+    const band = Math.floor(y / 2);
+    let row: Row | undefined;
+    for (const near of [band - 1, band, band + 1]) {
+      for (const candidate of bands.get(near) ?? []) {
+        // The earliest row that is close enough, as a search of every row in order would find.
+        if (Math.abs(candidate.y - y) < 2 && (!row || candidate.order < row.order)) row = candidate;
+      }
+    }
+    if (!row) {
+      row = { order: rows.length, y, parts: [] };
+      rows.push(row);
+      if (!bands.has(band)) bands.set(band, []);
+      bands.get(band)!.push(row);
+    }
     row.parts.push({ x, end: x + item.width, str: item.str });
   }
   return rows

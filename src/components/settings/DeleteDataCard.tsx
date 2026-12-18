@@ -18,7 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatDate, latestSessionDate, plural } from '@/lib/helpers';
 import { deleteAllListData, flushWrites } from '@/lib/secure-store';
 import { postDataErased } from '@/lib/data-transaction';
-import { isAppStorageKey } from '@/lib/storage-names';
+import { NAMES_FLAG_KEY, isAppStorageKey } from '@/lib/storage-names';
 
 // Settings → Delete Data:
 // - End-of-year clean-up: pick students who have left (archived ones can be selected in one tap) and delete them
@@ -97,6 +97,8 @@ export default function DeleteDataCard() {
       if (key && isAppKey(key)) keys.push(key);
     }
     keys.forEach(key => localStorage.removeItem(key));
+    // Still recorded as on the current names, so the next launch never moves anything under the old ones back in.
+    try { localStorage.setItem(NAMES_FLAG_KEY, '1'); } catch { /* the old database is gone already */ }
     try { sessionStorage.clear(); } catch { /* nothing kept there */ }
     // Other open tabs start over too, instead of saving the data they hold back to this device.
     postDataErased();

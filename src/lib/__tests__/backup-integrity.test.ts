@@ -29,6 +29,19 @@ describe('backup checksum', () => {
     expect(await computeBackupChecksum(payload)).toBe(sha256HexSync(canonicalJson({ data: payload })));
   });
 
+  it('leaves out IEP and goal dates that are not real dates, keeping the student and goal', async () => {
+    const bad = { ...student('ava', ['g1']), iep: { iepDate: 'not a date', annualReviewDate: '2026-02-31', reevaluationDate: '2027-03-01' } } as Student;
+    bad.goals = [{ ...bad.goals[0], targetDate: '2026-13-01', baselineDate: 'soon' }];
+    const parsed = parseBackup(await backupFileText(createBackup({ students: [bad], goalTemplates: [], sessions: [] })));
+    const [s] = parsed.data.students;
+    expect(s.iep).not.toHaveProperty('iepDate');
+    expect(s.iep).not.toHaveProperty('annualReviewDate');
+    expect(s.iep?.reevaluationDate).toBe('2027-03-01');
+    expect(s.goals[0]).not.toHaveProperty('targetDate');
+    expect(s.goals[0]).not.toHaveProperty('baselineDate');
+    expect(s.goals[0].id).toBe('g1');
+  });
+
   it('accepts a backup written with a checksum', async () => {
     const parsed = parseBackup(await backupFileText(createBackup(data())));
     expect(parsed.data.students[0].id).toBe('ava');

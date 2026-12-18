@@ -418,5 +418,101 @@
  {
   "from": "Recount a past event or describe a sequence with at least [X] details",
   "to": "Recount a past event or describe a sequence with at least ___ details"
+ },
+ {
+  "from": "Use __________ (AAC device/app/system) to request basic needs (ex: bathroom, help, break…",
+  "to": "Use ___ (AAC device/app/system) to request basic needs (ex: bathroom, help, break…"
+ },
+ {
+  "from": "Identify and select appropriate icons on __________ (AAC device/app/system) to…",
+  "to": "Identify and select appropriate icons on ___ (AAC device/app/system) to…"
+ },
+ {
+  "from": "Construct ___-word messages using __________ (AAC device/app/system) to communicate…",
+  "to": "Construct ___-word messages using ___ (AAC device/app/system) to communicate…"
+ },
+ {
+  "from": "Respond to teacher questions using __________ (AAC device/app/system)",
+  "to": "Respond to teacher questions using ___ (AAC device/app/system)"
+ },
+ {
+  "from": "Participate in classroom discussions using __________ (AAC device/app/system) by…",
+  "to": "Participate in classroom discussions using ___ (AAC device/app/system) by…"
+ },
+ {
+  "from": "Use __________ (AAC device/app/system) to communicate using a vocabulary of at least ___…",
+  "to": "Use ___ (AAC device/app/system) to communicate using a vocabulary of at least ___…"
+ },
+ {
+  "from": "Respond to teacher prompts using __________ (AAC device/app/system) during instructional…",
+  "to": "Respond to teacher prompts using ___ (AAC device/app/system) during instructional…"
+ },
+ {
+  "from": "Use __________ (AAC device/app/system) to make choices between ___ options during…",
+  "to": "Use ___ (AAC device/app/system) to make choices between ___ options during…"
+ },
+ {
+  "from": "Initiate communication using __________ (AAC device/app/system) to interact with peers or…",
+  "to": "Initiate communication using ___ (AAC device/app/system) to interact with peers or…"
+ },
+ {
+  "from": "Wait for their communication turn and respond using __________ (AAC device/app/system)",
+  "to": "Wait for their communication turn and respond using ___ (AAC device/app/system)"
+ },
+ {
+  "from": "Clarify or repair the message using __________ (AAC device/app/system)",
+  "to": "Clarify or repair the message using ___ (AAC device/app/system)"
+ },
+ {
+  "from": "Use at least ___ core vocabulary words (ex: go, want, help, stop) using __________ (AAC…",
+  "to": "Use at least ___ core vocabulary words (ex: go, want, help, stop) using ___ (AAC…"
+ },
+ {
+  "from": "Respond using __________ (AAC device/app/system)",
+  "to": "Respond using ___ (AAC device/app/system)"
+ },
+ {
+  "from": "Use __________ (AAC device/app/system) to communicate during at least ___ different…",
+  "to": "Use ___ (AAC device/app/system) to communicate during at least ___ different…"
+ },
+ {
+  "from": "Respond to ____ (simple/complex... wh-questions, yes/no questions, open-ended questions)",
+  "to": "Respond to ___ (simple/complex... wh-questions, yes/no questions, open-ended questions)"
+ },
+ {
+  "from": "Masticate food adequately to safely consume ____(regular, mechanical soft, pureed, etc.)…",
+  "to": "Masticate food adequately to safely consume ___ (regular, mechanical soft, pureed, etc.)…"
+ },
+ {
+  "from": "Demonstrate adequate use of ______ technique (supraglottic swallow, effortful swallow…",
+  "to": "Demonstrate adequate use of ___ technique (supraglottic swallow, effortful swallow…"
+ },
+ {
+  "from": "Complete a _____ (sustained, selective, alternating, divided) attention…",
+  "to": "Complete a ___ (sustained, selective, alternating, divided) attention…"
+ },
+ {
+  "from": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___ number of…",
+  "to": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___…"
+ },
+ {
+  "from": "Attend to structured learning/vocational tasks for x number of minutes when given no more…",
+  "to": "Attend to structured learning/vocational tasks for ___ minutes when given no more…"
+ },
+ {
+  "from": "Demonstrate the ability to comprehend spoken language utilizing presentation of ____…",
+  "to": "Demonstrate the ability to comprehend spoken language utilizing presentation of ___…"
+ },
+ {
+  "from": "Learn and recall strategies to compensate for frontal lobe/executive function deficits to…",
+  "to": "Learn and recall strategies to compensate for frontal lobe/executive function differences to…"
+ },
+ {
+  "from": "Demonstrate parallel play with peers for X minutes",
+  "to": "Demonstrate parallel play with peers for ___ minutes"
+ },
+ {
+  "from": "Demonstrate joint attention for X minutes",
+  "to": "Demonstrate joint attention for ___ minutes"
  }
 ]

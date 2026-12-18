@@ -142,3 +142,50 @@ describe('restoring the unsaved draft after a goal changed type', () => {
       .toEqual({ gasLevel: 1, recorded: true });
   });
 });
+
+// Edit Goal promises past sessions are kept across a switch between two methods recorded by the same tool, and
+// converts a count to trials; what is entered on the card (live, or in the unsaved draft) follows the same rules.
+describe('switching a goal\'s method while something is entered for it', () => {
+  const count = goal({ id: 'g2', type: 'BEHAVIOR_FREQUENCY', name: 'Requests' });
+  const as = (dataCaptureType: string) => ({ ...count, dataCaptureType }) as Goal;
+  const PAIRS = [
+    ['BEHAVIOR_FREQUENCY', 'COMMUNICATION_COUNT'], ['BEHAVIOR_DURATION', 'COMMUNICATION_DURATION'],
+    ['BEHAVIOR_LATENCY', 'RESPONSE_TIME'], ['DISCRETE_TRIALS', 'COMMUNICATION_OPPORTUNITIES'],
+  ] as const;
+
+  for (const [from, to] of PAIRS) {
+    it(`keeps live and drafted data switching ${from} ⇄ ${to}`, () => {
+      const entered = { ...freshGoalData(as(from)), recorded: true, notes: 'kept' };
+      const prev = syncSessionStates({}, [ava([as(from)])], undefined);
+      prev.ava.goalData.g2 = entered;
+      expect(syncSessionStates(prev, [ava([as(to)])], undefined).ava.goalData.g2).toBe(entered);
+      const draft = draftEntryOf({ ...prev.ava, goalData: { g2: entered } });
+      expect(syncSessionStates({}, [ava([as(to)])], { ava: draft }).ava.goalData.g2).toBe(entered);
+      // And back again.
+      const back = syncSessionStates(syncSessionStates(prev, [ava([as(to)])], undefined), [ava([as(from)])], undefined);
+      expect(back.ava.goalData.g2).toBe(entered);
+    });
+  }
+
+  it('converts a live or drafted count to Opportunities or Communication Trials, as past sessions are', () => {
+    const prev = syncSessionStates({}, [ava([count])], undefined);
+    prev.ava.goalData.g2 = { ...prev.ava.goalData.g2, count: 7 };
+    const draft = draftEntryOf(prev.ava);
+    for (const [to, check] of [
+      ['COMMUNICATION_OPPORTUNITIES', (d: Record<string, any>) => expect(d).toMatchObject({ count: 7, trials: Array(7).fill('correct'), countConverted: 'COMMUNICATION_OPPORTUNITIES' })],
+      ['COMMUNICATION_TRIALS', (d: Record<string, any>) => {
+        expect(d).toMatchObject({ count: 7, countConverted: 'COMMUNICATION_TRIALS' });
+        expect(d.trials).toHaveLength(7);
+      }],
+    ] as const) {
+      check(syncSessionStates(prev, [ava([as(to)])], undefined).ava.goalData.g2);
+      check(syncSessionStates({}, [ava([as(to)])], { ava: draft }).ava.goalData.g2);
+    }
+  });
+
+  it('starts a count of 0 over on a trial method (nothing to convert)', () => {
+    const prev = syncSessionStates({}, [ava([count])], undefined);
+    const opportunities = as('COMMUNICATION_OPPORTUNITIES');
+    expect(syncSessionStates(prev, [ava([opportunities])], undefined).ava.goalData.g2).toEqual(freshGoalData(opportunities));
+  });
+});

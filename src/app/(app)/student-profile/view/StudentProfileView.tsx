@@ -73,6 +73,7 @@ export default function StudentProfileView() {
     selectedStudent,
     setSelectedStudent,
     openEditStudentModal, 
+    closeEditStudentModal,
     deletingStudent, 
     openDeleteConfirmationModal,
     closeDeleteConfirmationModal, 
@@ -123,8 +124,9 @@ export default function StudentProfileView() {
   useEffect(() => () => {
     closeEditAssignedGoalModal();
     closeDeleteAssignedGoalConfirmationModal();
+    closeEditStudentModal();
     if (deletingStudentRef.current?.type === 'student') closeDeleteConfirmationModal();
-  }, [shownStudentId, closeEditAssignedGoalModal, closeDeleteAssignedGoalConfirmationModal, closeDeleteConfirmationModal]);
+  }, [shownStudentId, closeEditAssignedGoalModal, closeDeleteAssignedGoalConfirmationModal, closeDeleteConfirmationModal, closeEditStudentModal]);
 
   const studentSessions = React.useMemo(() => {
     if (!currentStudent) return [];
@@ -137,6 +139,13 @@ export default function StudentProfileView() {
     [currentStudent, studentSessions],
   );
   const [goalFilter, setGoalFilter] = useState<ProfileGoalFilter>('active');
+  // Another student starts on their active goals (and without the first student's dialog open).
+  const [filterStudentId, setFilterStudentId] = useState(shownStudentId);
+  if (filterStudentId !== shownStudentId) {
+    setFilterStudentId(shownStudentId);
+    setGoalFilter('active');
+    setIsAssignGoalModalOpen(false);
+  }
   const switchList = React.useMemo(() => profileSwitchList(students, currentStudent?.id), [students, currentStudent?.id]);
 
 
@@ -393,7 +402,7 @@ export default function StudentProfileView() {
             <div role="group" aria-label="Show goals" className="flex overflow-hidden rounded-md border bg-card">
               {GOAL_FILTERS.map(f => (
                 <button key={f.id} type="button" aria-pressed={goalFilter === f.id} onClick={() => setGoalFilter(f.id)}
-                  className={cn('h-9 px-3 text-sm font-semibold text-muted-foreground transition-colors', goalFilter === f.id && 'bg-accent text-primary')}>
+                  className={cn('h-9 px-3 text-sm font-semibold text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', goalFilter === f.id && 'bg-accent text-primary')}>
                   {f.label} <span className="tabular-nums">({filterCounts[f.id]})</span>
                 </button>
               ))}
@@ -429,7 +438,7 @@ export default function StudentProfileView() {
         </aside>
       </div>
 
-      <LazyBoundary label="The assign-goal dialog">
+      <LazyBoundary label="The assign-goal dialog" onDismiss={() => setIsAssignGoalModalOpen(false)}>
         <Suspense fallback={null}>
           {isAssignGoalModalOpen && currentStudent && (
             <AssignGoalToStudentModal

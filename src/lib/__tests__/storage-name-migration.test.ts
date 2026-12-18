@@ -157,13 +157,13 @@ describe('moving to the current storage names', () => {
     expect(await migration.moveToCurrentNames(alone)).toBe('moved');
   }, 30000);
 
-  it('undoes a move that fails partway (storage full) and leaves the old names exactly as they were', async () => {
+  it('undoes a move that fails partway (storage unavailable) and leaves the old names exactly as they were', async () => {
     await legacyDevice();
     const before = new Map(allKeys().map(key => [key, storage.getItem(key)]));
     let writes = 0;
     const setItem = storage.setItem.bind(storage);
     storage.setItem = (key: string, value: string) => {
-      if (key.startsWith('tallymetrics_') && ++writes === 4) throw new DOMException('full', 'QuotaExceededError');
+      if (key.startsWith('tallymetrics_') && ++writes === 4) throw new DOMException('denied', 'SecurityError');
       setItem(key, value);
     };
     expect(await migration.moveToCurrentNames(alone)).toBe('failed');
@@ -228,6 +228,133 @@ describe('moving to the current storage names', () => {
     expect(await migration.moveToCurrentNames(alone)).toBe('moved');
     expect(storage.getItem('tallymetrics_report_tab')).toBe('goals');
   }, 30000);
+
+  it('starts a moved device even when checking for the old database fails (IndexedDB briefly unavailable)', async () => {
+    await legacyDevice();
+    expect(await migration.moveToCurrentNames(alone)).toBe('moved');
+    await launch();
+    const spy = vi.spyOn(idb, 'databaseExists').mockRejectedValue(new Error('Connection to Indexed Database server lost'));
+    const isAlone = vi.fn(alone);
+    expect(await migration.moveToCurrentNames(isAlone)).toBe('current');
+    expect(isAlone).not.toHaveBeenCalled();
+    spy.mockRestore();
+  }, 30000);
+
+  it('moves a device too full to hold two copies of its data, one value at a time', async () => {
+    await legacyDevice();
+    storage.setItem('ascended_drafts_u', 'x'.repeat(3000));
+    storage.setItem('ascended_notes_u', 'y'.repeat(3000));
+    const before = new Map(allKeys().map(key => [key, storage.getItem(key)]));
+    const used = () => [...storage.store].reduce((n, [k, v]) => n + k.length + v.length, 0);
+    // Room for one more large value, but not for a second copy of everything.
+    const limit = used() + 3500;
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key: string, value: string) => {
+      const current = storage.getItem(key);
+      const after = used() - (current === null ? 0 : key.length + current.length) + key.length + value.length;
+      if (after > limit) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    };
+    expect(await migration.moveToCurrentNames(alone)).toBe('moved');
+    storage.setItem = setItem;
+    expect(keysStartingWith('ascended_')).toEqual([]);
+    expect(storage.getItem(names.NAMES_FLAG_KEY)).toBe('1');
+    for (const [key, value] of before) {
+      if (key === 'ascended_idb_migrated_v1') continue;
+      expect(storage.getItem(names.currentStorageName(key)), key).toBe(value);
+    }
+    await launch();
+    const keys = dataStore.storageKeys('u');
+    await dataStore.hydrateLists(keys);
+    expect(dataStore.readList(keys.students)).toMatchObject([{ id: 's1' }, { id: 's2' }]);
+  }, 30000);
+
+  it('puts every value back under its old name when moving one at a time fails too', async () => {
+    await legacyDevice();
+    const before = new Map(allKeys().map(key => [key, storage.getItem(key)]));
+    const setItem = storage.setItem.bind(storage);
+    let writes = 0;
+    storage.setItem = (key: string, value: string) => {
+      // Full on the 2nd copy of the first pass, and again on the 4th value moved one at a time.
+      if (key.startsWith('tallymetrics_') && [2, 6].includes(++writes)) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    };
+    expect(await migration.moveToCurrentNames(alone)).toBe('failed');
+    storage.setItem = setItem;
+    expect(new Map(allKeys().map(key => [key, storage.getItem(key)]))).toEqual(before);
+    expect([...idb.snapshotMemoryDatabases().stores.keys()].some(key => key.startsWith('tallymetrics/'))).toBe(false);
+  }, 30000);
+
+  it('moves the smallest values first when moving one at a time', async () => {
+    await legacyDevice();
+    storage.setItem('ascended_drafts_u', 'x'.repeat(3000));
+    const order: string[] = [];
+    const setItem = storage.setItem.bind(storage);
+    let first = true;
+    storage.setItem = (key: string, value: string) => {
+      // Full on the first pass's first copy, so the move goes one value at a time.
+      if (first && key.startsWith('tallymetrics_')) { first = false; throw new DOMException('full', 'QuotaExceededError'); }
+      if (key.startsWith('tallymetrics_') && key !== names.NAMES_FLAG_KEY) order.push(key);
+      setItem(key, value);
+    };
+    expect(await migration.moveToCurrentNames(alone)).toBe('moved');
+    storage.setItem = setItem;
+    const sizes = order.map(key => storage.getItem(key)!.length);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    expect(order[order.length - 1]).toBe('tallymetrics_drafts_u');
+  }, 30000);
+
+  it('saves a copy of the old-name values exactly as stored when the move fails', async () => {
+    await legacyDevice('correct horse');
+    const before = Object.fromEntries(keysStartingWith('ascended_').map(key => [key, storage.getItem(key)]));
+    const copy = migration.legacyDataCopy(new Date(2026, 11, 18));
+    expect(copy.fileName).toBe('Tallymetrics-device-copy_2026-12-18.json');
+    const parsed = JSON.parse(copy.text);
+    expect(parsed.format).toBe('tallymetrics-device-copy');
+    expect(parsed.localStorage).toEqual(before);
+    // Nothing on the device changed.
+    expect(Object.fromEntries(keysStartingWith('ascended_').map(key => [key, storage.getItem(key)]))).toEqual(before);
+  }, 30000);
+
+  it('Delete All Data removes a leftover old database too, so the next launch never moves its records back', async () => {
+    await legacyDevice();
+    await migration.moveToCurrentNames(alone);
+    // An earlier move couldn't delete the old database (another tab held it open): it is still there.
+    const leftover = idb.snapshotMemoryDatabases();
+    await legacyDevice();
+    const old = idb.snapshotMemoryDatabases();
+    idb.restoreMemoryDatabases({
+      stores: new Map([...leftover.stores, ...[...old.stores].filter(([k]) => k.startsWith('ascended-datatool/'))]),
+      metas: new Map([...leftover.metas, ...[...old.metas].filter(([k]) => k.startsWith('ascended-datatool'))]),
+    });
+    for (const key of keysStartingWith('ascended_')) storage.removeItem(key);
+    storage.setItem(names.NAMES_FLAG_KEY, '1');
+    expect(idb.snapshotMemoryDatabases().stores.get('ascended-datatool/students')?.size).toBe(2);
+
+    await store.deleteAllListData();
+    const dbs = idb.snapshotMemoryDatabases().stores;
+    expect([...dbs.keys()].some(key => key.startsWith('ascended-datatool/'))).toBe(false);
+    expect([...dbs].filter(([k]) => k.startsWith('tallymetrics/')).every(([, rows]) => rows.size === 0)).toBe(true);
+
+    // Even with the names flag removed along with everything else, nothing comes back.
+    storage.clear();
+    await launch();
+    expect(await migration.moveToCurrentNames(alone)).toBe('current');
+    const keys = dataStore.storageKeys('u');
+    await dataStore.hydrateLists(keys);
+    expect(dataStore.readList(keys.students)).toEqual([]);
+  }, 30000);
+
+  it('erasing protected data (forgotten passcode) removes a leftover old database too', async () => {
+    await legacyDevice('passcode1');
+    await launch();
+    storage.setItem(names.NAMES_FLAG_KEY, '1');
+    expect(idb.snapshotMemoryDatabases().stores.get('ascended-datatool/students')?.size).toBe(2);
+    store.eraseProtectedData();
+    await vi.waitFor(() => {
+      expect([...idb.snapshotMemoryDatabases().stores.keys()].some(key => key.startsWith('ascended-datatool/'))).toBe(false);
+    });
+  }, 60000);
 
   it('maps names both ways', async () => {
     await launch();

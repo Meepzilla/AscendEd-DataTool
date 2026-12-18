@@ -6,7 +6,7 @@ import { readPdfLines, MAX_PDF_PAGES } from '../pdf-text';
 import { createBackup, backupFileText, decryptBackupText, parseBackup, MAX_BACKUP_FILE_BYTES } from '../backup';
 import { parseCustomGoalTypesImport } from '../custom-goal-types-import';
 import { parseSessionCsvRows } from '../session-import';
-import { buildSessionsCsv, sessionsCsvFileName, unescapeCsvFormula } from '../session-csv';
+import { buildSessionsCsv, parseServiceMinutesByType, sessionsCsvFileName, unescapeCsvFormula } from '../session-csv';
 import {
   classifyGoal, goalDirectionFor, goalName, goalTarget, goalTargetDate, iepGlanceRows, MAX_TEXT_READ, parseDate,
   parseService, readStudentRows, splitGoals, vocabCategoryFor,
@@ -140,6 +140,17 @@ describe('hostile Excel workbooks', () => {
     for (const target of ['../../../../etc/passwd', '/etc/passwd', 'file:///etc/passwd', 'https://example.invalid/x.xml']) {
       const rels = `<Relationships><Relationship Id="rId1" Target="${target}"/></Relationships>`;
       expect(() => readXlsx(workbook({ 'xl/_rels/workbook.xml.rels': rels }))).toThrow(/no worksheet/);
+    }
+  });
+
+  it('never reads an entity or a zip entry from Object.prototype', () => {
+    const strings = '<sst><si><t>&toString; &constructor; &__proto__; &amp;</t></si></sst>';
+    const sheet = '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>';
+    expect(readXlsx(workbook({ 'xl/sharedStrings.xml': strings, 'xl/worksheets/sheet1.xml': sheet }))[0])
+      .toEqual(['&toString; &constructor; &__proto__; &']);
+    for (const target of ['/constructor', '/__proto__', '/toString', 'hasOwnProperty']) {
+      const rels = `<Relationships><Relationship Id="rId1" Target="${target}"/></Relationships>`;
+      expect(outcome(() => readXlsx(workbook({ 'xl/_rels/workbook.xml.rels': rels }))), target).toBe('error');
     }
   });
 
@@ -327,6 +338,14 @@ describe('hostile backups', () => {
     expect(outcome(() => parseBackup(deep))).toBe('error');
   });
 
+  it('rejects JSON nested too deep for a real backup with a message, before anything recursive reads it', () => {
+    // Shallow enough for JSON.parse; at a few thousand levels the reviver and the checksum's canonicalJson overflow.
+    const deep = backupJson([session({ goals: [{ goalId: 'g', goalName: 'n', goalType: 'ARTICULATION', data: '@D' }] })], { checksum: 'f'.repeat(64) })
+      .replace('"@D"', `{"x":${'['.repeat(2_500)}1${']'.repeat(2_500)}}`);
+    expect(outcome(() => parseBackup(deep))).toBe('error');
+    expect(() => parseBackup(deep)).toThrow(/nested too deeply/);
+  });
+
   it('rejects a file over 50 MB before parsing it', () => {
     const huge = backupJson() + ' '.repeat(MAX_BACKUP_FILE_BYTES);
     expect(() => parseBackup(huge)).toThrow(/too large/);
@@ -477,6 +496,20 @@ describe('hostile CSV files', () => {
       }
     }
     expect(slow).toEqual([]);
+  });
+
+  // Found in review: adjacent whitespace-matching quantifiers backtracked cubically on a run of spaces
+  // (parseServiceMinutesByType on a session CSV cell, the functions-count pattern inside classifyGoal / goalTarget).
+  it('reads long runs of spaces in service-minute cells and function goals without backtracking', () => {
+    const cells = [' '.repeat(10_000) + 'a', 'Related Service' + ' '.repeat(10_000) + ': 20', ' '.repeat(4_000) + ';' + ' '.repeat(4_000)];
+    for (const cell of cells) expect(elapsed(() => parseServiceMinutesByType(cell)), JSON.stringify(cell.slice(-12))).toBeLessThan(10);
+    for (const text of ['1' + ' '.repeat(1_998) + '!', '1 ' + 'a '.repeat(999) + '!', '1 (' + ' '.repeat(1_996) + '!']) {
+      const ms = elapsed(() => { classifyGoal(text, text); goalTarget('COMMUNICATION_FUNCTIONS', text); });
+      expect(ms, JSON.stringify(text.slice(0, 6))).toBeLessThan(10);
+    }
+    expect(parseServiceMinutesByType('Related Service :  20 ; AAC: 10')).toEqual({ related: 20, aac: 10 });
+    expect(goalTarget('COMMUNICATION_FUNCTIONS', 'Sam will use 3 (or more) different  communicative\nfunctions')).toBe(3);
+    expect(goalTarget('COMMUNICATION_FUNCTIONS', 'Sam will use 4 different functions')).toBe(4);
   });
 
   it('still reads a goal and its service minutes in full when they are within the limit', () => {

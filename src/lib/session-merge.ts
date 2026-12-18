@@ -5,6 +5,7 @@ import { sessionMinutes, sessionServiceMinutes } from './student-overview';
 import { SERVICE_TYPES, type Goal, type ServiceType, type SessionData, type SessionGoalData } from './types';
 import { alignTimes, finalizeBehaviorData } from './goal-constants/behavior';
 import { STORY_LINKING_WORDS, STORY_PARTS, linkingWordField } from './goal-constants/story-elements';
+import { countDataAsTrials } from './count-to-trials';
 
 // Sessions → Merge: records of one student's session that were saved in parts (saved, then more data collected
 // and saved again) become one session. Its time runs from the earliest start to the latest end, so service
@@ -210,8 +211,10 @@ export function mergeGoalData(parts: Record<string, any>[]): Record<string, any>
         result.words = [...merged.values()];
       } else if (key === 'trials' && Array.isArray(current) && Array.isArray(value)) {
         // Trial grids: every scored trial (unscored ones don't count toward anything). The same grid saved
-        // in two parts counts once.
-        const grids = JSON.stringify(value) === JSON.stringify(current) ? current : [...current, ...value];
+        // in two parts counts once, except trials converted from counts: those are all alike (every one correct),
+        // so two parts with the same count are different sessions' trials, not one grid saved twice.
+        const converted = part?.countConverted !== undefined || result.countConverted !== undefined;
+        const grids = !converted && JSON.stringify(value) === JSON.stringify(current) ? current : [...current, ...value];
         const scored = grids.filter(t => t !== 'untouched');
         result.trials = scored.length ? scored : [...value];
       } else if (key === 'supportsPresent' && Array.isArray(current) && Array.isArray(value)) {
@@ -268,11 +271,25 @@ export function mergeSessions(sessions: SessionData[]): SessionData {
   const ends = ordered.map(s => toMinutes(s.endTime)).filter((m): m is number => m !== null);
   const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
+  // Union goal headers across all parts so goals recorded in earlier parts remain editable and reportable.
+  const headerById = new Map<string, Goal>();
+  for (const part of ordered) {
+    for (const header of part.originalGoalHeaders ?? []) headerById.set(header.id, header);
+  }
+
+  const convertedHeaders = new Map<string, Goal>();
   const goalIds = [...new Set(ordered.flatMap(s => (s.goals ?? []).map(g => g.goalId)))];
   const goals: SessionGoalData[] = goalIds.map(goalId => {
     const entries = ordered.map(s => s.goals?.find(g => g.goalId === goalId)).filter((g): g is SessionGoalData => !!g);
     const last = entries[entries.length - 1];
-    return { ...last, data: mergeGoalData(entries.map(e => e.data)) };
+    // A part whose count was converted to trials merged with one still a count: the count is converted too (as the
+    // goal converts it), so its times become trials instead of being added to a count no trial reflects.
+    // The goal as the latest converted part recorded it (a part still a count was recorded as a count goal).
+    const convertedIn = [...ordered].reverse().find(s => s.goals?.some(g => g.goalId === goalId && g.data?.countConverted !== undefined));
+    const header = convertedIn?.originalGoalHeaders?.find(h => h.id === goalId);
+    if (header) convertedHeaders.set(goalId, header);
+    const parts = header ? entries.map(e => countDataAsTrials(e.data, header)) : entries.map(e => e.data);
+    return { ...last, data: mergeGoalData(parts) };
   });
 
   const time = starts.length ? fmt(Math.min(...starts)) : first.time;
@@ -311,16 +328,11 @@ export function mergeSessions(sessions: SessionData[]): SessionData {
     }
   }
 
-  // Union goal headers across all parts so goals recorded in earlier parts remain editable and reportable.
-  const headerById = new Map<string, Goal>();
-  for (const part of ordered) {
-    for (const header of part.originalGoalHeaders ?? []) headerById.set(header.id, header);
-  }
   const latestHeaderIds = new Set((latest.originalGoalHeaders ?? []).map(h => h.id));
   const originalGoalHeaders: Goal[] = [
     ...(latest.originalGoalHeaders ?? []).map(h => headerById.get(h.id) ?? h),
     ...[...headerById.values()].filter(h => !latestHeaderIds.has(h.id)),
-  ];
+  ].map(h => convertedHeaders.get(h.id) ?? h);
 
   return {
     ...first,

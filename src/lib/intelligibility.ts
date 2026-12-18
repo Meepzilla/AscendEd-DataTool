@@ -8,6 +8,8 @@
 // follow the goal statement (an "unfamiliar listener" goal starts each session with an unfamiliar listener), so a
 // session always says how it was measured without the goal needing its own settings.
 
+import { fillBlanks } from './goal-blanks';
+
 export type IntelligibilityUnit = 'words' | 'utterances';
 export type IntelligibilityListener = 'familiar' | 'unfamiliar';
 export type IntelligibilityTask = 'words' | 'sentences' | 'conversation';
@@ -39,9 +41,15 @@ export interface IntelligibilitySettings {
 export interface IntelligibilityGoalLike {
   name?: string;
   smartGoal?: string;
+  blankFills?: string[];
 }
 
-const goalText = (goal: IntelligibilityGoalLike | null | undefined) => `${goal?.name ?? ''} ${goal?.smartGoal ?? ''}`.toLowerCase();
+// The goal text with its blanks filled (a "___ listeners" blank filled in as "unfamiliar" counts), and words like
+// "multi-word" or "two-word" left out: they describe the length of what is said, not judging single words.
+const goalText = (goal: IntelligibilityGoalLike | null | undefined) =>
+  `${goal?.name ?? ''} ${goal?.smartGoal ? fillBlanks(goal.smartGoal, goal) : ''}`
+    .toLowerCase()
+    .replace(/\b(?:multi|two|three|four|2|3|4)[- ]words?\b/g, ' ');
 
 /** What the goal statement says: words or utterances, which listener, and the speech task. */
 export function goalIntelligibilitySettings(goal: IntelligibilityGoalLike | null | undefined): IntelligibilitySettings {
@@ -49,8 +57,9 @@ export function goalIntelligibilitySettings(goal: IntelligibilityGoalLike | null
   const listener: IntelligibilityListener = /\bunfamiliar\b|\bnew listeners?\b|\bstrangers?\b/.test(text) ? 'unfamiliar' : 'familiar';
   const task: IntelligibilityTask = /\bconversation|\bdiscourse\b|\bspontaneous speech\b|\bnarrativ/.test(text)
     ? 'conversation'
-    : /\bsentences?\b|\bphrases?\b/.test(text) ? 'sentences'
-      : /\bsingle words?\b|\bword level\b|\bpicture naming\b|\bwords? in isolation\b/.test(text) ? 'words' : 'conversation';
+    // "Sentence complexity" or "sentence length" describes what is said, not a sentence-level task.
+    : /\bsentences?\b(?! (?:complexity|length|structure))|\bphrases?\b/.test(text) ? 'sentences'
+      : /\bsingle[- ]words?\b|\bword[- ]level\b|\bpicture naming\b|\bwords? in isolation\b/.test(text) ? 'words' : 'conversation';
   const unit: IntelligibilityUnit = /\butterances?\b/.test(text) ? 'utterances' : task === 'words' || /\bwords?\b/.test(text) ? 'words' : 'utterances';
   return { unit, listener, task };
 }
@@ -65,10 +74,16 @@ export function sessionIntelligibilitySettings(data: Record<string, any> | undef
   };
 }
 
-const count = (value: unknown) => {
+/**
+ * A judged count: a whole number of 0 or more. Booleans and other non-numbers are 0. The registry's responses (charts,
+ * reports) use the same counts, so a fractional imported value can't chart as a percentage that Data Entry shows as N/A.
+ */
+export function intelligibilityCount(value: unknown): number {
+  if (typeof value !== 'number' && typeof value !== 'string') return 0;
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-};
+}
+const count = intelligibilityCount;
 
 export interface IntelligibilitySummary {
   understood: number;
@@ -116,6 +131,19 @@ export function isIntelligibilityGoal(goal: { type?: string; dataCaptureType?: s
   return !!goal && (goal.dataCaptureType || goal.type) === 'INTELLIGIBILITY';
 }
 
+/**
+ * A session's data with how it was measured written in. A setting left at the goal statement's default is otherwise
+ * read from the goal each time, so editing the goal text would change how past sessions read; stamping the resolved
+ * settings at save keeps them as they were measured. Data with nothing judged is left as it is.
+ */
+export function withIntelligibilitySettings(
+  goal: (IntelligibilityGoalLike & { type?: string; dataCaptureType?: string }) | null | undefined,
+  data: Record<string, any>,
+): Record<string, any> {
+  if (!isIntelligibilityGoal(goal) || intelligibilitySummary(data).total === 0) return data;
+  return { ...data, ...sessionIntelligibilitySettings(data, goal) };
+}
+
 const round1 = (n: number) => Number(n.toFixed(1));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -131,9 +159,11 @@ export function intelligibilitySentences(name: string, goal: IntelligibilityGoal
   const understood = judged.reduce((sum, x) => sum + x.s.understood, 0);
   const partly = judged.reduce((sum, x) => sum + x.s.partlyUnderstood, 0);
   const total = judged.reduce((sum, x) => sum + x.s.total, 0);
-  const what = units.size === 1 ? [...units][0] : 'words and utterances';
+  const what = units.size === 1 ? unitWord([...units][0], total) : 'words and utterances';
   const partlyText = partly ? `, ${partly} partly understood` : '';
-  lines.push(`Across all sessions, ${understood} of ${total} ${what} ${name} said were fully understood${partlyText} (${round1((understood / total) * 100)}%).`);
+  const tasks = [...new Set(judged.map(x => TASK_PHRASE[x.settings.task]))];
+  const taskText = tasks.length === 1 ? ` in ${tasks[0]}` : ` across ${tasks.slice(0, -1).join(', ')} and ${tasks[tasks.length - 1]}`;
+  lines.push(`Across all sessions, ${understood} of ${total} ${what} ${name} said${taskText} ${total === 1 ? 'was' : 'were'} fully understood${partlyText} (${round1((understood / total) * 100)}%).`);
   const byListener = (listener: IntelligibilityListener) => judged.filter(x => x.settings.listener === listener);
   const familiar = byListener('familiar');
   const unfamiliar = byListener('unfamiliar');

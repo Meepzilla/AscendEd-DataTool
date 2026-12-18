@@ -1,4 +1,4 @@
-import { intelligibilitySentences } from './intelligibility';
+import { intelligibilitySentences, isIntelligibilityGoal, withIntelligibilitySettings } from './intelligibility';
 import type { Goal, SessionData, Student } from './types';
 import {
   BEHAVIOR_GOAL_TYPES, INTERVAL_METHODS, captureTypeOf, toolTypeOf, goalDirection, countsCommEmerging, isUnknownCommFunction, measuresCommUses, summarizeAbc, summarizeCommunicationFunctions,
@@ -171,7 +171,11 @@ function analyzeGoal(goal: Goal, number: number, sessions: SessionData[], histor
   const rawWithData = sessions
     .map(session => {
       const data = session.goals?.find(g => g.goalId === goal.id)?.data;
-      return { session, data: data ? withoutRunningTimers(data) : undefined };
+      if (!data) return { session, data: undefined };
+      // Intelligibility sessions saved before their settings were stamped read their defaults from the goal as it
+      // was recorded (the session's own goal header), not from today's goal text.
+      const recordedAs = isIntelligibilityGoal(goal) ? session.originalGoalHeaders?.find(h => h.id === goal.id) ?? goal : null;
+      return { session, data: withoutRunningTimers(recordedAs ? withIntelligibilitySettings(recordedAs, data) : data) };
     })
     .filter((r): r is { session: SessionData; data: Record<string, any> } => !!r.data);
   const sampleGoal = isSampleGoal(goal);

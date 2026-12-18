@@ -60,11 +60,11 @@
   "fromType": "DISCRETE_TRIALS"
  },
  {
-  "name": "Spontaneously request [X] preferred items or actions per session using their primary mode…",
+  "name": "Spontaneously request ___ preferred items or actions per session using their primary mode…",
   "fromType": "DISCRETE_TRIALS"
  },
  {
-  "name": "Engage in parallel or cooperative play with a peer using shared objects for [X] minutes",
+  "name": "Engage in parallel or cooperative play with a peer using shared objects for ___ minutes",
   "fromType": "LANGUAGE_EXPRESSION"
  },
  {
@@ -76,27 +76,27 @@
   "fromType": "DISCRETE_TRIALS"
  },
  {
-  "name": "Complete a _____ (sustained, selective, alternating, divided) attention…",
+  "name": "Complete a ___ (sustained, selective, alternating, divided) attention…",
   "fromType": "COGNITIVE"
  },
  {
-  "name": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___ number of…",
+  "name": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___…",
   "fromType": "COGNITIVE"
  },
  {
-  "name": "Attend to structured learning/vocational tasks for x number of minutes when given no more…",
+  "name": "Attend to structured learning/vocational tasks for ___ minutes when given no more…",
   "fromType": "COGNITIVE"
  },
  {
-  "name": "Demonstrate parallel play with peers for X minutes",
+  "name": "Demonstrate parallel play with peers for ___ minutes",
   "fromType": "DISCRETE_TRIALS"
  },
  {
-  "name": "Demonstrate joint attention for X minutes",
+  "name": "Demonstrate joint attention for ___ minutes",
   "fromType": "DISCRETE_TRIALS"
  },
  {
-  "name": "Sustain engagement for [X] minutes with regulation supports in place",
+  "name": "Sustain engagement for ___ minutes with regulation supports in place",
   "fromType": "DISCRETE_TRIALS"
  },
  {
@@ -172,23 +172,23 @@
   "fromType": "BEHAVIOR_FREQUENCY"
  },
  {
-  "name": "Complete a _____ (sustained, selective, alternating, divided) attention…",
+  "name": "Complete a ___ (sustained, selective, alternating, divided) attention…",
   "fromType": "BEHAVIOR_FREQUENCY"
  },
  {
-  "name": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___ number of…",
+  "name": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___…",
   "fromType": "BEHAVIOR_FREQUENCY"
  },
  {
-  "name": "Attend to structured learning/vocational tasks for x number of minutes when given no more…",
+  "name": "Attend to structured learning/vocational tasks for ___ minutes when given no more…",
   "fromType": "BEHAVIOR_DURATION"
  },
  {
-  "name": "Demonstrate parallel play with peers for X minutes",
+  "name": "Demonstrate parallel play with peers for ___ minutes",
   "fromType": "BEHAVIOR_DURATION"
  },
  {
-  "name": "Demonstrate joint attention for X minutes",
+  "name": "Demonstrate joint attention for ___ minutes",
   "fromType": "BEHAVIOR_DURATION"
  },
  {

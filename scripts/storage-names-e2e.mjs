@@ -183,6 +183,76 @@ try {
     await context.close();
   }
 
+  // ---- 6. Lists already in the ascended-datatool database (5.9.3 moved them out of localStorage) ----
+  // The app only writes the current names now, so the old database is made as 5.9.3 left it: the app stores the
+  // lists in its database, then the database and keys are copied back to the old names.
+  {
+    const context = await browser.newContext({ serviceWorkers: 'allow' });
+    const other = await context.newPage();
+    await other.goto(`${APP}/manifest.webmanifest`);
+    await other.evaluate((seed) => {
+      localStorage.setItem('tallymetrics_storage_names_v1', '1');
+      for (const [k, v] of Object.entries(seed)) localStorage.setItem(k.replace(/^ascended_/, 'tallymetrics_'), v);
+    }, LEGACY_SEED);
+    const app = await context.newPage();
+    app.on('pageerror', e => fail(`page error: ${e.message}`));
+    await app.goto(`${APP}/student-profile/`, { waitUntil: 'load' });
+    await waitForApp(app);
+    await app.waitForFunction(() => document.body.innerText.includes('Ava Migration'), null, { timeout: 15000 }).catch(() => fail('the seeded students should load'));
+    const stored = await inspect(app);
+    check(stored.currentRows === 2, `the lists should be in the database before it is renamed (has ${stored.currentRows})`);
+    await app.close();
+    const renamed = await other.evaluate(async () => {
+      const open = (name, upgrade) => new Promise((resolve, reject) => {
+        const request = indexedDB.open(name, 1);
+        if (upgrade) request.onupgradeneeded = () => upgrade(request.result);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const all = (db, store) => new Promise((resolve, reject) => {
+        const request = db.transaction(store).objectStore(store).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const current = await open('tallymetrics');
+      const stores = [...current.objectStoreNames];
+      const contents = {};
+      for (const store of stores) contents[store] = await all(current, store);
+      const keyPaths = Object.fromEntries(stores.map(store => [store, current.transaction(store).objectStore(store).keyPath]));
+      current.close();
+      const legacy = await open('ascended-datatool', db => { for (const store of stores) db.createObjectStore(store, { keyPath: keyPaths[store] }); });
+      await new Promise((resolve, reject) => {
+        const tx = legacy.transaction(stores, 'readwrite');
+        for (const store of stores) for (const row of contents[store]) tx.objectStore(store).put(row);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      legacy.close();
+      await new Promise(resolve => { const request = indexedDB.deleteDatabase('tallymetrics'); request.onsuccess = request.onerror = request.onblocked = resolve; });
+      const toOld = (key) => key.replace(/^tallymetrics_/, 'ascended_').replace(/^__tallymetrics_/, '__ascended_');
+      for (const key of Object.keys(localStorage)) {
+        if (!/^_*tallymetrics_/.test(key)) continue;
+        let value = localStorage.getItem(key);
+        localStorage.removeItem(key);
+        if (key === 'tallymetrics_storage_names_v1') continue;
+        if (key === 'tallymetrics_idb_migrated_v1') value = JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(value)).map(([k, v]) => [toOld(k), v])));
+        localStorage.setItem(toOld(key), value);
+      }
+      return { databases: (await indexedDB.databases()).map(d => d.name), lists: Object.keys(localStorage).filter(k => /students|sessions/.test(k)) };
+    });
+    check(renamed.databases.includes('ascended-datatool') && !renamed.databases.includes('tallymetrics'), `the old database should stand in for the new one: ${renamed.databases}`);
+    check(!renamed.lists.some(k => k.startsWith('ascended_students_v2_')), `the student list should only be in the old database: ${renamed.lists}`);
+    await other.close();
+    const page = await context.newPage();
+    page.on('pageerror', e => fail(`page error: ${e.message}`));
+    await page.goto(`${APP}/dashboard/`, { waitUntil: 'load' });
+    await page.waitForFunction(() => localStorage.getItem('tallymetrics_storage_names_v1') === '1', null, { timeout: 30000 }).catch(() => fail('the old database should move'));
+    await page.waitForLoadState('load');
+    await waitForApp(page);
+    await checkMoved(page, 'old database');
+    await context.close();
+  }
+
   // ---- 5. A new device starts on the current names ----
   const fresh = await browser.newContext({ serviceWorkers: 'allow' });
   const freshPage = await fresh.newPage();

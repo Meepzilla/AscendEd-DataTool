@@ -229,7 +229,11 @@ const forMatching = (text: string) => readable(text).toLowerCase()
 
 /** How many communicative functions a goal asks for ("at least 4 functions", "2 different functions", "3 purposes", "3 intents"). */
 const functionCount = (t: string) => {
-  const m = /(\d+)\s+(?:\(?[a-z\s]*\)?\s*)?(?:different\s+|new\s+|language\s+|communicative\s+|communication\s+)*(?:functions|purposes|intents)\b/.exec(t)
+  // The same matches as before ("3 social functions", "2 (spoken or signed) different functions"), written so no two
+  // neighbouring parts can match the same characters: the number starts at a digit run's start, is followed by
+  // exactly one whitespace character, and the words between it and "functions" take any further whitespace. A long
+  // run of spaces or digits then can't make this backtrack over the text again and again.
+  const m = /(?<!\d)(\d+)\s(?:\s*\([a-z\s]*\)\s*(?:(?:different|new|language|communicative|communication)\s+)*|[a-z\s]*)(?:functions|purposes|intents)\b/.exec(t)
     ?? /at least (\d+) (?:different )?(?:language |communicative |communication )?(?:functions|purposes|intents)/.exec(t);
   return m ? Number(m[1]) : null;
 };
@@ -293,12 +297,18 @@ export function classifyGoal(text: string, area = ''): { type: GoalType; wordCat
   if (has(t, /(syllable deletion|consonant deletion|glottal replacement|fronting|stopping|cluster reduction|gliding|phonological process)/)) {
     return { type: 'PHONOLOGICAL_PROCESSES' };
   }
+  const soundInSlashes = /(?:^|[\s(])\/[a-z]{1,3}\/(?=[\s,.)]|$)/;
+  // Speech made clearer so a listener understands it ("improve their intelligibility so that the listener can
+  // understand"), even when it names a breakdown: what is measured is how much is understood.
+  if (a.includes('intelligib') || (has(t, /intelligib/) && has(t, /\blisteners? (?:can |could |will )?understand|\bunderstood by\b/) && !has(t, soundInSlashes))) {
+    return { type: 'INTELLIGIBILITY' };
+  }
   // A breakdown strategy (restating, volume, rate, articulation) is used or not at each breakdown.
   if (has(t, /breakdown|repair strateg/)) return { type: 'DISCRETE_TRIALS' };
   // Intelligibility measured as how much of the student's speech a listener understands ("understood by an
   // unfamiliar listener", "80% intelligible", "intelligibility of 75%"), not a sound target worked on to improve it.
   if (!has(t, /(?:^|[\s(])\/[a-z]{1,3}\/(?=[\s,.)]|$)|\baccuracy\b/)
-    && has(t, /\d{1,3}\s*%\s*(?:intelligib|of (?:words|utterances|speech) (?:understood|intelligible))|intelligib\w*\s+(?:level\s+)?(?:of|at|to)\s+(?:at least\s+)?\d{1,3}\s*%|understood by (?:a |an |his |her |their |the )?(?:un)?familiar|intelligible to (?:a |an |his |her |their |the )?(?:un)?familiar/)) {
+    && has(t, /\d{1,3}\s*%\s*(?:intelligib|of (?:(?:his|her|their|the) )?(?:words|utterances|speech) (?:understood|intelligible))|intelligib\w*\s+(?:level\s+)?(?:of|at|to)\s+(?:at least\s+)?\d{1,3}\s*%|understood by (?:a |an |his |her |their |the )?(?:un)?familiar|intelligible to (?:a |an |his |her |their |the )?(?:un)?familiar/)) {
     return { type: 'INTELLIGIBILITY' };
   }
   // A sound in slashes (/s/), but not "he/she/they".

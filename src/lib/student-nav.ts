@@ -10,7 +10,7 @@
 // Old links with an id in the address (bookmarks, history) still work: the pages read the id, then take it out.
 
 import { readStudentLinkedPref, writeStudentLinkedPref } from './student-linked-prefs';
-import { rememberReportStudent } from './report-filters';
+import { rememberGoalChoice, rememberReportStudent } from './report-filters';
 import { KEY_PREFIX } from './storage-names';
 
 export const STUDENT_PROFILE_PATH = '/student-profile/view';
@@ -55,9 +55,24 @@ export function onOpenStudentReport(listener: () => void): () => void {
   return () => { reportStudentListeners.delete(listener); };
 }
 
-/** Props for a link to Reports (or the Progress Report) for one student. */
-export function studentReportLink(studentId: string, path: '/analysis-report' | '/progress-report' = '/analysis-report'): { href: string; onClick: () => void } {
-  return { href: path, onClick: () => openStudentReport(studentId) };
+type ReportPath = '/analysis-report' | '/progress-report';
+
+/**
+ * Props for a link to Reports (or the Progress Report) for one student. With a goal, that goal is picked in Reports
+ * (instead of whichever goal was picked there last).
+ */
+export function studentReportLink(
+  studentId: string,
+  pathOrOptions: ReportPath | { path?: ReportPath; goalId?: string } = '/analysis-report',
+): { href: string; onClick: () => void } {
+  const { path = '/analysis-report', goalId } = typeof pathOrOptions === 'string' ? { path: pathOrOptions } : pathOrOptions;
+  return {
+    href: path,
+    onClick: () => {
+      if (goalId) rememberGoalChoice(studentId, goalId);
+      openStudentReport(studentId);
+    },
+  };
 }
 
 export interface DataEntryRequest { studentId: string; goalId?: string }

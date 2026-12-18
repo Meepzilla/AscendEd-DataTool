@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import type { SessionData } from '@/lib/types';
 import { formatDate, formatDataValue, goalTypeLabel } from '@/lib/helpers';
 import { STORY_PARTS, STORY_PART_NOT_ASSESSED } from '@/lib/goal-constants';
+import { PROMPT_TYPES } from '@/lib/promptConstants';
 
 // Story parts marked not assessed are stored as STORY_PART_NOT_ASSESSED; shown in words rather than the number.
 const STORY_PART_KEYS = new Set<string>(STORY_PARTS.map(p => p.key));
@@ -31,6 +32,17 @@ const NOTE_KEYS = new Set(['trials', 'context', 'nextStep', 'numberOfTrials']);
 // Stored with the data but not data points: Data Entry's worked-on marker, and what converting a count to trials
 // keeps (count-to-trials.ts).
 const INTERNAL_KEYS = new Set(['recorded', 'countConverted', 'previousTrials']);
+// A count converted to trials keeps its count fields so the goal can switch back (count-to-trials.ts); shown as
+// trials, they aren't this session's data points.
+const COUNT_KEYS = new Set(['count', 'occurrenceTimes', 'observationMinutes']);
+const PROMPT_KEYS = new Set<string>(PROMPT_TYPES);
+
+/** Whether a goal data field is shown for a goal recorded as `capture`. */
+function shownField(key: string, capture: string, data: Record<string, unknown>): boolean {
+  if (INTERNAL_KEYS.has(key)) return false;
+  if (capture === 'COMMUNICATION_TRIALS' && (NOTE_KEYS.has(key) || PROMPT_KEYS.has(key))) return false;
+  return !(data.countConverted !== undefined && COUNT_KEYS.has(key) && (capture === 'COMMUNICATION_TRIALS' || capture === 'COMMUNICATION_OPPORTUNITIES'));
+}
 
 export default function ViewSessionDetailsModal({ session, isOpen, onClose }: ViewSessionDetailsModalProps) {
   const { students } = useStudentData();
@@ -128,7 +140,7 @@ export default function ViewSessionDetailsModal({ session, isOpen, onClose }: Vi
                           );
                         })()}
                         {/* "recorded" (the goal was worked on) and the count-to-trials markers are internal, not data points. */}
-                        {Object.entries(goalData.data || {}).filter(([key]) => !INTERNAL_KEYS.has(key) && !((originalGoal?.dataCaptureType || originalGoal?.type || goalData.goalType) === 'COMMUNICATION_TRIALS' && NOTE_KEYS.has(key))).map(([key, value]) => (
+                        {Object.entries(goalData.data || {}).filter(([key]) => shownField(key, originalGoal?.dataCaptureType || originalGoal?.type || goalData.goalType, goalData.data || {})).map(([key, value]) => (
                           <div key={key} className="flex justify-between items-center">
                             <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1')}:</span>
                             <span className="font-medium text-foreground text-right">

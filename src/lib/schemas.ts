@@ -130,11 +130,12 @@ export const CustomGoalTypeSchema = z.object({
  */
 function checkAgainstScale(
   ctx: z.RefinementCtx, type: string, customType: CustomGoalType | undefined,
-  value: number | undefined, path: string, what: string, commMeasure?: 'functions' | 'uses',
+  value: number | undefined, path: string, what: string, commMeasure?: 'functions' | 'uses', plan?: unknown,
 ) {
   if (value === undefined || type === 'GOAL_ATTAINMENT_SCALE' || (type === 'CUSTOM' && !customType)) return;
-  // commMeasure matters: a Communication Functions goal measured by total uses has no top (functions do).
-  const info = goalMeasureInfo({ type, customType, commMeasure } as MeasuredGoal);
+  // commMeasure matters: a Communication Functions goal measured by total uses has no top (functions do), and so
+  // does the plan: a Communication Trials goal with a frequency or consistency criterion counts, with no top.
+  const info = goalMeasureInfo({ type, customType, commMeasure, plan } as MeasuredGoal);
   if (info.max !== undefined && value > info.max) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message: `${what} can't be more than ${info.max}${info.unit}.` });
   }
@@ -247,7 +248,7 @@ export const AssignedGoalEditSchema = z.object({
     if (goal.baseline !== undefined && goal.baseline < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['baseline'], message: 'Baseline must be 0 or greater.' });
     }
-    checkAgainstScale(ctx, goal.dataCaptureType, goal.customType, goal.sessionTargetValue, 'sessionTargetValue', 'Target', goal.commMeasure);
-    checkAgainstScale(ctx, goal.dataCaptureType, goal.customType, goal.baseline, 'baseline', 'Baseline', goal.commMeasure);
+    checkAgainstScale(ctx, goal.dataCaptureType, goal.customType, goal.sessionTargetValue, 'sessionTargetValue', 'Target', goal.commMeasure, goal.plan);
+    checkAgainstScale(ctx, goal.dataCaptureType, goal.customType, goal.baseline, 'baseline', 'Baseline', goal.commMeasure, goal.plan);
   }
 });

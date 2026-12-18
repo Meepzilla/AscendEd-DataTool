@@ -18,6 +18,8 @@ import { cn } from '@/lib/utils';
 
 export function DueBadge({ date }: { date: string }) {
   const days = daysUntil(date);
+  // A date that can't be read gets no badge rather than "In NaN days".
+  if (!Number.isFinite(days)) return null;
   const text = days < 0 ? `Overdue by ${-days} day${days === -1 ? '' : 's'}` : days === 0 ? 'Due today' : `In ${days} day${days === 1 ? '' : 's'}`;
   const tone = days < 0 ? 'border-red-500/50 bg-red-500/15 text-red-700 dark:text-red-300' : days <= 30 ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300' : 'border-border bg-muted/50 text-muted-foreground';
   return <span className={cn('inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold', tone)}>{text}</span>;
@@ -53,8 +55,12 @@ export function IepDetailsDialog({ student, onClose }: { student: Student; onClo
       ...(first ? { serviceMinutes: first.minutes, servicePer: first.per } : {}),
       ...(services.length > 0 ? { services } : {}),
     };
-    const saved = await updateStudent(student.id, { iep });
-    setSaving(false);
+    let saved = false;
+    try {
+      saved = await updateStudent(student.id, { iep });
+    } finally {
+      setSaving(false);
+    }
     // Not saved (the storage error was shown): stays open with the dates and service lines entered.
     if (saved) onClose();
   };

@@ -1,7 +1,9 @@
 import { cleanBarriers } from './communication-trials';
 import { CUSTOM_MEASURE_KINDS, type Goal, type SessionData, type SessionGoalData, type Student, type StudentSessionState } from './types';
-import { GOAL_TYPE_FIELDS, captureTypeOf } from './goal-constants';
+import { GOAL_TYPE_FIELDS, captureTypeOf, keepsSessionData } from './goal-constants';
+import { convertsCountsToTrials, countDataAsTrials } from './count-to-trials';
 import { getGoalTypeDef } from './goal-types';
+import { withIntelligibilitySettings } from './intelligibility';
 import { PROMPT_TYPES } from './promptConstants';
 
 // Data Entry's per-student state (what is entered on each student's card before it is saved), as plain
@@ -32,6 +34,26 @@ export function freshStudentState(student: Student): StudentSessionState {
 export function goalKindOf(goal: Goal): string {
   const capture = captureTypeOf(goal);
   return goal.customType?.kind ? `${capture}:${goal.customType.kind}` : capture;
+}
+
+/**
+ * What data entered for a goal of kind `fromKind` (goalKindOf) becomes now that the goal is `goal`, or null when it
+ * doesn't fit and the goal starts over. The same kind keeps it; so does a switch between two methods recorded by the
+ * same tool (keepsSessionData: Behavior Frequency and Communication Count, say), which past sessions survive too. A
+ * count switched to a trial method is converted the way its past sessions are (countDataAsTrials); a count of 0 has
+ * nothing to convert.
+ */
+function enteredDataFor(fromKind: string, goal: Goal, data: Record<string, any>): Record<string, any> | null {
+  const toKind = goalKindOf(goal);
+  if (fromKind === toKind) return data;
+  // Custom kinds ("CUSTOM:counter") only ever match themselves.
+  if (fromKind.includes(':') || toKind.includes(':')) return null;
+  if (keepsSessionData(fromKind, toKind)) return data;
+  if (convertsCountsToTrials(fromKind, toKind)) {
+    const converted = countDataAsTrials(data, goal);
+    return converted === data ? null : converted;
+  }
+  return null;
 }
 
 /** A student's unsaved entry as the draft stores it. `goalKinds` (each goal's goalKindOf) is missing in older drafts. */
@@ -68,15 +90,13 @@ function anyTypeFields(): Set<string> {
 }
 
 /**
- * Whether drafted data for a goal still fits it. With the goal's kind stored, the kinds must match. An older draft
- * has none, so its fields are checked: besides the shared notes and prompt counts, it may only have fields the goal's
+ * Whether data from an older draft, which stores no goal kinds, still fits a goal. Its fields are checked: besides the shared notes and prompt counts, it may only have fields the goal's
  * type uses (fields no type knows are let through), and needs at least one of them. Sharing a field or two isn't
  * enough: Language Comprehension data shares `approximate` with Articulation, but its questionsCorrect isn't one of
  * Articulation's fields.
  */
-function draftedDataFits(goal: Goal, data: Record<string, unknown>, goalKinds: Record<string, string> | undefined): boolean {
+function draftedDataFits(goal: Goal, data: Record<string, unknown>): boolean {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-  if (goalKinds) return goalKinds[goal.id] === goalKindOf(goal);
   const own = Object.keys(data).filter(key => !SHARED_FIELDS.has(key));
   if (own.length === 0) return true;
   const fits = fieldsOfKind(goal);
@@ -143,12 +163,17 @@ export function syncSessionStates(
     const previousGoals = new Map((existing?.originalGoalHeaders || []).map(g => [g.id, g]));
     for (const goal of goals) {
       const previous = previousGoals.get(goal.id);
-      // Data entered with another type's inputs doesn't fit the new ones, so that goal starts over.
-      const typeChanged = previous
-        ? goalKindOf(previous) !== goalKindOf(goal)
-        // Restored from the draft: the goal's type may have changed since it was saved.
-        : !existing && !!goalData[goal.id] && !draftedDataFits(goal, goalData[goal.id], draft?.goalKinds);
-      if (!goalData[goal.id] || typeChanged) goalData[goal.id] = freshGoalData(goal);
+      const entered = ownEntry(goalData, goal.id);
+      let kept: Record<string, any> | null | undefined = entered;
+      if (!entered || typeof entered !== 'object' || Array.isArray(entered)) kept = null;
+      // Data entered with another type's inputs doesn't fit the new ones (unless enteredDataFor carries it over).
+      else if (previous) kept = enteredDataFor(goalKindOf(previous), goal, entered);
+      // Restored from the draft: the goal's type may have changed since it was saved.
+      else if (!existing && draft?.goalKinds) {
+        const kind = ownEntry(draft.goalKinds, goal.id);
+        kept = kind ? enteredDataFor(kind, goal, entered) : null;
+      } else if (!existing && !draftedDataFits(goal, entered)) kept = null;
+      goalData[goal.id] = kept ?? freshGoalData(goal);
     }
     next[student.id] = {
       studentId: student.id,
@@ -175,7 +200,7 @@ export function sessionFromState(
       goalId: goal.id,
       goalName: goal.name,
       goalType: goal.type,
-      data: getGoalTypeDef(goal).finalizeData(ownEntry(state.goalData, goal.id) || freshGoalData(goal)),
+      data: withIntelligibilitySettings(goal, getGoalTypeDef(goal).finalizeData(ownEntry(state.goalData, goal.id) || freshGoalData(goal))),
     }));
   return {
     studentId: state.studentId,

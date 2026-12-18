@@ -47,7 +47,7 @@ import {
   BOUND_PREFIX, DamagedPasscodeSettingsError, ITERATIONS, PREFIX, b64, decryptBound, decryptWith, deriveKey,
   encryptBound, encryptWith, newDataKey, unb64, unwrapDek, wrapDek,
 } from './secure-crypto';
-import { CROSS_TAB_PREFIX, KEY_PREFIX, legacyStorageName } from './storage-names';
+import { CROSS_TAB_PREFIX, KEY_PREFIX, LEGACY_DB_NAME, legacyStorageName } from './storage-names';
 
 const CONFIG_KEY = `${KEY_PREFIX}passcode_v1`;
 
@@ -1176,8 +1176,15 @@ export async function flushWrites() {
   }
 }
 
-/** Clears all three IndexedDB list stores and the migration flag (Delete All Data). */
+/**
+ * Clears all three IndexedDB list stores and the migration flag (Delete All Data), and deletes any database left under
+ * the names used before 5.9.4 (an earlier move that couldn't delete it), so it can't be moved back in on a later
+ * launch. Throws, before anything is cleared, if that database can't be deleted (another tab holds it open).
+ */
 export async function deleteAllListData(): Promise<void> {
+  if (idb.isIndexedDbSupported() && await idb.databaseExists(LEGACY_DB_NAME).catch(() => true)) {
+    if (!(await idb.deleteDatabase(LEGACY_DB_NAME))) throw new Error('The old database is open in another tab');
+  }
   await idb.clearAllListStores();
   try {
     localStorage.removeItem(MIGRATION_FLAG_KEY);

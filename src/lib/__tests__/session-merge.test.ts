@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mergeGoalData, mergeProblem, mergeSessions, mergedMinutes } from '../session-merge';
 import { session } from './helpers';
+import { countDataAsTrials } from '../count-to-trials';
+import type { Goal } from '../types';
 
 describe('mergeProblem', () => {
   it('needs two sessions of one student on one day, none missed', () => {
@@ -246,5 +248,36 @@ describe('merging fields the app stores in other forms', () => {
       session({ sessionId: 'b', time: '09:15', endTime: '09:30', originalGoalHeaders: [g2New] }),
     ]);
     expect(merged.originalGoalHeaders.map(h => [h.id, h.name])).toEqual([['g2', 'New Name'], ['g1', 'Earlier only']]);
+  });
+});
+
+// Trials converted from counts are all alike, so two parts with the same count used to merge as one grid saved
+// twice, losing half the trials; a part still a count kept its count beside trials that didn't reflect it.
+describe('merging sessions whose counts were converted to trials', () => {
+  const commGoal = { id: 'g1', name: 'Requests', type: 'BEHAVIOR_FREQUENCY', dataCaptureType: 'COMMUNICATION_TRIALS', smartGoal: '' } as Goal;
+  const gridGoal = { ...commGoal, dataCaptureType: 'COMMUNICATION_OPPORTUNITIES' } as Goal;
+  const countGoal = { ...commGoal, dataCaptureType: undefined } as unknown as Goal;
+  const part = (time: string, goal: Goal, data: Record<string, unknown>) =>
+    session({ time, endTime: time.replace(':00', ':20'), originalGoalHeaders: [goal], goals: [{ goalId: 'g1', goalName: 'Requests', goalType: 'BEHAVIOR_FREQUENCY', data }] });
+
+  it('keeps every trial of two converted parts with equal counts', () => {
+    const a = countDataAsTrials({ count: 3 }, commGoal);
+    const b = countDataAsTrials({ count: 3 }, commGoal);
+    const merged = mergeSessions([part('09:00', commGoal, a), part('10:00', commGoal, b)]).goals[0].data;
+    expect(merged.count).toBe(6);
+    expect(merged.trials).toHaveLength(6);
+    const grid = mergeSessions([part('09:00', gridGoal, countDataAsTrials({ count: 2 }, gridGoal)), part('10:00', gridGoal, countDataAsTrials({ count: 2 }, gridGoal))]).goals[0].data;
+    expect(grid.trials).toEqual(Array(4).fill('correct'));
+    expect(grid.numberOfTrials).toBe(4);
+  });
+
+  it('converts a part still recorded as a count when merging it with a converted part', () => {
+    const converted = part('09:00', commGoal, countDataAsTrials({ count: 2 }, commGoal));
+    const counted = part('10:00', countGoal, { count: 3, recorded: true });
+    const merged = mergeSessions([converted, counted]);
+    expect(merged.goals[0].data.count).toBe(5);
+    expect(merged.goals[0].data.trials).toHaveLength(5);
+    expect(merged.goals[0].data.countConverted).toBe('COMMUNICATION_TRIALS');
+    expect(merged.originalGoalHeaders?.[0].dataCaptureType).toBe('COMMUNICATION_TRIALS');
   });
 });

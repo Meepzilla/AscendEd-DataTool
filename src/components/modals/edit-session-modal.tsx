@@ -16,10 +16,12 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { GOAL_TYPE_FIELDS, captureTypeOf } from '@/lib/goal-constants';
 import { keepsSessionData } from '@/lib/goal-constants/behavior';
+import { convertsCountsToTrials } from '@/lib/count-to-trials';
 import { getGoalTypeDef } from '@/lib/goal-types';
 import { freshGoalData } from '@/lib/data-entry-session';
 import { formatDate, goalTypeLabel, parseDateOnly } from '@/lib/helpers';
 import { sessionMinutes } from '@/lib/student-overview';
+import { withIntelligibilitySettings } from '@/lib/intelligibility';
 import ServiceMinutesField from '@/components/ServiceMinutesField';
 import { format, parse } from 'date-fns';
 
@@ -69,9 +71,14 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
   };
   // A goal switched between methods recorded by the same tool (Behavior Frequency to Communication Count, ...):
   // the session's data reads the same either way, so it is shown as the goal is now, with nothing to re-enter.
-  const headerFor = (header: Goal): Goal => {
+  // The same goes for a count converted to trials (count-to-trials.ts) whose goal went back to the count: the
+  // session kept its count beside the trials, so it is shown as the count again.
+  const headerFor = (header: Goal, data?: Record<string, unknown>): Goal => {
     const current = studentGoals.find(g => g.id === header.id);
-    return current && keepsSessionData(captureTypeOf(header), captureTypeOf(current)) ? current : header;
+    if (!current) return header;
+    if (keepsSessionData(captureTypeOf(header), captureTypeOf(current))) return current;
+    const backToCount = data?.countConverted !== undefined && data.count !== undefined && convertsCountsToTrials(captureTypeOf(current), captureTypeOf(header));
+    return backToCount ? current : header;
   };
   // Goals re-entered in their new type in this form, with what they were before, so the change can be undone.
   const [reentered, setReentered] = useState<Record<string, { header: Goal; data: Record<string, unknown> | undefined }>>({});
@@ -173,13 +180,21 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
     // Like saving in Data Entry: a timer left running (a behavior's, or a custom latency goal's cue) is stopped and
     // its time stored. Data without the timer's records (an imported session's totals) is left as it is.
     const goals = formData.goals?.map(g => {
-        const goal = goalHeaders.find(h => h.id === g.goalId);
-        return goal ? { ...g, data: getGoalTypeDef(goal).finalizeData(g.data || {}) } : g;
+        const recordedAs = goalHeaders.find(h => h.id === g.goalId);
+        const goal = recordedAs && headerFor(recordedAs, g.data);
+        return goal ? { ...g, data: withIntelligibilitySettings(recordedAs, getGoalTypeDef(goal).finalizeData(g.data || {})) } : g;
     });
+    // A goal shown as it is now (headerFor) is saved that way too, so the session is read with the inputs it was
+    // edited with. Sessions without their goal list (imported) keep reading the student's goals.
+    const hasHeaders = !!formData.originalGoalHeaders?.length || !!currentSession.originalGoalHeaders?.length;
+    const originalGoalHeaders = hasHeaders
+      ? goalHeaders.map(h => headerFor(h, formData.goals?.find(g => g.goalId === h.id)?.data))
+      : formData.originalGoalHeaders;
 
     const dataToUpdate: Partial<SessionData> = {
         ...formData,
         goals,
+        ...(originalGoalHeaders !== undefined ? { originalGoalHeaders } : {}),
         date: finalDateISO,
     };
 
@@ -272,7 +287,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
                                 {formData.goals.map((sessionGoal) => {
                                     const recordedAs = goalHeaders.find(og => og.id === sessionGoal.goalId);
                                     if (!recordedAs) return null;
-                                    const originalGoal = headerFor(recordedAs);
+                                    const originalGoal = headerFor(recordedAs, sessionGoal.data);
                                     const newTypeGoal = changedTypeGoal(originalGoal);
                                     const wasReentered = !!reentered[sessionGoal.goalId];
 

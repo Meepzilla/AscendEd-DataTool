@@ -2,10 +2,12 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { compareSessionsOldestFirst, parseDateOnly, sessionMinutes } from '@/lib/helpers';
+import { compareSessionsOldestFirst, parseDateOnly } from '@/lib/helpers';
+import { sessionServiceTotal } from '@/lib/student-overview';
+import { goalMeasure, withoutRunningTimers } from '@/lib/goal-measures';
 import { MISSED_REASON_SHORT } from '@/lib/attendance';
 import { CORE_COMM_MODES, barrierLabel, cleanBarriers, studentModes } from '@/lib/communication-trials';
-import type { SessionData, Student } from '@/lib/types';
+import type { Goal, SessionData, Student } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 // Beside the goals on the student profile: the latest sessions (held or missed, minutes, goals recorded and any
@@ -22,8 +24,26 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+/**
+ * The goals a session has data for. Data Entry saves every active goal, blank ones too, so a goal counts only when it
+ * has a measure (read with the goal as it was recorded) or was marked recorded.
+ */
+export function goalsRecorded(session: SessionData): number {
+  return (session.goals ?? []).filter(g => {
+    if (!g.data) return false;
+    const header = session.originalGoalHeaders?.find(h => h.id === g.goalId);
+    const recordedAs = (header ?? { type: g.goalType }) as Goal;
+    return goalMeasure(recordedAs, withoutRunningTimers(g.data)) !== null || g.data.recorded === true;
+  }).length;
+}
+
+/** The latest sessions, newest first. Sessions on the same day and time keep their saved order (the last saved first). */
+export function recentSessions(sessions: SessionData[], count = RECENT_SESSION_COUNT): SessionData[] {
+  return [...sessions].reverse().sort(compareSessionsOldestFirst).reverse().slice(0, count);
+}
+
 export function RecentSessions({ sessions }: { sessions: SessionData[] }) {
-  const recent = useMemo(() => [...sessions].sort(compareSessionsOldestFirst).reverse().slice(0, RECENT_SESSION_COUNT), [sessions]);
+  const recent = useMemo(() => recentSessions(sessions), [sessions]);
   return (
     <Panel title="Recent sessions">
       {recent.length === 0 ? (
@@ -32,18 +52,20 @@ export function RecentSessions({ sessions }: { sessions: SessionData[] }) {
         <ul className="divide-y">
           {recent.map(s => {
             const date = parseDateOnly(s.date);
-            const minutes = sessionMinutes(s);
-            const goals = s.goals?.length ?? 0;
+            const validDate = !Number.isNaN(date.getTime());
+            // The minutes counted toward service (an explicit split by service type, else the session's times).
+            const minutes = sessionServiceTotal(s);
+            const goals = goalsRecorded(s);
             const barriers = cleanBarriers(s.accessBarriers);
             return (
               <li key={s.sessionId} className="flex gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className={cn('flex w-12 shrink-0 flex-col items-center justify-center rounded-lg py-1 leading-tight', s.missed ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : 'bg-accent text-primary')}>
-                  <span className="text-lg font-bold tabular-nums">{date.getDate()}</span>
-                  <span className="text-[11px] font-semibold">{date.toLocaleDateString(undefined, { month: 'short' })}</span>
+                  <span className="text-lg font-bold tabular-nums">{validDate ? date.getDate() : '—'}</span>
+                  <span className="text-[11px] font-semibold">{validDate ? date.toLocaleDateString(undefined, { month: 'short' }) : 'No date'}</span>
                 </span>
                 <div className="min-w-0 text-sm">
                   <p className="font-semibold text-foreground">
-                    {s.missed ? `Missed · ${MISSED_REASON_SHORT[s.missed.reason]}` : `Held${minutes ? ` · ${minutes} min` : ''}`}
+                    {s.missed ? `Missed · ${MISSED_REASON_SHORT[s.missed.reason] ?? MISSED_REASON_SHORT.other}` : `Held${minutes ? ` · ${minutes} min` : ''}`}
                   </p>
                   {!s.missed && <p className="text-muted-foreground">{goals === 0 ? 'No goals recorded' : `${goals} goal${goals === 1 ? '' : 's'} recorded`}</p>}
                   {barriers.length > 0 && <p className="text-muted-foreground">Access barriers: {barriers.map(barrierLabel).join(', ')}</p>}

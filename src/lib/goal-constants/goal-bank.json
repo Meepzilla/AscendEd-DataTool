@@ -1518,7 +1518,7 @@
 "bankId": "bank-0138"
 },
 {
-"name": "Use __________ (AAC device/app/system) to request basic needs (ex: bathroom, help, break…",
+"name": "Use ___ (AAC device/app/system) to request basic needs (ex: bathroom, help, break…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1529,7 +1529,7 @@
 "bankId": "bank-0139"
 },
 {
-"name": "Identify and select appropriate icons on __________ (AAC device/app/system) to…",
+"name": "Identify and select appropriate icons on ___ (AAC device/app/system) to…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1540,7 +1540,7 @@
 "bankId": "bank-0140"
 },
 {
-"name": "Construct ___-word messages using __________ (AAC device/app/system) to communicate…",
+"name": "Construct ___-word messages using ___ (AAC device/app/system) to communicate…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1551,7 +1551,7 @@
 "bankId": "bank-0141"
 },
 {
-"name": "Respond to teacher questions using __________ (AAC device/app/system)",
+"name": "Respond to teacher questions using ___ (AAC device/app/system)",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1562,7 +1562,7 @@
 "bankId": "bank-0142"
 },
 {
-"name": "Participate in classroom discussions using __________ (AAC device/app/system) by…",
+"name": "Participate in classroom discussions using ___ (AAC device/app/system) by…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1573,7 +1573,7 @@
 "bankId": "bank-0143"
 },
 {
-"name": "Use __________ (AAC device/app/system) to communicate using a vocabulary of at least ___…",
+"name": "Use ___ (AAC device/app/system) to communicate using a vocabulary of at least ___…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1595,7 +1595,7 @@
 "bankId": "bank-0145"
 },
 {
-"name": "Respond to teacher prompts using __________ (AAC device/app/system) during instructional…",
+"name": "Respond to teacher prompts using ___ (AAC device/app/system) during instructional…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1606,7 +1606,7 @@
 "bankId": "bank-0146"
 },
 {
-"name": "Use __________ (AAC device/app/system) to make choices between ___ options during…",
+"name": "Use ___ (AAC device/app/system) to make choices between ___ options during…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1617,7 +1617,7 @@
 "bankId": "bank-0147"
 },
 {
-"name": "Initiate communication using __________ (AAC device/app/system) to interact with peers or…",
+"name": "Initiate communication using ___ (AAC device/app/system) to interact with peers or…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1628,7 +1628,7 @@
 "bankId": "bank-0148"
 },
 {
-"name": "Wait for their communication turn and respond using __________ (AAC device/app/system)",
+"name": "Wait for their communication turn and respond using ___ (AAC device/app/system)",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1639,7 +1639,7 @@
 "bankId": "bank-0149"
 },
 {
-"name": "Clarify or repair the message using __________ (AAC device/app/system)",
+"name": "Clarify or repair the message using ___ (AAC device/app/system)",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1661,7 +1661,7 @@
 "bankId": "bank-0151"
 },
 {
-"name": "Use at least ___ core vocabulary words (ex: go, want, help, stop) using __________ (AAC…",
+"name": "Use at least ___ core vocabulary words (ex: go, want, help, stop) using ___ (AAC…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1683,7 +1683,7 @@
 "bankId": "bank-0153"
 },
 {
-"name": "Respond using __________ (AAC device/app/system)",
+"name": "Respond using ___ (AAC device/app/system)",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -1694,7 +1694,7 @@
 "bankId": "bank-0154"
 },
 {
-"name": "Use __________ (AAC device/app/system) to communicate during at least ___ different…",
+"name": "Use ___ (AAC device/app/system) to communicate during at least ___ different…",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -3679,7 +3679,7 @@
 "bankId": "bank-0334"
 },
 {
-"name": "Respond to ____ (simple/complex... wh-questions, yes/no questions, open-ended questions)",
+"name": "Respond to ___ (simple/complex... wh-questions, yes/no questions, open-ended questions)",
 "type": "AAC",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -3734,7 +3734,7 @@
 "bankId": "bank-0339"
 },
 {
-"name": "Masticate food adequately to safely consume ____(regular, mechanical soft, pureed, etc.)…",
+"name": "Masticate food adequately to safely consume ___ (regular, mechanical soft, pureed, etc.)…",
 "type": "FEEDING_SWALLOWING",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -3781,9 +3781,9 @@
 "name": "Demonstrate a swallow delay of only 1-2 seconds following thermal gustatory stimulation…",
 "type": "FEEDING_SWALLOWING",
 "isDefault": true,
-"sessionTargetValue": 80,
+"sessionTargetValue": 100,
 "smartGoalPrompt": "This goal builds the student's ability to take part in mealtimes as safely and comfortably as the goal itself describes, using whatever way of communicating the student uses.",
-"generatedSmartGoal": "By [date], the student will demonstrate a swallow delay of only 1-2 seconds following thermal gustatory stimulation on 10/10 therapeutic trials to reduce the risk of food residue falling into the airway in 4 out of 5 opportunities, as measured by SLP or teacher observation and data collection.",
+"generatedSmartGoal": "By [date], the student will demonstrate a swallow delay of only 1-2 seconds following thermal gustatory stimulation on 10/10 therapeutic trials to reduce the risk of food residue falling into the airway, as measured by SLP or teacher observation and data collection.",
 "category": "Dysphagia & Swallowing",
 "source": "School-Based SLP",
 "bankId": "bank-0344"
@@ -3833,7 +3833,7 @@
 "bankId": "bank-0348"
 },
 {
-"name": "Demonstrate adequate use of ______ technique (supraglottic swallow, effortful swallow…",
+"name": "Demonstrate adequate use of ___ technique (supraglottic swallow, effortful swallow…",
 "type": "FEEDING_SWALLOWING",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -3847,9 +3847,9 @@
 "name": "Demonstrate a swallow delay of only 1-2 seconds following thermal tactile stimulation on…",
 "type": "FEEDING_SWALLOWING",
 "isDefault": true,
-"sessionTargetValue": 80,
+"sessionTargetValue": 100,
 "smartGoalPrompt": "This goal builds the student's ability to take part in mealtimes as safely and comfortably as the goal itself describes, using whatever way of communicating the student uses.",
-"generatedSmartGoal": "By [date], the student will demonstrate a swallow delay of only 1-2 seconds following thermal tactile stimulation on 10/10 therapeutic trials to decrease aspiration risk in 4 out of 5 opportunities, as measured by SLP or teacher observation and data collection.",
+"generatedSmartGoal": "By [date], the student will demonstrate a swallow delay of only 1-2 seconds following thermal tactile stimulation on 10/10 therapeutic trials to decrease aspiration risk, as measured by SLP or teacher observation and data collection.",
 "category": "Dysphagia & Swallowing",
 "source": "School-Based SLP",
 "bankId": "bank-0350"
@@ -3921,7 +3921,7 @@
 "bankId": "bank-0356"
 },
 {
-"name": "Complete a _____ (sustained, selective, alternating, divided) attention…",
+"name": "Complete a ___ (sustained, selective, alternating, divided) attention…",
 "type": "COMMUNICATION_COUNT",
 "isDefault": true,
 "sessionTargetValue": 3,
@@ -3933,7 +3933,7 @@
 "bankId": "bank-0357"
 },
 {
-"name": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___ number of…",
+"name": "Demonstrate adequate attention to classroom/therapy tasks with no more than ___…",
 "type": "COMMUNICATION_COUNT",
 "isDefault": true,
 "sessionTargetValue": 3,
@@ -3945,7 +3945,7 @@
 "bankId": "bank-0358"
 },
 {
-"name": "Attend to structured learning/vocational tasks for x number of minutes when given no more…",
+"name": "Attend to structured learning/vocational tasks for ___ minutes when given no more…",
 "type": "COMMUNICATION_DURATION",
 "isDefault": true,
 "sessionTargetValue": 5,
@@ -3968,7 +3968,7 @@
 "bankId": "bank-0360"
 },
 {
-"name": "Demonstrate the ability to comprehend spoken language utilizing presentation of ____…",
+"name": "Demonstrate the ability to comprehend spoken language utilizing presentation of ___…",
 "type": "LANGUAGE_COMPREHENSION",
 "isDefault": true,
 "sessionTargetValue": 80,
@@ -4232,7 +4232,7 @@
 "bankId": "bank-0384"
 },
 {
-"name": "Learn and recall strategies to compensate for frontal lobe/executive function deficits to…",
+"name": "Learn and recall strategies to compensate for frontal lobe/executive function differences to…",
 "type": "COGNITIVE",
 "isDefault": true,
 "sessionTargetValue": 4,
@@ -7631,7 +7631,7 @@
 "bankId": "bank-0693"
 },
 {
-"name": "Demonstrate parallel play with peers for X minutes",
+"name": "Demonstrate parallel play with peers for ___ minutes",
 "type": "COMMUNICATION_DURATION",
 "isDefault": true,
 "sessionTargetValue": 5,
@@ -7753,7 +7753,7 @@
 "bankId": "bank-0704"
 },
 {
-"name": "Demonstrate joint attention for X minutes",
+"name": "Demonstrate joint attention for ___ minutes",
 "type": "COMMUNICATION_DURATION",
 "isDefault": true,
 "sessionTargetValue": 5,

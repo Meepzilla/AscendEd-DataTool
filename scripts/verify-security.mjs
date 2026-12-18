@@ -106,11 +106,14 @@ function checkHeaders(label, headers) {
 }
 
 // 3. The HTTPS redirect Worker runs before the static files on Cloudflare.
+// Both deployments: the main site (wrangler.jsonc) and the pilot (wrangler.pilot.jsonc).
 {
-  const config = readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '');
-  const wrangler = JSON.parse(config);
-  if (wrangler.main !== 'worker/index.js') problems.push('wrangler.jsonc: the HTTPS redirect Worker (worker/index.js) is not the main script');
-  if (wrangler.assets?.run_worker_first !== true) problems.push('wrangler.jsonc: assets.run_worker_first must be true, or files are served over HTTP without the redirect');
+  for (const file of ['wrangler.jsonc', 'wrangler.pilot.jsonc']) {
+    const config = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    const wrangler = JSON.parse(config);
+    if (wrangler.main !== 'worker/index.js') problems.push(`${file}: the HTTPS redirect Worker (worker/index.js) is not the main script`);
+    if (wrangler.assets?.run_worker_first !== true) problems.push(`${file}: assets.run_worker_first must be true, or files are served over HTTP without the redirect`);
+  }
   if (!/url\.protocol === 'http:'/.test(readFileSync('worker/index.js', 'utf8'))) problems.push('worker/index.js: no longer redirects http: requests');
 }
 

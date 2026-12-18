@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GOAL_TEMPLATES, applyDefaultTemplateTextUpdates, applyDefaultTemplateUpdates } from '../goal-constants/seed-bank';
+import typeUpdates from '../goal-constants/goal-bank-type-updates.json';
+import { fillNameBlanks } from '../goal-blanks';
 
 const byBankId = (id: string) => DEFAULT_GOAL_TEMPLATES.find(t => t.bankId === id)!;
 
@@ -32,6 +34,26 @@ describe('goal bank goals matched to their measure types', () => {
     ]);
   });
 
+  it('keeps the data capture type, target, direction and wording of a copy the user set to another method', () => {
+    const stored = { id: 't', name: byBankId('bank-0239').name, bankId: 'bank-0239', type: 'LANGUAGE_EXPRESSION', dataCaptureType: 'DISCRETE_TRIALS',
+      isDefault: true, sessionTargetValue: 90, targetDirection: 'increase', smartGoalPrompt: 'Mine', generatedSmartGoal: '', createdAt: new Date(), userId: 'u' };
+    const { templates, changed } = applyDefaultTemplateUpdates([stored] as never[]);
+    expect(changed).toBe(true);
+    expect(templates[0]).toMatchObject({ type: 'LANGUAGE_SAMPLE', dataCaptureType: 'DISCRETE_TRIALS', sessionTargetValue: 90, targetDirection: 'increase', smartGoalPrompt: 'Mine' });
+    expect(applyDefaultTemplateUpdates(templates).changed).toBe(false);
+  });
+
+  it('keeps a target the user set when a functions copy moves to total uses', () => {
+    const stored = { id: 't', name: byBankId('bank-0896').name, bankId: 'bank-0896', type: 'COMMUNICATION_FUNCTIONS', isDefault: true,
+      sessionTargetValue: 5, smartGoalPrompt: '', generatedSmartGoal: '', createdAt: new Date(), userId: 'u' };
+    expect(applyDefaultTemplateUpdates([stored] as never[]).templates[0]).toMatchObject({ commMeasure: 'uses', sessionTargetValue: 5 });
+  });
+
+  it('names only templates that exist in its type updates (no entry left on an earlier name)', () => {
+    const names = new Set(DEFAULT_GOAL_TEMPLATES.map(t => t.name));
+    expect((typeUpdates as { name: string }[]).filter(u => !names.has(u.name))).toEqual([]);
+  });
+
   it('measures the "at least 3 times" Communication Functions goals by total uses, and updates stored copies on the old default', () => {
     for (const id of ['bank-0896', 'bank-0901', 'bank-0902', 'bank-0903']) expect(byBankId(id), id).toMatchObject({ commMeasure: 'uses', sessionTargetValue: 3 });
     const stored = (id: string, extra: Record<string, unknown> = {}) =>
@@ -55,7 +77,7 @@ describe('goal bank wording', () => {
   const bank = DEFAULT_GOAL_TEMPLATES.filter(t => t.bankId);
   const trialOrRating = new Set(['DISCRETE_TRIALS', 'COMMUNICATION_OPPORTUNITIES', 'LANGUAGE_COMPREHENSION', 'LANGUAGE_EXPRESSION', 'AAC',
     'ARTICULATION', 'PHONOLOGICAL_PROCESSES', 'FEEDING_SWALLOWING', 'QUALITATIVE_OBSERVATION', 'COGNITIVE', 'INTELLIGIBILITY']);
-  const stated = /\d+\s*%|___\s*%|\b(\d+|___) (out )?of (\d+|___)\b|at least|no more than|rating|within (\d+|___)|\bMLU\b|(\d+|___) times|accuracy|\d+ (trials|turns|exchanges)|\b(\d+|___) (\w+ )?opportunities/i;
+  const stated = /\d+\s*%|\b\d+\/\d+\b|___\s*%|\b(\d+|___) (out )?of (\d+|___)\b|at least|no more than|rating|within (\d+|___)|\bMLU\b|(\d+|___) times|accuracy|\d+ (trials|turns|exchanges)|\b(\d+|___) (\w+ )?opportunities/i;
 
   it('states how success is measured in every opportunity, accuracy and rating goal', () => {
     const missing = bank.filter(t => trialOrRating.has(t.type) && !stated.test(t.generatedSmartGoal)).map(t => t.bankId);
@@ -71,6 +93,18 @@ describe('goal bank wording', () => {
     }
     expect(byBankId('bank-0359').generatedSmartGoal).toContain('for ___ minutes when given no more than ___ redirections with ___% accuracy');
     expect(byBankId('bank-0374').generatedSmartGoal).toContain('compensate for visual processing differences');
+  });
+
+  it('writes every blank in a name as ___ too, so the name\'s blanks fill from the goal\'s', () => {
+    for (const t of bank) expect(t.name, t.bankId).not.toMatch(/\b[xX] number\b|\b[xX]%|\bfor X minutes|_{4,}|\[X\]|deficit/);
+    for (const id of ['bank-0340', 'bank-0358']) {
+      const t = byBankId(id);
+      const blanks = (t.name.match(/___/g) ?? []).length;
+      expect(blanks, id).toBeGreaterThan(0);
+      const fills = Array.from({ length: (t.generatedSmartGoal.match(/___/g) ?? []).length }, (_, i) => `v${i}`);
+      const filled = fillNameBlanks({ name: t.name, smartGoal: t.generatedSmartGoal, blankFills: fills } as never);
+      expect(filled, id).not.toContain('___');
+    }
   });
 
   it('updates stored copies still in the earlier wording, and keeps text the user edited', () => {
