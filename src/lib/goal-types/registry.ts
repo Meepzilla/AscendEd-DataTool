@@ -13,7 +13,7 @@ import type { GoalMeasureInfo } from '../goal-measures';
 import { isCustomGoal, type GoalTypeDefinition, type MeasuredGoal } from './definition';
 import { defaultCustomGoalType, makeCustomDef } from './custom';
 import { commTrialsResultText } from '../communication-trials';
-import { intelligibilityResultText } from '../intelligibility';
+import { intelligibilityCount, intelligibilityResultText, type IntelligibilityGoalLike } from '../intelligibility';
 import { criterionFormula, criterionMeasure, criterionMeasureInfo, criterionOf, criterionTargetText, trialRulesOf } from '../goal-plan';
 
 const round = (n: number, digits = 1) => Number(n.toFixed(digits));
@@ -54,7 +54,7 @@ function builtInResponses(type: string, data: Record<string, any> = {}): { corre
       return { correct: n(data.trialsAccepted), incorrect: n(data.trialsRefused), approximate: 0 };
     case 'INTELLIGIBILITY':
       // Partly understood counts as not understood, as approximate responses count as not correct.
-      return { correct: n(data.understood), incorrect: n(data.notUnderstood), approximate: n(data.partlyUnderstood) };
+      return { correct: intelligibilityCount(data.understood), incorrect: intelligibilityCount(data.notUnderstood), approximate: intelligibilityCount(data.partlyUnderstood) };
     case 'SEQUENCED_TRIALS':
     case 'DISCRETE_TRIALS': {
       const trials: TrialStatus[] = Array.isArray(data.trials) ? data.trials : [];
@@ -347,7 +347,8 @@ function makeBuiltInDef(type: BuiltInGoalType): GoalTypeDefinition {
     initialData: () => JSON.parse(JSON.stringify(GOAL_TYPE_FIELDS[type] || {})),
     finalizeData: (data: Record<string, any>, now = Date.now()) => finalizeBehaviorData(type, data, now),
     responses: (data: Record<string, any> = {}) => builtInResponses(type, data),
-    ...(type === 'INTELLIGIBILITY' ? { accuracyText: (data: Record<string, any>) => intelligibilityResultText(data) } : {}),
+    // The goal says which listener and task a session without its own settings was recorded with.
+    ...(type === 'INTELLIGIBILITY' ? { accuracyText: (data: Record<string, any>, goal?: MeasuredGoal) => intelligibilityResultText(data, goal as IntelligibilityGoalLike | undefined) } : {}),
     ...(type === 'COMMUNICATION_TRIALS' ? { accuracyText: (data: Record<string, any>, goal?: MeasuredGoal) => commTrialsResultText(data, trialRulesOf(goal)) } : {}),
     measureInfo: (goal: MeasuredGoal) => builtInMeasureInfo(type, goal),
     measure: (goal: MeasuredGoal, data: Record<string, any> = {}) => builtInMeasure(type, goal, data),

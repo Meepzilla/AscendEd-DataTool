@@ -5,7 +5,7 @@ import {
 } from './goal-constants';
 import { fillNameBlanks } from './goal-blanks';
 import {
-  goalMeasure, goalNotes, goalResponses, isLatencyGoal, meetsTarget, promptTotals, sessionMeetsTarget,
+  goalMeasure, goalNotes, goalResponses, pooledTrialResponses, isLatencyGoal, meetsTarget, promptTotals, sessionMeetsTarget,
   usesPromptCounters, withoutRunningTimers,
 } from './goal-measures';
 import { compareSessionsOldestFirst, formatDate, goalTypeLabel, parseDateOnly } from './helpers';
@@ -614,7 +614,7 @@ export function buildCombinedChartSeries(
         interjections += Math.max(0, Number(data.interjections) || 0);
       }
 
-      const responses = goalResponses(currentGoal, data);
+      const responses = pooledTrialResponses(currentGoal, data);
       if (responses) {
         correct += responses.correct;
         incorrect += responses.incorrect;
@@ -921,7 +921,7 @@ export function buildGoalOutcomeComparison(
   const rows: GoalOutcomeRow[] = [];
 
   for (const goal of goals) {
-    if (goalResponses(goal) === null) continue;
+    if (pooledTrialResponses(goal) === null) continue;
     let correct = 0;
     let approximate = 0;
     let incorrect = 0;
@@ -930,7 +930,7 @@ export function buildGoalOutcomeComparison(
     for (const session of sessions) {
       const entry = (session.goals ?? []).find(g => g.goalId === goal.id);
       if (!entry?.data) continue;
-      const resp = goalResponses(goal, withoutRunningTimers(entry.data));
+      const resp = pooledTrialResponses(goal, withoutRunningTimers(entry.data));
       if (!resp) continue;
       const opps = resp.correct + resp.approximate + resp.incorrect;
       if (opps === 0) continue;

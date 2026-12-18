@@ -100,17 +100,22 @@ export function applyDefaultTemplateUpdates<T extends GoalTemplate>(templates: T
     // Only a copy still on the earlier default (no measure chosen) and still measuring communication functions.
     if (byUses && !template.commMeasure && (template.dataCaptureType || template.type) === 'COMMUNICATION_FUNCTIONS') {
       changed = true;
-      return { ...template, commMeasure: 'uses' as const, sessionTargetValue: byUses.sessionTargetValue };
+      // A target the user set is kept: only the measure changes (the default target, 3, was the same before).
+      return { ...template, commMeasure: 'uses' as const, sessionTargetValue: template.sessionTargetValue ?? byUses.sessionTargetValue };
     }
     const update = DEFAULT_TEMPLATE_UPDATES.find(u => u.name === defaultTemplateKey(template) && u.fromType === template.type);
     if (!template.isDefault || !update) return template;
     const current = DEFAULT_GOAL_TEMPLATES.find(t => t.name === update.name);
     if (!current) return template;
     changed = true;
+    // A copy whose data capture type the user changed keeps it, and with it the target, direction and wording
+    // chosen for it (the new default's target would be read on the user's scale: 80 on a GAS goal, 3% on a trial
+    // goal). Only its base type moves on, so the update isn't offered again.
+    if ((template.dataCaptureType || template.type) !== update.fromType) return { ...template, type: current.type };
     return {
       ...template,
       type: current.type,
-      dataCaptureType: template.dataCaptureType && template.dataCaptureType !== update.fromType ? template.dataCaptureType : current.type,
+      dataCaptureType: current.type,
       smartGoalPrompt: current.smartGoalPrompt,
       sessionTargetValue: current.sessionTargetValue,
       targetDirection: current.targetDirection,

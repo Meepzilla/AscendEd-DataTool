@@ -114,7 +114,7 @@ export function goalStatExplanations(
 /** The Data Summary's figures, from the totals over every trial-based goal in the range. */
 export function summaryExplanations(totals: { correct: number; incorrect: number; approximate: number; opportunities: number }, goalSelected: boolean) {
   const { correct, incorrect, approximate, opportunities } = totals;
-  const trialGoals = 'Only goals scored as correct, approximate or incorrect are counted (accuracy, trials, AAC, language, articulation; feeding trials accepted count as correct and refused as incorrect).';
+  const trialGoals = 'Only goals scored as correct, approximate or incorrect are counted (accuracy, trials, AAC, language, articulation; feeding trials accepted count as correct and refused as incorrect). Intelligibility goals are left out: they are listener judgments, shown on their own goal card.';
   return {
     sessions: goalSelected
       ? 'Sessions in the date range with something recorded for the selected goal. Missed sessions aren\'t counted.'

@@ -31,6 +31,19 @@ export function goalResponses(
   return getGoalTypeDef(typeOrGoal).responses(data);
 }
 
+/**
+ * A goal's responses for the cross-goal trial totals ("All Trial Goals" charts, the Data Summary and the outcome
+ * comparison). Intelligibility is left out: understood / partly / not understood are listener judgments of speech, not
+ * correct / approximate / incorrect responses, so pooling them would mix two different measures.
+ */
+export function pooledTrialResponses(
+  goal: MeasuredGoal | { type: string; dataCaptureType?: string; customType?: CustomGoalType },
+  data: Record<string, any> = {},
+): { correct: number; incorrect: number; approximate: number } | null {
+  if ((goal.dataCaptureType || goal.type) === 'INTELLIGIBILITY') return null;
+  return goalResponses(goal, data);
+}
+
 export function promptTotals(data: Record<string, any> = {}): Record<string, number> {
   return Object.fromEntries(PROMPT_TYPES.map(p => [p, Math.max(0, Number(data[p]) || 0)]));
 }

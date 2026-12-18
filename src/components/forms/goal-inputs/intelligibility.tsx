@@ -6,7 +6,7 @@ import { NotesTextarea } from '@/components/ui/notes-textarea';
 import { useLongPress, longPressStyle } from '@/hooks/use-long-press';
 import { cn } from '@/lib/utils';
 import {
-  INTELLIGIBILITY_LISTENERS, INTELLIGIBILITY_TASKS, INTELLIGIBILITY_UNITS, sessionIntelligibilitySettings, unitWord,
+  INTELLIGIBILITY_LISTENERS, INTELLIGIBILITY_TASKS, INTELLIGIBILITY_UNITS, intelligibilityCount, sessionIntelligibilitySettings, unitWord,
 } from '@/lib/intelligibility';
 import { FormItem, FormLabel, type GoalInputContext } from './shared';
 
@@ -82,7 +82,7 @@ export function IntelligibilityInputs({ ctx }: { ctx: GoalInputContext }) {
       </div>
       <div className="grid grid-cols-3 gap-1">
         {COUNTS.map(c => {
-          const value = Number(data[c.field]) || 0;
+          const value = intelligibilityCount(data[c.field]);
           return (
             <FormItem key={c.field}>
               <CountButton label={c.label} tone={c.tone} value={value} unit={one} disabled={isArchived}

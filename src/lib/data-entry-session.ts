@@ -3,6 +3,7 @@ import { CUSTOM_MEASURE_KINDS, type Goal, type SessionData, type SessionGoalData
 import { GOAL_TYPE_FIELDS, captureTypeOf, keepsSessionData } from './goal-constants';
 import { convertsCountsToTrials, countDataAsTrials } from './count-to-trials';
 import { getGoalTypeDef } from './goal-types';
+import { withIntelligibilitySettings } from './intelligibility';
 import { PROMPT_TYPES } from './promptConstants';
 
 // Data Entry's per-student state (what is entered on each student's card before it is saved), as plain
@@ -199,7 +200,7 @@ export function sessionFromState(
       goalId: goal.id,
       goalName: goal.name,
       goalType: goal.type,
-      data: getGoalTypeDef(goal).finalizeData(ownEntry(state.goalData, goal.id) || freshGoalData(goal)),
+      data: withIntelligibilitySettings(goal, getGoalTypeDef(goal).finalizeData(ownEntry(state.goalData, goal.id) || freshGoalData(goal))),
     }));
   return {
     studentId: state.studentId,

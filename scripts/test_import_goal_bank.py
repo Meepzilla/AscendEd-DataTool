@@ -154,7 +154,29 @@ def check_measure_types():
     print('PASS: MLU, per-period count and response-time goals get their measure types.')
 
 
+def check_name_tidying():
+    """Names get the same blank and wording tidying as goal texts, and a rename carries its type update along."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('import_goal_bank', SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.tidy_text('Attend to tasks for x number of minutes with x% accuracy', name=True) == 'Attend to tasks for ___ minutes with ___% accuracy'
+    assert mod.tidy_text('Use __________ (AAC device) for X minutes', name=True) == 'Use ___ (AAC device) for ___ minutes'
+    assert mod.tidy_text('Compensate for executive function deficits', name=True) == 'Compensate for executive function differences'
+    # A rename recorded with the caller's type updates renames the entry in place.
+    with tempfile.TemporaryDirectory() as root:
+        mod.TEXT_UPDATES_OUT = os.path.join(root, 'text.json')
+        mod.RENAMES_OUT = os.path.join(root, 'renames.json')
+        updates = [{'name': 'Play for X minutes', 'fromType': 'DISCRETE_TRIALS'}]
+        before = [{'bankId': 'bank-0001', 'name': 'Play for X minutes', 'generatedSmartGoal': 'g'}]
+        after = [{'bankId': 'bank-0001', 'name': 'Play for ___ minutes', 'generatedSmartGoal': 'g'}]
+        mod.record_wording_changes(before, after, [], updates)
+        assert updates == [{'name': 'Play for ___ minutes', 'fromType': 'DISCRETE_TRIALS'}], updates
+    print('PASS: names are tidied like goal texts, and type updates follow renames.')
+
+
 if __name__ == '__main__':
     main()
     check_intelligibility_types()
     check_measure_types()
+    check_name_tidying()

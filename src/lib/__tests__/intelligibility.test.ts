@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   goalIntelligibilitySettings, intelligibilityResultText, intelligibilitySentences, intelligibilitySummary, sessionIntelligibilitySettings,
+  intelligibilityCount, withIntelligibilitySettings,
 } from '../intelligibility';
+import { freshStudentState, sessionFromState } from '../data-entry-session';
+import { buildNarrative } from '../report-narrative';
+import { buildCombinedChartSeries, buildGoalOutcomeComparison } from '../report-chart-views';
+import { pooledTrialResponses } from '../goal-measures';
+import { summaryExplanations } from '../report-formulas';
+import { session } from './helpers';
+import type { Goal, Student } from '../types';
 import { INTELLIGIBILITY_TEMPLATES } from '../goal-constants/intelligibility';
 import { DEFAULT_GOAL_TEMPLATES, applyDefaultTemplateUpdates } from '../goal-constants/seed-bank';
 import { GOAL_TYPES, GOAL_TYPES_WITHOUT_PROMPT_COUNTERS } from '../goal-constants';
@@ -92,7 +100,7 @@ describe('intelligibility goal type', () => {
       { understood: 8, notUnderstood: 2, listener: 'familiar' },
       { understood: 5, partlyUnderstood: 1, notUnderstood: 4, listener: 'unfamiliar' },
     ])).toEqual([
-      'Across all sessions, 13 of 20 utterances Ava said were fully understood, 1 partly understood (65%).',
+      'Across all sessions, 13 of 20 utterances Ava said in conversation were fully understood, 1 partly understood (65%).',
       'With familiar listeners, intelligibility averaged 80% (1 session); with unfamiliar listeners, 50% (1 session).',
     ]);
     expect(intelligibilitySentences('Ava', g, [{ understood: 3, notUnderstood: 1 }, { understood: 4, notUnderstood: 0 }])[1])
@@ -121,5 +129,82 @@ describe('intelligibility goal type', () => {
     expect(templates.map((t: { type: string; sessionTargetValue?: number }) => [t.type, t.sessionTargetValue])).toEqual([
       ['INTELLIGIBILITY', 80], ['INTELLIGIBILITY', 80], ['COGNITIVE', 4],
     ]);
+  });
+});
+
+describe('Intelligibility result text', () => {
+  it('reads the listener and task from the goal for a session that stored none', () => {
+    const goal = { type: 'INTELLIGIBILITY', smartGoal: 'Ava will be understood by an unfamiliar listener in conversation in 80% of utterances.' };
+    const text = getGoalTypeDef(goal as never).accuracyText!({ understood: 8, partly: 0, notUnderstood: 2 }, goal as never);
+    expect(text).toMatch(/unfamiliar listener/);
+  });
+});
+
+describe('Intelligibility settings stay as measured', () => {
+  const recordedAs = goal('Ava will be understood by unfamiliar listeners in conversation.');
+
+  it('stamps the resolved settings on a saved session, so a later goal text edit does not change it', () => {
+    const state = freshStudentState({ id: 'ava', name: 'Ava', goals: [{ ...recordedAs, id: 'gi' }] } as unknown as Student);
+    state.goalData.gi = { ...state.goalData.gi, understood: 8, notUnderstood: 2 };
+    const saved = sessionFromState(state, { date: new Date('2026-10-05T09:00:00Z'), time: '09:00', endTime: '09:30' });
+    expect(saved.goals[0].data).toMatchObject({ listener: 'unfamiliar', task: 'conversation' });
+    // Nothing judged: the data is left as it is.
+    expect(withIntelligibilitySettings(recordedAs, { understood: 0 })).toEqual({ understood: 0 });
+  });
+
+  it('reads older unstamped sessions with the goal as it was recorded, not today\'s goal text', () => {
+    const edited = { ...recordedAs, id: 'gi', smartGoal: 'Ava will be understood by familiar listeners in single words.' };
+    const old = session({
+      date: '2026-10-01T09:00:00Z',
+      goals: [{ goalId: 'gi', goalName: 'Intelligibility', goalType: 'INTELLIGIBILITY', data: { understood: 6, notUnderstood: 4 } }],
+      originalGoalHeaders: [{ ...recordedAs, id: 'gi' } as unknown as Goal],
+    });
+    const text = buildNarrative({ student: { id: 'st1', name: 'Ava Smith', goals: [] } as unknown as Student, goals: [edited as unknown as Goal], sessions: [old] });
+    expect(text).toMatch(/an unfamiliar listener/);
+  });
+
+  it('is left out of the pooled trial charts and labeled as listener judgments', () => {
+    const artic = { ...goal(''), id: 'ga', type: 'ARTICULATION' as const, name: 'Produce /s/' } as unknown as Goal;
+    const intel = { ...recordedAs, id: 'gi' } as unknown as Goal;
+    const s = session({ date: '2026-10-05T09:00:00Z', goals: [
+      { goalId: 'ga', goalName: 'Produce /s/', goalType: 'ARTICULATION', data: { correct: 5, incorrect: 5, approximate: 0 } },
+      { goalId: 'gi', goalName: 'Intelligibility', goalType: 'INTELLIGIBILITY', data: { understood: 9, partlyUnderstood: 1, notUnderstood: 0 } },
+    ] });
+    const [point] = buildCombinedChartSeries([s], [artic, intel], 'session');
+    expect(point).toMatchObject({ correct: 5, incorrect: 5, approximate: 0, opportunities: 10 });
+    expect(buildGoalOutcomeComparison([s], [artic, intel]).map(r => r.goalId)).toEqual(['ga']);
+    expect(pooledTrialResponses(intel)).toBeNull();
+    expect(summaryExplanations({ correct: 0, incorrect: 0, approximate: 0, opportunities: 0 }, false).accuracy).toMatch(/Intelligibility goals are left out/);
+  });
+});
+
+describe('Intelligibility edge cases', () => {
+  it('counts whole judged numbers the same way in Data Entry and in charts, ignoring booleans', () => {
+    const responses = getGoalTypeDef(goal('')).responses;
+    expect(intelligibilitySummary({ understood: 0.5, notUnderstood: 0.5 }).percent).toBeNull();
+    expect(responses({ understood: 0.5, notUnderstood: 0.5 })).toEqual({ correct: 0, incorrect: 0, approximate: 0 });
+    expect(responses({ understood: true, notUnderstood: '2', partlyUnderstood: -3 })).toEqual({ correct: 0, incorrect: 2, approximate: 0 });
+    expect(intelligibilityCount(Infinity)).toBe(0);
+    expect(intelligibilityCount('7.9')).toBe(7);
+  });
+
+  it('reads the goal text with blanks filled, hyphenated single-word wording, and "multi-word" as a length', () => {
+    expect(goalIntelligibilitySettings({ smartGoal: 'understood by ___ listeners', blankFills: ['unfamiliar'] }).listener).toBe('unfamiliar');
+    expect(goalIntelligibilitySettings({ smartGoal: 'at the single-word level' })).toMatchObject({ task: 'words', unit: 'words' });
+    expect(goalIntelligibilitySettings({ smartGoal: 'word-level productions understood' }).task).toBe('words');
+    expect(goalIntelligibilitySettings({ smartGoal: 'multi-word utterances in conversation' }).unit).toBe('utterances');
+    expect(goalIntelligibilitySettings({ smartGoal: 'understood when using multi-word phrases' }).unit).toBe('utterances');
+  });
+
+  it('reads bank-0295 ("sentence complexity during peer presentations") as conversation', () => {
+    const bank = DEFAULT_GOAL_TEMPLATES.find(t => t.bankId === 'bank-0295')!;
+    expect(goalIntelligibilitySettings({ name: bank.name, smartGoal: bank.generatedSmartGoal }).task).toBe('conversation');
+  });
+
+  it('says "1 of 1 utterance" and names the speech task', () => {
+    const [first] = intelligibilitySentences('Ava', goal('80% of utterances in sentences'), [{ understood: 1 }]);
+    expect(first).toBe('Across all sessions, 1 of 1 utterance Ava said in sentences was fully understood (100%).');
+    const [mixed] = intelligibilitySentences('Ava', goal('80% of utterances'), [{ understood: 1, task: 'sentences' }, { understood: 1, task: 'conversation' }]);
+    expect(mixed).toMatch(/said across sentences and conversation were/);
   });
 });

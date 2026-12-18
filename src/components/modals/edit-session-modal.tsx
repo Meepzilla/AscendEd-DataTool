@@ -21,6 +21,7 @@ import { getGoalTypeDef } from '@/lib/goal-types';
 import { freshGoalData } from '@/lib/data-entry-session';
 import { formatDate, goalTypeLabel, parseDateOnly } from '@/lib/helpers';
 import { sessionMinutes } from '@/lib/student-overview';
+import { withIntelligibilitySettings } from '@/lib/intelligibility';
 import ServiceMinutesField from '@/components/ServiceMinutesField';
 import { format, parse } from 'date-fns';
 
@@ -181,7 +182,7 @@ export default function EditSessionModal({ sessionToEdit }: EditSessionModalProp
     const goals = formData.goals?.map(g => {
         const recordedAs = goalHeaders.find(h => h.id === g.goalId);
         const goal = recordedAs && headerFor(recordedAs, g.data);
-        return goal ? { ...g, data: getGoalTypeDef(goal).finalizeData(g.data || {}) } : g;
+        return goal ? { ...g, data: withIntelligibilitySettings(recordedAs, getGoalTypeDef(goal).finalizeData(g.data || {})) } : g;
     });
     // A goal shown as it is now (headerFor) is saved that way too, so the session is read with the inputs it was
     // edited with. Sessions without their goal list (imported) keep reading the student's goals.

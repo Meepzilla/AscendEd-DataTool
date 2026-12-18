@@ -97,10 +97,9 @@ def tidy_text(text, name=False):
     # "using [preferred communication method]" and "using preferred communication method" alike.
     s = re.sub(r'\busing \[?preferred communication method\]?', 'using their preferred communication method', s)
     s = s.replace('/ /', '/___/')
-    if name:
-        return s
     # Blanks left as "x" or a long line ("no more than x number of redirections with x% accuracy", "for X minutes",
-    # "__________ (AAC device)") are "___" like every other blank, so Edit Goal can fill them in.
+    # "__________ (AAC device)") are "___" like every other blank, so Edit Goal can fill them in. Names too: a name
+    # is cut from its goal text, and fillNameBlanks fills a name's blanks from the goal's.
     s = re.sub(r'(?:\b[xX]|___) number of\b', '___', s)
     s = re.sub(r'\b[xX]%', '___%', s)
     s = re.sub(r'\bfor X minutes\b', 'for ___ minutes', s)
@@ -109,6 +108,8 @@ def tidy_text(text, name=False):
     # Differences rather than deficits.
     s = s.replace('compensate for visual deficits', 'compensate for visual processing differences')
     s = s.replace('executive function deficits', 'executive function differences')
+    if name:
+        return s
     s = re.sub(r'(?<=[.!?] )STUDENT\b|^STUDENT\b', 'The student', s)
     s = re.sub(r'\bSTUDENT\b', 'the student', s)
     s = re.sub(r'(?<![Tt]he )(?<!’s )(?<!\'s )\bstudent will\b', 'the student will', s)
@@ -244,9 +245,9 @@ def target_for(goal_type, text):
     m = re.search(r'(\d{2,3})\s*%', t)
     if m:
         return min(100, int(m.group(1)))
-    m = re.search(r'(\d+)\s+(?:out\s+)?of\s+(\d+)', t)
+    m = re.search(r'(\d+)\s+(?:out\s+)?of\s+(\d+)', t) or re.search(r'\b(\d+)/(\d+)\b', t)
     if m and int(m.group(2)) > 0:
-        return round(int(m.group(1)) / int(m.group(2)) * 100)
+        return min(100, round(int(m.group(1)) / int(m.group(2)) * 100))
     return 80
 
 
@@ -255,7 +256,7 @@ def target_for(goal_type, text):
 TRIAL_CRITERION_TYPES = {'DISCRETE_TRIALS', 'COMMUNICATION_OPPORTUNITIES', 'LANGUAGE_COMPREHENSION', 'LANGUAGE_EXPRESSION',
                          'AAC', 'ARTICULATION', 'PHONOLOGICAL_PROCESSES', 'FEEDING_SWALLOWING'}
 RATING_CRITERION_TYPES = {'QUALITATIVE_OBSERVATION', 'COGNITIVE'}
-STATED_CRITERION = (r'\d+\s*%', r'___\s*%', r'\b(\d+|___) (out )?of (\d+|___)\b', r'at least', r'no more than', r'rating',
+STATED_CRITERION = (r'\d+\s*%', r'___\s*%', r'\b(\d+|___) (out )?of (\d+|___)\b', r'\b\d+/\d+\b', r'at least', r'no more than', r'rating',
                     r'within (\d+|___)', r'\bmlu\b', r'(\d+|___) times', r'accuracy', r'\d+ (trials|turns|exchanges)', r'\b(\d+|___) (\w+ )?opportunities')
 
 
@@ -466,7 +467,7 @@ def assign_bank_ids(names, mapping, renames):
     return assigned, suspected
 
 
-def record_wording_changes(previous, templates, staged=None):
+def record_wording_changes(previous, templates, staged=None, type_updates=None):
     """Records each template whose goal text or name changed since the previous version (matched by bankId):
     its earlier text's hash, and its earlier name. Devices update stored copies that still have the old wording.
     With `staged`, the two cumulative files join the caller's atomic commit instead of being written
@@ -488,12 +489,24 @@ def record_wording_changes(previous, templates, staged=None):
                 if r['to'] == old['name']:
                     r['to'] = t['name']
             renames.append({'from': old['name'], 'to': t['name']})
+    # Type updates name templates by their current name (renames are applied first on a device), so a renamed
+    # template's entry follows it; otherwise it would never match again.
+    # With `type_updates` given, the caller's list is renamed in place and the caller writes it.
+    own_type_updates = type_updates is None
+    if own_type_updates:
+        type_updates = load_json(TYPE_UPDATES_OUT, [])
+    renamed = {before[t['bankId']]['name']: t['name'] for t in templates if t['bankId'] in before and before[t['bankId']]['name'] != t['name']}
+    for u in type_updates:
+        u['name'] = renamed.get(u['name'], u['name'])
     if staged is not None:
         stage_json(staged, TEXT_UPDATES_OUT, text_updates, separators=(',', ':'), sort_keys=True)
         stage_json(staged, RENAMES_OUT, renames, indent=1)
+        if own_type_updates:
+            stage_json(staged, TYPE_UPDATES_OUT, type_updates, indent=1)
     else:
         dump_json(TEXT_UPDATES_OUT, text_updates, separators=(',', ':'), sort_keys=True)
         dump_json(RENAMES_OUT, renames, indent=1)
+        dump_json(TYPE_UPDATES_OUT, type_updates, indent=1)
     return len(text_updates), len(renames), renames
 
 
@@ -595,7 +608,7 @@ def main():
     # crash before it lands leaves the previous, self-consistent mapping in place for the old templates.
     staged = []
     stage_json(staged, TEMPLATES_OUT, templates, indent=0)
-    record_wording_changes(previous, templates, staged)
+    record_wording_changes(previous, templates, staged, type_updates)
     stage_json(staged, TYPE_UPDATES_OUT, type_updates, indent=1)
     stage_json(staged, DETAILS_OUT, details, separators=(',', ':'))
     stage_csv(staged, REVIEW_OUT, list(review[0].keys()), review)

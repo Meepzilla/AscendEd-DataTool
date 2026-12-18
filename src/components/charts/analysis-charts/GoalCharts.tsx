@@ -31,6 +31,7 @@ import { gasLevelDescription, gasLevelLabel, gasLevelText, isGasGoal } from '@/l
 import ViewModeToggle from './ViewModeToggle';
 import { Button } from '@/components/ui/button';
 import { goalHasNotes } from '@/lib/report-notes';
+import { intelligibilitySummary, sessionIntelligibilitySettings } from '@/lib/intelligibility';
 
 // A report card for each goal: its measure per session (or week/month) against the target, switchable between
 // Line, Bars, and Table views, plus summary numbers and breakdowns that fit the goal type.
@@ -189,6 +190,22 @@ const GoalBreakdowns: React.FC<{ goal: Goal; recorded: Recorded[]; history?: Ses
   if (type === 'COMMUNICATION_TRIALS') {
     panels.push(<CommTrialsViews key="comm-trials" goal={goal} recorded={recorded} />);
   }
+  if (type === 'INTELLIGIBILITY') {
+    // Intelligibility to familiar and unfamiliar listeners side by side: the average share understood with each.
+    const byListener = (['familiar', 'unfamiliar'] as const).flatMap(listener => {
+      const judged = recorded
+        .filter(r => sessionIntelligibilitySettings(r.data, r.session.originalGoalHeaders?.find(h => h.id === goal.id) ?? goal).listener === listener)
+        .map(r => intelligibilitySummary(r.data))
+        .filter(s => s.percent !== null);
+      if (!judged.length) return [];
+      const average = judged.reduce((total, s) => total + s.percent!, 0) / judged.length;
+      return [{ name: `${listener === 'familiar' ? 'Familiar' : 'Unfamiliar'} (${judged.length} ${judged.length === 1 ? 'session' : 'sessions'})`, average: round(average) }];
+    });
+    if (byListener.length) {
+      panels.push(<HBars key="listeners" title="Average % understood by listener" max={100}
+        series={[{ key: 'average', label: '% understood', color: 'hsl(var(--chart-2))' }]} rows={byListener} />);
+    }
+  }
   if (type === 'COMMUNICATION_DURATION') {
     panels.push(<DurationSupports key="duration-supports" recorded={recorded} />);
   }
@@ -339,6 +356,7 @@ const GoalChartCard: React.FC<{
 
   const onTrack = aimStatus(goal, aim, recorded.map(r => ({ date: r.session.date, value: r.value })));
   const mastery = masterySessions(goal);
+  const isIntelligibility = type === 'INTELLIGIBILITY';
   const hasResponses = goalResponses(goal) !== null && points.length > 0 && (type !== 'CUSTOM' || !goal.customType || customChartShown(goal.customType, 'responses'));
   const asBars = activeView === 'bar';
   const ProgressChart = asBars ? ComposedChart : LineChart;
@@ -470,7 +488,7 @@ const GoalChartCard: React.FC<{
                     <TableHead>{grouping === 'session' ? 'Session' : grouping === 'week' ? 'Week' : 'Month'}</TableHead>
                     <TableHead>{info.label}</TableHead>
                     {target !== undefined && <TableHead>Target</TableHead>}
-                    {hasResponses && <TableHead>Responses</TableHead>}
+                    {hasResponses && <TableHead>{isIntelligibility ? 'Understood' : 'Responses'}</TableHead>}
                     {hasAnyTablePrompts && <TableHead>Prompts</TableHead>}
                     {hasAnyTableNotes && <TableHead>Notes</TableHead>}
                   </TableRow>
@@ -508,8 +526,8 @@ const GoalChartCard: React.FC<{
                             <>
                               <span className="font-medium text-foreground">{pt.correct ?? 0}/{pt.opportunities}</span>
                               <span className="text-muted-foreground">
-                                {pt.approximate ? ` · ${pt.approximate} approx` : ''}
-                                {pt.incorrect ? ` · ${pt.incorrect} err` : ''}
+                                {pt.approximate ? ` · ${pt.approximate} ${isIntelligibility ? 'partly' : 'approx'}` : ''}
+                                {pt.incorrect ? ` · ${pt.incorrect} ${isIntelligibility ? 'not understood' : 'err'}` : ''}
                               </span>
                             </>
                           ) : '—'}
@@ -618,14 +636,14 @@ const GoalChartCard: React.FC<{
             {hasResponses && (
               <div>
                 <p className="text-sm font-medium mb-1">
-                  {grouping === 'session' ? 'Responses per session' : grouping === 'week' ? 'Responses per week' : 'Responses per month'}
+                  {isIntelligibility ? 'Judged ' : 'Responses '}{grouping === 'session' ? 'per session' : grouping === 'week' ? 'per week' : 'per month'}
                 </p>
                 <div className="h-[240px] w-full">
                   <ChartContainer
                     config={{
-                      correct: { label: 'Correct', color: 'hsl(var(--chart-2))' },
-                      approximate: { label: 'Approximate', color: 'hsl(var(--chart-4))' },
-                      incorrect: { label: 'Incorrect', color: 'hsl(var(--chart-5))' },
+                      correct: { label: isIntelligibility ? 'Understood' : 'Correct', color: 'hsl(var(--chart-2))' },
+                      approximate: { label: isIntelligibility ? 'Partly understood' : 'Approximate', color: 'hsl(var(--chart-4))' },
+                      incorrect: { label: isIntelligibility ? 'Not understood' : 'Incorrect', color: 'hsl(var(--chart-5))' },
                     }}
                     className="h-full w-full"
                   >

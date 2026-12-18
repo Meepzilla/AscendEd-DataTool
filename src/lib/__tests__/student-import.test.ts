@@ -130,6 +130,10 @@ describe('goal wording', () => {
     ['increase speech intelligibility to 85% in structured sentences', 'INTELLIGIBILITY', 85],
     // A sound target worked on to improve intelligibility is still articulation.
     ['produce /k/ in words with 80% accuracy to improve intelligibility', 'ARTICULATION', 80],
+    // Goal bank wording (bank-0295, bank-0310, bank-0817): how much of the speech is understood.
+    ['maintain clear intelligibility while increasing their speech rate during peer presentations, with at least 80% of their utterances understood', 'INTELLIGIBILITY', 80],
+    ['use pacing strategies to maintain an intelligible speaking rate during conversational speech, with at least 80% of their utterances understood', 'INTELLIGIBILITY', 80],
+    ['given a communication breakdown, use clear slow speech to improve their intelligibility level so that the listener can understand their request with 80% accuracy', 'INTELLIGIBILITY', 80],
   ])('"%s" is %s with target %d', (text, type, target) => {
     const classified = classifyGoal(text).type;
     expect(classified).toBe(type);
