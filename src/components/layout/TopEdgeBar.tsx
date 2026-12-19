@@ -21,7 +21,7 @@ export default function TopEdgeBar() {
         }}
       >
         <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
-          <LogoMark className="h-6 w-6" />
+          <LogoMark className="h-6 w-6" variant="small" />
           <Wordmark className="text-foreground" />
         </div>
       </div>

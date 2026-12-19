@@ -108,7 +108,7 @@ export default function AppHeader({ atBottom = false }: { atBottom?: boolean }) 
               </SheetHeader>
               <div className="p-4 border-b">
                 <Link href="/dashboard" className="flex items-center gap-2">
-                   <LogoMark className="h-8 w-8" />
+                   <LogoMark className="h-8 w-8" variant="small" />
                   <Wordmark className="text-xl" />
                 </Link>
               </div>
@@ -131,7 +131,7 @@ export default function AppHeader({ atBottom = false }: { atBottom?: boolean }) 
             className="hidden md:flex items-center gap-2 px-2"
             title="Toggle Sidebar (Alt+K)"
           >
-            <LogoMark className="h-6 w-6" />
+            <LogoMark className="h-6 w-6" variant="small" />
             <div>
               <Wordmark className="text-foreground" />
             </div>

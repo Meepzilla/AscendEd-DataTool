@@ -1,17 +1,15 @@
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
+import geometry from './logo-geometry.json';
 
 // The Tallymetrics logo: four tally strokes that rise like a bar chart, struck through by the fifth
-// tally, which is also a rising trend line. The app icons are drawn from the same geometry by
-// scripts/generate-brand-icons.mjs; change both together.
+// tally, which is also a rising trend line. The shapes are in logo-geometry.json, which the app icon
+// generator (scripts/generate-brand-icons.mjs) reads too, so the two can't drift apart.
+//
+// Two weights of the same mark: 'standard' for 48 px and up, 'small' (heavier blade, wider bars) for
+// favicons and marks of 32 px or less, where the thin end of the standard blade would disappear.
 
-const BARS = [
-  { x: 4.6, y: 9.5 },
-  { x: 8.9, y: 7.5 },
-  { x: 13.2, y: 5.5 },
-  { x: 17.5, y: 3.5 },
-];
-const SLASH = { x1: 3, y1: 17.6, x2: 21.4, y2: 10 };
+export type LogoVariant = 'standard' | 'small';
 
 interface LogoMarkProps {
   className?: string;
@@ -19,25 +17,28 @@ interface LogoMarkProps {
   barColor?: string;
   /** Colour of the strike-through. Defaults to the theme's primary (gold). */
   slashColor?: string;
+  /** 'small' for marks of 32 px or less. */
+  variant?: LogoVariant;
 }
 
 /** The mark alone. Decorative: put the app name next to it, or label the link or button it sits in. */
-export function LogoMark({ className, barColor = 'currentColor', slashColor = 'hsl(var(--primary))' }: LogoMarkProps) {
+export function LogoMark({ className, barColor = 'currentColor', slashColor = 'hsl(var(--primary))', variant = 'standard' }: LogoMarkProps) {
+  const shape = geometry[variant];
+  const size = geometry.viewBox;
   // The strike is cut out of the strokes with a mask, so the mark works on any background.
   const maskId = `tally-mask-${useId().replace(/:/g, '')}`;
-  const line = { x1: SLASH.x1, y1: SLASH.y1, x2: SLASH.x2, y2: SLASH.y2, strokeLinecap: 'round' as const };
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className={cn('shrink-0', className)} aria-hidden focusable="false">
-      <mask id={maskId}>
-        <rect width="24" height="24" fill="white" />
-        <line {...line} stroke="black" strokeWidth={5.2} />
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${size} ${size}`} className={cn('shrink-0', className)} aria-hidden focusable="false">
+      <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={size} height={size}>
+        <rect width={size} height={size} fill="white" />
+        <path d={shape.blade} fill="black" stroke="black" strokeWidth={shape.gap * 2} strokeLinejoin="round" />
       </mask>
       <g fill={barColor} mask={`url(#${maskId})`}>
-        {BARS.map(b => (
-          <rect key={b.x} x={b.x} y={b.y} width={2.6} height={20.2 - b.y} rx={1.3} />
+        {shape.bars.map(b => (
+          <rect key={b.x} x={b.x} y={b.y} width={b.w} height={b.h} rx={b.w / 2} />
         ))}
       </g>
-      <line {...line} stroke={slashColor} strokeWidth={2.6} />
+      <path d={shape.blade} fill={slashColor} />
     </svg>
   );
 }
@@ -47,7 +48,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <span className={cn('tracking-tight', className)}>
       <span className="font-bold">Tally</span>
-      <span className="font-medium text-primary">metrics</span>
+      <span className="font-bold text-primary">metrics</span>
     </span>
   );
 }

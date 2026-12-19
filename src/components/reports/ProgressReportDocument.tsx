@@ -138,7 +138,7 @@ function ServiceSection({ service }: { service: PeriodService }) {
 
 function Logo() {
   // Fixed colours: a printed report doesn't follow the app's theme.
-  return <LogoMark className="h-8 w-8" barColor="hsl(220 50% 10%)" slashColor="hsl(35 75% 45%)" />;
+  return <LogoMark className="h-8 w-8" variant="small" barColor="hsl(220 50% 10%)" slashColor="hsl(35 75% 45%)" />;
 }
 
 export default function ProgressReportDocument({ studentName, studentIep, periodLabel, sessionCount, attendance, service, goals, settings, edits, onEdit, onTargetDate }: Props) {
