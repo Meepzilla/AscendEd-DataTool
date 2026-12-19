@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.13.0",
+    date: "2026-12-19",
+    title: "Student List View",
+    summary: "The Students page can now show your students as a list instead of cards.",
+    changes: [
+      { category: "added", summary: "List Layout for Students", detail: "Choose Cards or List above the students. The list shows one row per student with the name, number of active goals, date joined and last update, and the name opens the student's profile. Your choice is remembered on this device." },
+    ],
+  },
+  {
     version: "5.12.10",
     date: "2026-12-19",
     title: "Convert Counts With a New Plan",
