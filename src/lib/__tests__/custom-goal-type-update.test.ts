@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomGoalType, Goal, GoalTemplate } from '../types';
 import { defaultCustomGoalType } from '../goal-types/custom';
-import { applyCustomGoalTypeUpdate, customGoalTypeUpdateChangesMeasure, customGoalTypeUpdateFields } from '../custom-goal-types';
+import { customGoalTypeUpdateChangesMeasure, customGoalTypeUpdateFields } from '../custom-goal-types';
+
+const applyCustomGoalTypeUpdate = <T extends Parameters<typeof customGoalTypeUpdateFields>[0]>(item: T, latest: Parameters<typeof customGoalTypeUpdateFields>[1]): T =>
+  ({ ...item, ...customGoalTypeUpdateFields(item, latest) });
 import { AssignedGoalEditSchema, GoalTemplateSchema } from '../schemas';
 import { goalMeasure, meetsTarget } from '../goal-measures';
 

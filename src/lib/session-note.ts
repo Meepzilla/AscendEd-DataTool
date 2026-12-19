@@ -55,9 +55,3 @@ export function commSessionNote(goal: Pick<Goal, 'name' | 'plan'>, data: Record<
   add('next', nextStepOf(data));
   return lines;
 }
-
-/** The note as one paragraph, e.g. for the session details window. */
-export function sessionNoteText(lines: SessionNoteLine[] | null): string {
-  if (!lines) return '';
-  return lines.map(l => `${l.label}: ${l.text.replace(/\.$/, '')}.`).join(' ');
-}

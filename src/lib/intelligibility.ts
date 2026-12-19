@@ -28,9 +28,6 @@ export const INTELLIGIBILITY_TASKS: { value: IntelligibilityTask; label: string 
   { value: 'conversation', label: 'Conversation' },
 ];
 
-/** The counted fields, in the order Data Entry shows them. */
-export const INTELLIGIBILITY_COUNTS = ['understood', 'partlyUnderstood', 'notUnderstood'] as const;
-
 export interface IntelligibilitySettings {
   unit: IntelligibilityUnit;
   listener: IntelligibilityListener;
@@ -119,11 +116,6 @@ export function intelligibilityResultText(data: Record<string, any> | undefined,
   if (s.total === 0) return `N/A (no ${settings.unit} judged yet) · ${context}`;
   const partly = s.partlyUnderstood ? `, ${s.partlyUnderstood} partly` : '';
   return `${s.percent!.toFixed(1)}% of ${settings.unit} understood (${s.understood}/${s.total}${partly}) · ${context}`;
-}
-
-/** A plain description of how a session was measured, for reports: "words judged by a familiar listener in conversation". */
-export function settingsPhrase(settings: IntelligibilitySettings): string {
-  return `${settings.unit} judged by ${LISTENER_PHRASE[settings.listener]} in ${TASK_PHRASE[settings.task]}`;
 }
 
 /** Whether the goal's data is entered as intelligibility. */

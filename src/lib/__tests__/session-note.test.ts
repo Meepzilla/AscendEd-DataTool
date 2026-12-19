@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_PARTS, commSessionNote, nextStepOf, sessionNoteText } from '../session-note';
+import { NOTE_PARTS, commSessionNote, nextStepOf } from '../session-note';
 import { studentModes, type CommTrial } from '../communication-trials';
 import { mergeSessions } from '../session-merge';
 import type { Goal, SessionData } from '../types';
@@ -32,7 +32,6 @@ describe('session note', () => {
 
   it('is null without opportunities', () => {
     expect(commSessionNote(goal, { trials: [] }, modes)).toBeNull();
-    expect(sessionNoteText(null)).toBe('');
   });
 
   it('follows the goal\'s criterion in the result', () => {
@@ -41,7 +40,7 @@ describe('session note', () => {
   });
 
   it('never mentions access barriers', () => {
-    const text = sessionNoteText(commSessionNote(goal, { ...data, accessBarriers: ['fatigue'] }, modes));
+    const text = commSessionNote(goal, { ...data, accessBarriers: ['fatigue'] }, modes)!.map(l => `${l.label}: ${l.text.replace(/\.$/, '')}.`).join(' ');
     expect(text).not.toMatch(/fatigue/i);
     expect(text.startsWith('Context: Centers, with Peer, using Puzzle. Communication action: Requests help.')).toBe(true);
   });
