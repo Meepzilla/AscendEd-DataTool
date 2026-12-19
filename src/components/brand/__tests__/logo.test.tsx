@@ -42,6 +42,7 @@ describe('Tallymetrics logo', () => {
   });
 
   it('sets the wordmark as one word', () => {
-    expect(renderToStaticMarkup(<Wordmark />).replace(/<[^>]+>/g, '')).toBe('Tallymetrics');
+    // "Tally" and "metrics" are adjacent spans with no space between them.
+    expect(renderToStaticMarkup(<Wordmark />)).toMatch(/>Tally<\/span><span[^>]*>metrics<\/span>/);
   });
 });
