@@ -205,7 +205,7 @@ export default function HelpPage() {
             <p>The calendar icon on a student&apos;s card records a missed session with the reason (student absent or unavailable, provider absent, no school…). Missed sessions show in attendance and don&apos;t count as service minutes.</p>
           </Topic>
           <Topic value="de-lock" title="Student Access Lock">
-            <p>When a student uses the iPad, turn on the Student Access Lock (<kbd>Alt + L</kbd>). Data can&apos;t be changed and other students can&apos;t be opened until the lock is turned off with your PIN.</p>
+            <p>When a student uses the iPad, turn on the Student Access Lock (<kbd>Alt + L</kbd>). Data can&apos;t be changed and other students can&apos;t be opened until the lock is turned off with your PIN. To change the PIN, tick <B>Also remove this PIN</B> when you unlock, then choose a new one the next time you lock.</p>
           </Topic>
         </Accordion>
       </Section>
