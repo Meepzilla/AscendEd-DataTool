@@ -15,6 +15,13 @@ interface SyllableFluencyChartProps {
 
 type FluencyView = 'percent' | 'counts';
 
+// Square markers (vs. round) so the second series is distinguishable without color.
+const SquareDot = (props: { cx?: number; cy?: number; stroke?: string; index?: number }) => {
+  const { cx, cy, stroke, index } = props;
+  if (cx == null || cy == null) return <g key={index} />;
+  return <rect key={index} x={cx - 3.5} y={cy - 3.5} width={7} height={7} fill="var(--background, #fff)" stroke={stroke} strokeWidth={2} />;
+};
+
 const SyllableFluencyChart: React.FC<SyllableFluencyChartProps> = ({ chartData, grouping = 'session' }) => {
   const [view, setView] = useState<FluencyView>('percent');
   const fluencyRows = useMemo(() => chartData.filter(r => (r.totalSyllables ?? 0) > 0), [chartData]);
@@ -94,7 +101,7 @@ const SyllableFluencyChart: React.FC<SyllableFluencyChartProps> = ({ chartData, 
               <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
               <ChartLegend content={<ChartLegendContent />} />
               <Line type="monotone" dataKey="totalSyllables" stroke="var(--color-totalSyllables)" strokeWidth={2} dot={true} name="Total Syllables" />
-              <Line type="monotone" dataKey="dysfluentSyllables" stroke="var(--color-dysfluentSyllables)" strokeWidth={2} dot={true} name="Dysfluent Syllables" />
+              <Line type="monotone" dataKey="dysfluentSyllables" stroke="var(--color-dysfluentSyllables)" strokeWidth={2} strokeDasharray="6 3" dot={SquareDot} name="Dysfluent Syllables" />
             </LineChart>
           </ChartContainer>
         )}

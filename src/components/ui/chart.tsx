@@ -45,14 +45,40 @@ const ChartContainer = React.forwardRef<
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
+  const innerRef = React.useRef<HTMLDivElement | null>(null)
+  const setRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      innerRef.current = node
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref]
+  )
+
+  // WCAG 1.4.13: a tooltip that appears on hover/focus can be dismissed with
+  // Escape. It returns on the next pointer movement over the chart.
+  React.useEffect(() => {
+    const node = innerRef.current
+    if (!node) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") node.setAttribute("data-tooltip-dismissed", "")
+    }
+    const onMove = () => node.removeAttribute("data-tooltip-dismissed")
+    document.addEventListener("keydown", onKey)
+    node.addEventListener("pointermove", onMove)
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      node.removeEventListener("pointermove", onMove)
+    }
+  }, [])
 
   return (
     <ChartContext.Provider value={{ config }}>
       <div
         data-chart={chartId}
-        ref={ref}
+        ref={setRefs}
         className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-sector]:outline-none [&_.recharts-surface]:outline-none",
+          "flex aspect-video justify-center text-xs [&[data-tooltip-dismissed]_.recharts-tooltip-wrapper]:!invisible [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-sector]:outline-none [&_.recharts-surface]:outline-none",
           className
         )}
         {...props}
@@ -288,6 +314,9 @@ const ChartLegendContent = React.forwardRef<
         {payload.map((item) => {
           const key = `${nameKey || item.dataKey || "value"}`
           const itemConfig = getPayloadConfigFromPayload(config, item, key)
+          // Lines drawn dashed get a dashed swatch so the legend matches (WCAG 1.4.1).
+          const rawDash = (item as { payload?: { strokeDasharray?: string | number } }).payload?.strokeDasharray
+          const dash = rawDash === undefined || rawDash === "" ? undefined : String(rawDash).replace(/,/g, " ")
 
           return (
             <div
@@ -298,6 +327,22 @@ const ChartLegendContent = React.forwardRef<
             >
               {itemConfig?.icon && !hideIcon ? (
                 <itemConfig.icon />
+              ) : dash ? (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 4"
+                  className="!h-1 !w-4 shrink-0"
+                >
+                  <line
+                    x1="0"
+                    y1="2"
+                    x2="16"
+                    y2="2"
+                    stroke={item.color}
+                    strokeWidth="2"
+                    strokeDasharray={dash}
+                  />
+                </svg>
               ) : (
                 <div
                   className="h-2 w-2 shrink-0 rounded-[2px]"

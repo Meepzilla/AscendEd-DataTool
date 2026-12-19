@@ -9,6 +9,16 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.6",
+    date: "2026-12-19",
+    title: "Chart Accessibility",
+    summary: "Chart tooltips can be dismissed with Escape, and the Syllable Fluency counts chart no longer relies on color alone.",
+    changes: [
+      { category: "improved", summary: "Escape Closes Chart Tooltips", detail: "Press Escape to hide a chart's hover tooltip; it comes back the next time you move the pointer over the chart." },
+      { category: "improved", summary: "Syllable Fluency Lines", detail: "In the counts view, Dysfluent Syllables is now a dashed line with square markers, and the legend shows the dash, so the two lines are easy to tell apart without color." },
+    ],
+  },
+  {
     version: "5.12.5",
     date: "2026-12-18",
     title: "Swallow Delay Goal Targets",
