@@ -5,12 +5,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PIN_PATTERN, checkAccessPin, setAccessPin } from '@/lib/access-pin';
+import { PIN_PATTERN, checkAccessPin, clearAccessPin, setAccessPin } from '@/lib/access-pin';
 import { getLockoutRemainingMs } from '@/lib/attempt-lockout';
 
 // Choosing the PIN the first time the Student Access Lock is turned on, and entering it to turn the lock off.
 // A forgotten PIN unlocks only the current Data Entry session, after discarding the unsaved entries; the
-// stored PIN stays set, so the next lock still needs it.
+// stored PIN stays set, so the next lock still needs it. After entering the right PIN, the teacher can also
+// remove it (the only way to change a PIN).
 
 export type AccessLockDialogMode = 'set' | 'unlock' | null;
 
@@ -29,9 +30,10 @@ const AccessLockDialog: React.FC<AccessLockDialogProps> = ({ uid, mode, onClose,
   const [error, setError] = useState('');
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [removePin, setRemovePin] = useState(false);
 
   useEffect(() => {
-    setPin(''); setConfirmPin(''); setError(''); setForgot(false); setBusy(false);
+    setPin(''); setConfirmPin(''); setError(''); setForgot(false); setBusy(false); setRemovePin(false);
   }, [mode]);
 
   const submit = async (e: React.FormEvent) => {
@@ -45,6 +47,8 @@ const AccessLockDialog: React.FC<AccessLockDialogProps> = ({ uid, mode, onClose,
         if (!(await setAccessPin(uid, pin))) { setError("The PIN couldn't be saved (storage is full)."); return; }
         onDone();
       } else if (await checkAccessPin(uid, pin)) {
+        // Only someone who just entered the right PIN can remove it.
+        if (removePin) clearAccessPin(uid);
         onDone();
       } else {
         const remainingMs = getLockoutRemainingMs('access-pin');
@@ -101,6 +105,12 @@ const AccessLockDialog: React.FC<AccessLockDialogProps> = ({ uid, mode, onClose,
                   <Input id="access-pin-confirm" type="password" inputMode="numeric" autoComplete="off"
                     value={confirmPin} onChange={e => { setConfirmPin(digits(e.target.value)); setError(''); }} />
                 </>
+              )}
+              {mode === 'unlock' && (
+                <label className="flex items-center gap-2 pt-1 text-sm">
+                  <input type="checkbox" checked={removePin} onChange={e => setRemovePin(e.target.checked)} />
+                  Also remove this PIN (you&apos;ll choose a new one next time you lock)
+                </label>
               )}
               {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
             </div>

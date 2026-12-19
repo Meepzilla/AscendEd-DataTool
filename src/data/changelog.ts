@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.7",
+    date: "2026-12-19",
+    title: "Change the Access Lock PIN",
+    summary: "You can now remove the Student Access Lock PIN, which is also how you change it.",
+    changes: [
+      { category: "fixed", summary: "Removing the Access Lock PIN", detail: "There was no way to change or remove the PIN once it was set. When you unlock Data Entry with the PIN, tick Also remove this PIN, and you'll choose a new one the next time you lock. Nobody can remove it without entering the current PIN first." },
+    ],
+  },
+  {
     version: "5.12.6",
     date: "2026-12-19",
     title: "Chart Accessibility",
