@@ -222,16 +222,6 @@ export function toggleVocabWordPrompted(data: Record<string, any>, index: number
   return { ...data, words: updated };
 }
 
-/** Changes a word's category in the session. */
-export function setVocabWordCategory(data: Record<string, any>, index: number, category: VocabWordCategory): Record<string, any> {
-  const list = sessionVocabWords(data);
-  const item = list[index];
-  if (!item) return data;
-  const updated = [...list];
-  updated[index] = item.prompted ? { word: item.word, category, prompted: true } : { word: item.word, category };
-  return { ...data, words: updated };
-}
-
 /** Single-session summary of vocabulary words logged for a goal. */
 export function vocabularySessionSummary(
   goal: Pick<Goal, 'wordCategory'> | null | undefined,

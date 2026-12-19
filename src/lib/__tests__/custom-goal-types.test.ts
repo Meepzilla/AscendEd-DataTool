@@ -13,9 +13,8 @@ import { freshGoalData, sessionFromState } from '../data-entry-session';
 import { goalFromTemplate } from '../goal-templates';
 import { mergeGoalData } from '../session-merge';
 import {
-  applyCustomGoalTypeUpdate,
+  customGoalTypeUpdateFields,
   exportCustomGoalTypesJson,
-  findNewerCustomGoalType,
   getCustomGoalTypes,
   saveCustomGoalTypes,
 } from '../custom-goal-types';
@@ -290,12 +289,11 @@ describe('Copy isolation, versioning, storage, export/import, backup and narrati
 
     // Existing goal still uses its v1 snapshot (1-4 scale)
     expect(goalMeasureInfo(assigned).max).toBe(4);
-    expect(findNewerCustomGoalType(assigned, getCustomGoalTypes('u1'))).toEqual(v2);
+    expect(getCustomGoalTypes('u1')[0].version).toBeGreaterThan(assigned.customType!.version ?? 1);
 
     // Explicit update brings the goal to v2 (1-5 scale)
-    const updatedGoal = applyCustomGoalTypeUpdate(assigned, v2);
+    const updatedGoal = { ...assigned, ...customGoalTypeUpdateFields(assigned, v2) } as typeof assigned;
     expect(goalMeasureInfo(updatedGoal).max).toBe(5);
-    expect(findNewerCustomGoalType(updatedGoal, getCustomGoalTypes('u1'))).toBeNull();
   });
 
   it('exports and imports custom goal types JSON', () => {

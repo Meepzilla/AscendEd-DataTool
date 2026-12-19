@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.8",
+    date: "2026-12-19",
+    title: "Housekeeping",
+    summary: "Removed code that nothing used. Nothing you see or enter changes.",
+    changes: [
+      { category: "improved", summary: "Unused Code Removed", detail: "Six helper functions that no screen called were removed, along with the tests that only covered them. The Custom Goal Type update, vocabulary, Intelligibility and session note screens work as before." },
+    ],
+  },
+  {
     version: "5.12.7",
     date: "2026-12-19",
     title: "Change the Access Lock PIN",

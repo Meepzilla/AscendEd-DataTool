@@ -1,5 +1,5 @@
 import * as secureStore from './secure-store';
-import { CUSTOM_CHART_IDS, CUSTOM_GAS_LEVEL_COUNT, CUSTOM_MEASURE_KINDS, CUSTOM_PERCENT_KINDS, type CustomGoalType, type Goal, type GoalTemplate, type TargetDirection } from './types';
+import { CUSTOM_CHART_IDS, CUSTOM_GAS_LEVEL_COUNT, CUSTOM_MEASURE_KINDS, CUSTOM_PERCENT_KINDS, type CustomGoalType, type TargetDirection } from './types';
 import { cloneCustomGoalType, makeCustomDef } from './goal-types/custom';
 import type { MeasuredGoal } from './goal-types/definition';
 import { HEX_COLOR, isReservedKey } from './helpers';
@@ -162,20 +162,6 @@ function saveCustomGoalTypesNow(userId: string | undefined, types: CustomGoalTyp
   }
 }
 
-/**
- * Whether an assigned goal or template holds an older snapshot of a custom goal type that has since been edited in
- * Settings. Goals keep their own copy so edits don't silently rewrite past sessions, and offer an explicit update.
- */
-export function findNewerCustomGoalType(
-  goalOrTemplate: Pick<Goal, 'type' | 'customType'> | Pick<GoalTemplate, 'type' | 'customType'>,
-  library: CustomGoalType[],
-): CustomGoalType | null {
-  if (goalOrTemplate.type !== 'CUSTOM' || !goalOrTemplate.customType) return null;
-  const latest = library.find(t => t.id === goalOrTemplate.customType!.id);
-  if (!latest) return null;
-  return latest.version > (goalOrTemplate.customType.version || 1) ? latest : null;
-}
-
 /** The unit/measure a custom goal type's numbers are in: two types share it when the same number still means the same thing. */
 function customUnitKey(ct: CustomGoalType | undefined): string {
   if (!ct) return '';
@@ -279,14 +265,6 @@ export function customGoalTypeUpdateFields(item: CustomTypedItem, latest: Custom
     if (item.baselineDate !== undefined) fields.baselineDate = undefined;
   }
   return fields;
-}
-
-/** Returns a copy of a goal or template updated to the latest version of its custom goal type (see customGoalTypeUpdateFields). */
-export function applyCustomGoalTypeUpdate<T extends CustomTypedItem>(
-  item: T,
-  latest: CustomGoalType,
-): T {
-  return { ...item, ...customGoalTypeUpdateFields(item, latest) };
 }
 
 /** Formats custom goal types as a shareable JSON file. */
