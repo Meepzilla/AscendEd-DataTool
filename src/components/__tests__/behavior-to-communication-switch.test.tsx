@@ -40,6 +40,11 @@ vi.mock('@/components/goal-templates/GoalTypeSelect', () => ({
     </>
   ),
 }));
+vi.mock('@/components/modals/GoalPlanFields', () => ({
+  default: ({ onChange }: { onChange: (plan: unknown) => void }) => (
+    <button type="button" onClick={() => onChange({ criterion: 'frequency', ignored: 'x' })}>set frequency criterion</button>
+  ),
+}));
 const inputs: { type: string; data: Record<string, unknown> }[] = [];
 vi.mock('@/components/forms/goal-data-input', () => ({
   default: ({ goal, data }: { goal: { type: string; dataCaptureType?: string }; data: Record<string, unknown> }) => {
@@ -150,6 +155,19 @@ describe('Edit Goal: a count to Communication Trials', () => {
     await act(async () => { button(/Convert 1 session to correct trials/)!.click(); });
     expect(updateStudentGoal).toHaveBeenCalledTimes(1);
     expect(updateStudentGoal.mock.calls[0][2]).toEqual({});
+    expect(typeof updateStudentGoal.mock.calls[0][3]?.sessions).toBe('function');
+  });
+
+  it('saves an edited goal plan along with the conversion, so the trials follow it', async () => {
+    const already = { ...behaviorGoal, dataCaptureType: 'COMMUNICATION_TRIALS' };
+    await render(<EditAssignedGoalModal isOpen onClose={() => {}} studentId="ava" goalToEdit={already as never} />);
+    await act(async () => { button(/set frequency criterion/)!.click(); });
+    expect(text()).toContain('Converting saves the plan too');
+    const convert = button(/Save plan and convert 1 session to correct trials/)!;
+    expect(convert.disabled).toBe(false);
+    await act(async () => { convert.click(); });
+    expect(updateStudentGoal).toHaveBeenCalledTimes(1);
+    expect(updateStudentGoal.mock.calls[0][2]).toEqual({ plan: { criterion: 'frequency' } });
     expect(typeof updateStudentGoal.mock.calls[0][3]?.sessions).toBe('function');
   });
 
