@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="Tallymetrics: data collection and progress reports for IEP goals" width="100%"></p>
+
 # Tallymetrics
 
 Tallymetrics is a data collection and progress reporting app for speech-language pathologists, special educators and related service providers. It records session data on IEP goals, tracks service minutes and attendance, and turns the data into charts, written narratives and printable progress reports.
