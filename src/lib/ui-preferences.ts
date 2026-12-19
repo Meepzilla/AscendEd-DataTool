@@ -61,3 +61,24 @@ export function setMenuPosition(position: MenuPosition) {
   document.documentElement.classList.toggle('menu-bottom', position === 'bottom');
   window.dispatchEvent(new Event(MENU_POSITION_EVENT));
 }
+
+// --- Students page layout: cards (default) or a list ---
+
+export type StudentsView = 'cards' | 'list';
+export const STUDENTS_VIEW_KEY = `${KEY_PREFIX}students_view`;
+
+export function getStudentsView(): StudentsView {
+  try {
+    return localStorage.getItem(STUDENTS_VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+export function setStudentsView(view: StudentsView) {
+  try {
+    localStorage.setItem(STUDENTS_VIEW_KEY, view);
+  } catch {
+    // Not saved; still applied for this visit.
+  }
+}

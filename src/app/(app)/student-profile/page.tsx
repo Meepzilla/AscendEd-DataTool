@@ -1,6 +1,6 @@
 
 'use client';
-import React, { Suspense, useState, useMemo } from 'react';
+import React, { Suspense, useState, useMemo, useEffect } from 'react';
 import { useStudentData } from '@/hooks/use-student-data';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { UserSearch, UsersRound } from 'lucide-react';
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import AppLoadingSkeleton from '@/components/layout/AppLoadingSkeleton';
 import StudentFilters, { type StudentSortOrder } from '@/components/student-selection/StudentFilters';
 import StudentSelectionGrid from '@/components/student-selection/StudentSelectionGrid';
+import StudentSelectionList from '@/components/student-selection/StudentSelectionList';
+import { getStudentsView, setStudentsView, type StudentsView } from '@/lib/ui-preferences';
 import { LazyBoundary, retryableLazy } from '@/components/ui/lazy-boundary';
 
 const ManageGroupsDialog = retryableLazy(() => import('@/components/student-groups/ManageGroupsDialog'));
@@ -18,6 +20,10 @@ export default function StudentProfileLandingPage() {
   const [isGroupsOpen, setIsGroupsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOrder, setSortOrder] = useState<StudentSortOrder>('updated-desc');
+  // The saved layout is read after the first render, so the statically built page and the first paint agree.
+  const [view, setViewState] = useState<StudentsView>('cards');
+  useEffect(() => { setViewState(getStudentsView()); }, []);
+  const setView = (next: StudentsView) => { setViewState(next); setStudentsView(next); };
 
   const filteredStudents = useMemo(() => {
     let studentsToFilter = [...students];
@@ -96,6 +102,8 @@ export default function StudentProfileLandingPage() {
                 showArchived={showArchived}
                 setShowArchived={setShowArchived}
                 onAddStudent={openAddStudentModal}
+                view={view}
+                setView={setView}
             />
         </CardContent>
       </Card>
@@ -110,7 +118,7 @@ export default function StudentProfileLandingPage() {
             </CardHeader>
         </Card>
       ) : (
-        <StudentSelectionGrid students={filteredStudents} />
+        view === 'list' ? <StudentSelectionList students={filteredStudents} /> : <StudentSelectionGrid students={filteredStudents} />
       )}
     </div>
   );

@@ -7,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Search, ArrowUpDown, Archive, PlusCircle } from 'lucide-react';
+import { Search, ArrowUpDown, Archive, PlusCircle, LayoutGrid, List } from 'lucide-react';
+import type { StudentsView } from '@/lib/ui-preferences';
 
 export type StudentSortOrder = 'name-asc' | 'name-desc' | 'date-desc' | 'date-asc' | 'updated-desc' | 'updated-asc';
 
@@ -19,6 +20,8 @@ interface StudentFiltersProps {
   showArchived: boolean;
   setShowArchived: (value: boolean) => void;
   onAddStudent: () => void;
+  view: StudentsView;
+  setView: (value: StudentsView) => void;
 }
 
 const StudentFilters: React.FC<StudentFiltersProps> = ({
@@ -29,6 +32,8 @@ const StudentFilters: React.FC<StudentFiltersProps> = ({
   showArchived,
   setShowArchived,
   onAddStudent,
+  view,
+  setView,
 }) => {
 
   return (
@@ -58,6 +63,14 @@ const StudentFilters: React.FC<StudentFiltersProps> = ({
           <SelectItem value="updated-asc">Last Updated: Oldest</SelectItem>
         </SelectContent>
       </Select>
+      <div role="group" aria-label="Student layout" className="flex items-center rounded-md border p-1 gap-1">
+        <Button type="button" size="sm" variant={view === 'cards' ? 'secondary' : 'ghost'} aria-pressed={view === 'cards'} onClick={() => setView('cards')} className="h-8">
+          <LayoutGrid className="mr-1.5 h-4 w-4" aria-hidden /> Cards
+        </Button>
+        <Button type="button" size="sm" variant={view === 'list' ? 'secondary' : 'ghost'} aria-pressed={view === 'list'} onClick={() => setView('list')} className="h-8">
+          <List className="mr-1.5 h-4 w-4" aria-hidden /> List
+        </Button>
+      </div>
       <div className="flex items-center space-x-2 border p-2 rounded-md">
         <Switch
           id="show-archived-toggle"
