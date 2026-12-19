@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.9",
+    date: "2026-12-19",
+    title: "New Logo",
+    summary: "Tallymetrics has a new logo: the strike-through is now a curved line that rises like a trend.",
+    changes: [
+      { category: "improved", summary: "Updated Tallymetrics Logo", detail: "The four tally strokes now rise to a curved, tapered line instead of a straight one. It shows in the header, the sign-in screen, the Progress Report, the browser tab, the Home Screen and the Android app icon. Small versions, such as the browser tab and the header, use a slightly heavier line so it stays clear. \"metrics\" in the name is now bold." },
+    ],
+  },
+  {
     version: "5.12.8",
     date: "2026-12-19",
     title: "Housekeeping",

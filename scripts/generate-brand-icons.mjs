@@ -1,14 +1,16 @@
 // Renders every Tallymetrics icon file from the one logo definition below: the browser tab icon (SVG and
 // .ico), the Home Screen icons, and the Android launcher icons and splash screens.
 // Run after changing the logo: node scripts/generate-brand-icons.mjs  (needs Playwright's Chromium and
-// ImageMagick's `convert` for favicon.ico). The in-app logo is src/components/brand/Logo.tsx: keep the
-// geometry the same in both.
+// ImageMagick's `convert` for favicon.ico). The in-app logo is src/components/brand/Logo.tsx; both read
+// their shapes from src/components/brand/logo-geometry.json.
 //
 // The mark: four tally strokes that rise like a bar chart, struck through by the fifth tally, which is
-// also a rising trend line. Tally (counting what happens in a session) + metrics (seeing progress).
+// also a rising trend line (a curved blade, thin at the left and thick at the right). Tally (counting
+// what happens in a session) + metrics (seeing progress). The shapes are in
+// src/components/brand/logo-geometry.json, which Logo.tsx reads too.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,35 +18,36 @@ const NAVY = '#0a111f';
 const CREAM = '#f3ead8';
 const GOLD = '#e29b36';
 
-// Geometry in a 24 x 24 box, the same as Logo.tsx.
-const BARS = [
-  { x: 4.6, y: 9.5 },
-  { x: 8.9, y: 7.5 },
-  { x: 13.2, y: 5.5 },
-  { x: 17.5, y: 3.5 },
-];
-const BAR_W = 2.6;
-const BAR_BOTTOM = 20.2;
-const SLASH = { x1: 3, y1: 17.6, x2: 21.4, y2: 10 };
-const SLASH_W = 2.6;
-const GAP_W = 5.2;
+const GEOMETRY = JSON.parse(readFileSync(new URL('../src/components/brand/logo-geometry.json', import.meta.url), 'utf8'));
+// The mark's shapes fill about 173 of the geometry's 195 units; this fits that to the 24 x 24 icon box at
+// the size the old straight-line mark had (about 18.4 wide).
+const UNIT = 18.4 / 173;
 
-/** The mark's shapes, scaled about the centre; `gapColor` is the background the slash is cut out of. */
-function markShapes(scale, gapColor) {
-  const bars = BARS.map(b => `<rect x="${b.x}" y="${b.y}" width="${BAR_W}" height="${BAR_BOTTOM - b.y}" rx="${BAR_W / 2}"/>`).join('');
-  const line = (color, w) => `<line x1="${SLASH.x1}" y1="${SLASH.y1}" x2="${SLASH.x2}" y2="${SLASH.y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
-  return `<g transform="translate(12 12) scale(${scale}) translate(-12 -11.85)"><g fill="${CREAM}">${bars}</g>${line(gapColor, GAP_W)}${line(GOLD, SLASH_W)}</g>`;
+let maskCount = 0;
+/**
+ * The mark's shapes, scaled about the centre. 'standard' is for 48 px and up, 'small' (heavier blade) for
+ * the favicon. The blade is cut out of the bars with a mask, so any background works.
+ */
+function markShapes(scale, variant) {
+  const v = GEOMETRY[variant];
+  const size = GEOMETRY.viewBox;
+  const id = `cut${maskCount++}`;
+  const bars = v.bars.map(b => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.w / 2}"/>`).join('');
+  return `<g transform="translate(12 11.85) scale(${scale * UNIT}) translate(${-size / 2} ${-size / 2})">` +
+    `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${size}" height="${size}"><rect width="${size}" height="${size}" fill="#fff"/>` +
+    `<path d="${v.blade}" fill="#000" stroke="#000" stroke-width="${v.gap * 2}" stroke-linejoin="round"/></mask>` +
+    `<g fill="${CREAM}" mask="url(#${id})">${bars}</g><path d="${v.blade}" fill="${GOLD}"/></g>`;
 }
 
 /** `shape`: 'tile' (rounded square), 'square' (full bleed, for icons the system masks), 'circle', or 'none'. */
-function iconSvg({ shape, scale }) {
+function iconSvg({ shape, scale, variant = 'standard' }) {
   const bg = {
     tile: `<rect width="24" height="24" rx="5.5" fill="${NAVY}"/>`,
     square: `<rect width="24" height="24" fill="${NAVY}"/>`,
     circle: `<circle cx="12" cy="12" r="12" fill="${NAVY}"/>`,
     none: '',
   }[shape];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${bg}${markShapes(scale, NAVY)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${bg}${markShapes(scale, variant)}</svg>`;
 }
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -64,7 +67,7 @@ async function renderPng(svg, width, height, out, background = 'transparent') {
 }
 
 // Browser tab icon.
-const favicon = iconSvg({ shape: 'tile', scale: 0.86 });
+const favicon = iconSvg({ shape: 'tile', scale: 0.86, variant: 'small' });
 writeFileSync(join(ROOT, 'public/icons/favicon.svg'), favicon + '\n');
 const tmp = mkdtempSync(join(tmpdir(), 'tally-ico-'));
 const icoParts = [];

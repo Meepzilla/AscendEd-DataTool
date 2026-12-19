@@ -1,0 +1,64 @@
+{
+ "_note": "Tallymetrics logo mark, traced from the supplied artwork. Units are a 195 x 195 box. 'standard' is for 48 px and up; 'small' (heavier blade, wider bars) is for favicons and marks of 32 px or less. Read by src/components/brand/Logo.tsx and scripts/generate-brand-icons.mjs.",
+ "viewBox": 195,
+ "standard": {
+  "bars": [
+   {
+    "x": 24.0,
+    "y": 83.5,
+    "w": 23,
+    "h": 95.5
+   },
+   {
+    "x": 64.25,
+    "y": 60.5,
+    "w": 23,
+    "h": 118.5
+   },
+   {
+    "x": 104.5,
+    "y": 38.5,
+    "w": 23,
+    "h": 140.5
+   },
+   {
+    "x": 144.75,
+    "y": 16.0,
+    "w": 23,
+    "h": 163.0
+   }
+  ],
+  "blade": "M11.00 145.73C68.67 132.67 126.33 111.74 184.00 45.31L184.00 87.48C126.33 132.87 68.67 148.45 11.00 150.73Z",
+  "gap": 9
+ },
+ "small": {
+  "bars": [
+   {
+    "x": 22.0,
+    "y": 83.5,
+    "w": 27,
+    "h": 95.5
+   },
+   {
+    "x": 62.25,
+    "y": 60.5,
+    "w": 27,
+    "h": 118.5
+   },
+   {
+    "x": 102.5,
+    "y": 38.5,
+    "w": 27,
+    "h": 140.5
+   },
+   {
+    "x": 142.75,
+    "y": 16.0,
+    "w": 27,
+    "h": 163.0
+   }
+  ],
+  "blade": "M11.00 144.38C68.67 130.08 126.33 108.53 184.00 39.68L184.00 93.12C126.33 136.07 68.67 151.04 11.00 152.08Z",
+  "gap": 10
+ }
+}
