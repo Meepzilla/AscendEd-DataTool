@@ -9,6 +9,15 @@ import type { ChangelogRelease } from '@/lib/changelog';
 
 export const CHANGELOG: readonly ChangelogRelease[] = [
   {
+    version: "5.12.10",
+    date: "2026-12-19",
+    title: "Convert Counts With a New Plan",
+    summary: "In Edit Goal, converting old counts to trials no longer waits for you to save an edited goal plan.",
+    changes: [
+      { category: "improved", summary: "Converting counts after editing the plan", detail: "When a Communication Trials goal still has past sessions recorded as counts, and you've edited its goal plan, the Convert button used to stay off until you saved. It now reads Save plan and convert: it saves the plan and converts the sessions together, so the trials follow the plan you see. Your other edits stay in the form until you choose Save Changes." },
+    ],
+  },
+  {
     version: "5.12.9",
     date: "2026-12-19",
     title: "New Logo",

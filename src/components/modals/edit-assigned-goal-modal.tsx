@@ -35,7 +35,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Info } from 'lucide-react';
 import { goalDirection, hasTargetDirection, keepsSessionData } from '@/lib/goal-constants/behavior';
 import { convertedRowDefaults, convertsCountsToTrials, countsOverTrialLimit, sessionWithCountsAsTrials, unconvertedCountSessions } from '@/lib/count-to-trials';
-import { criterionOf } from '@/lib/goal-plan';
+import { cleanPlan, criterionOf } from '@/lib/goal-plan';
 import { modeLabel, supportLabel } from '@/lib/communication-trials';
 import { MAX_TRIALS } from '@/lib/goal-input-logic';
 import GoalPlanFields from './GoalPlanFields';
@@ -149,8 +149,14 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
     if (!goalToEdit) return;
     setConvertingNow(true);
     try {
-      if (await updateStudentGoal(studentId, goalToEdit.id, {}, { quiet: true, sessions: sessionWithCountsAsTrials })) {
-        toast({ title: 'Sessions converted', description: `${pendingCounts} past session${pendingCounts === 1 ? '' : 's'} now show their counts as correct trials.` });
+      // Converted rows follow the goal's plan, so an edited plan is saved with them, in the same transaction: the
+      // rows then match the plan shown. The other edits stay in the form for Save Changes.
+      const change = planUnsaved ? { plan: cleanPlan(form.getValues('plan')) } : {};
+      if (await updateStudentGoal(studentId, goalToEdit.id, change, { quiet: true, sessions: sessionWithCountsAsTrials })) {
+        toast({
+          title: 'Sessions converted',
+          description: `${pendingCounts} past session${pendingCounts === 1 ? '' : 's'} now show their counts as correct trials.${planUnsaved ? ' The goal plan was saved with them.' : ''}`,
+        });
       }
     } finally {
       setConvertingNow(false);
@@ -158,8 +164,7 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
   };
   // What a converted Communication Trials row is recorded as, for the notes below.
   const trialGoalNow = { plan: form.watch('plan') ?? goalToEdit?.plan };
-  // Converting now uses the saved goal plan: with the plan edited and not saved, the rows would follow the old one
-  // (and could score as nothing under the new one), so converting waits for Save Changes.
+  // Converted rows follow the goal plan: with the plan edited and not saved, converting saves the plan too.
   const planUnsaved = JSON.stringify(form.watch('plan') ?? null) !== JSON.stringify(goalToEdit?.plan ?? null);
   // Under a frequency or consistency criterion a Communication Trials session scores its count, not a percentage.
   const convertedScoresCount = captureNow === 'COMMUNICATION_TRIALS' && ['frequency', 'consistency'].includes(criterionOf(trialGoalNow));
@@ -595,10 +600,10 @@ export default function EditAssignedGoalModal({ isOpen, onClose, studentId, goal
                   </p>
                 )}
                 {planUnsaved && (
-                  <p>Save Changes first: the goal plan has edits that aren&apos;t saved, and converted trials follow the saved plan.</p>
+                  <p>The goal plan has edits that aren&apos;t saved. Converting saves the plan too, so the trials follow it.</p>
                 )}
-                <Button type="button" size="sm" variant="outline" disabled={convertingNow || dataLoading || planUnsaved} onClick={convertPendingCounts}>
-                  {convertingNow ? 'Converting…' : `Convert ${pendingCounts} session${pendingCounts === 1 ? '' : 's'} to correct trials`}
+                <Button type="button" size="sm" variant="outline" disabled={convertingNow || dataLoading} onClick={convertPendingCounts}>
+                  {convertingNow ? 'Converting…' : `${planUnsaved ? 'Save plan and convert' : 'Convert'} ${pendingCounts} session${pendingCounts === 1 ? '' : 's'} to correct trials`}
                 </Button>
               </AlertDescription>
             </Alert>
